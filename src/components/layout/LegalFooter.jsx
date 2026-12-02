@@ -1,10 +1,11 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 /**
  * Reusable LegalFooter component providing subtle, standardized copyright and links to legal pages.
  */
 export default function LegalFooter() {
-  const currentYear = new Date().getFullYear();
+  const [currentYear] = useState(() => new Date().getFullYear());
 
   return (
     <footer className="legal-footer">
