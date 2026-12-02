@@ -21,7 +21,7 @@ export default function Focus() {
   const { currentUser } = useAuth();
 
   // Clock state
-  const [now, setNow] = useState(new Date());
+  const [now, setNow] = useState(() => new Date());
 
   // Focus data
   const [subjects, setSubjects] = useState([]);

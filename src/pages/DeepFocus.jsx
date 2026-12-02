@@ -56,7 +56,7 @@ export default function DeepFocus() {
   const [isFullscreen, setIsFullscreen] = useState(() => isFullscreenActive());
 
   // Clock
-  const [now, setNow] = useState(new Date());
+  const [now, setNow] = useState(() => new Date());
 
   // Focus context data
   const [subjects, setSubjects] = useState([]);
