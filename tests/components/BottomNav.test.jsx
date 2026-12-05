@@ -1,5 +1,5 @@
 import { render, screen, act } from '@testing-library/react';
-import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { MemoryRouter, Routes, Route, Link } from 'react-router-dom';
 import BottomNav from '../../src/components/layout/BottomNav';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -69,5 +69,25 @@ describe('BottomNav', () => {
 
     expect(auth.signOut).toHaveBeenCalled();
     expect(screen.getByTestId('login-redirect')).toBeInTheDocument();
+  });
+
+  it('closes the More dropdown on a route change and keeps it closed when coming back', async () => {
+    render(
+      <MemoryRouter initialEntries={['/notes']}>
+        <AuthProvider>
+          <BottomNav />
+          <Link to="/goals">to goals</Link>
+          <Link to="/notes">to notes</Link>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    const more = () => screen.getByRole('button', { name: /More navigation options/i });
+    expect(more()).toHaveAttribute('aria-expanded', 'false');
+    await act(async () => { more().click(); });
+    expect(more()).toHaveAttribute('aria-expanded', 'true');
+    await act(async () => { screen.getByText('to goals').click(); });
+    expect(more()).toHaveAttribute('aria-expanded', 'false');
+    await act(async () => { screen.getByText('to notes').click(); });
+    expect(more()).toHaveAttribute('aria-expanded', 'false');
   });
 });

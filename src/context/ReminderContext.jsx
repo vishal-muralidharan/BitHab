@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback } fr
 import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
+import { useOnSignOut } from '../hooks/useOnSignOut';
 
 const ReminderContext = createContext();
 
@@ -26,12 +27,14 @@ export function ReminderProvider({ children }) {
     }));
   }, []);
 
+  // Nobody signed in: clear the state while rendering, not in an effect.
+  useOnSignOut(currentUser, () => {
+    setReminders([]);
+    setLoading(false);
+  });
+
   useEffect(() => {
-    if (!currentUser) {
-      setReminders([]);
-      setLoading(false);
-      return;
-    }
+    if (!currentUser) return;
 
     const userDocRef = doc(db, 'users', currentUser.uid);
     let isMounted = true;

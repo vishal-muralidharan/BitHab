@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { doc, getDoc, setDoc, onSnapshot, collection, getDocs } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
+import { useOnSignOut } from '../hooks/useOnSignOut';
 
 const ScheduleContext = createContext();
 
@@ -233,10 +234,21 @@ export function ScheduleProvider({ children }) {
     setPatterns(next.patterns);
   };
 
+  // Nobody signed in: clear the state while rendering, not in an effect. The refs are cleared in the effect below.
+  useOnSignOut(currentUser, () => {
+    setSchedules({});
+    setLogs({});
+    setSkipped({});
+    setPatterns({});
+    setLoading(false);
+  });
+
   useEffect(() => {
     if (!currentUser) {
-      applyLocalState({ schedules: {}, logs: {}, skipped: {}, patterns: {} });
-      setLoading(false);
+      schedulesRef.current = {};
+      logsRef.current = {};
+      skippedRef.current = {};
+      patternsRef.current = {};
       return;
     }
 

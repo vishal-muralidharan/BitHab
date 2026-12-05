@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback, use
 import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
+import { useOnSignOut } from '../hooks/useOnSignOut';
 
 const ListContext = createContext();
 
@@ -48,11 +49,15 @@ export function ListProvider({ children }) {
     return sanitizeLists(rawLists);
   }, []);
 
+  // Nobody signed in: clear the state while rendering, not in an effect.
+  useOnSignOut(currentUser, () => {
+    setLists([]);
+    setLoading(false);
+  });
+
   useEffect(() => {
     if (!currentUser) {
       listsRef.current = [];
-      setLists([]);
-      setLoading(false);
       return;
     }
 

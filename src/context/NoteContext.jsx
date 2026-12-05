@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { doc, getDoc, setDoc, deleteDoc, onSnapshot, collection, getDocs } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
+import { useOnSignOut } from '../hooks/useOnSignOut';
 
 const NoteContext = createContext();
 
@@ -84,12 +85,14 @@ export function NoteProvider({ children }) {
   const [notes, setNotes] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  // Nobody signed in: clear the state while rendering, not in an effect.
+  useOnSignOut(currentUser, () => {
+    setNotes([]);
+    setLoading(false);
+  });
+
   useEffect(() => {
-    if (!currentUser) {
-      setNotes([]);
-      setLoading(false);
-      return;
-    }
+    if (!currentUser) return;
 
     const userDocRef = doc(db, 'users', currentUser.uid);
     let isMounted = true;

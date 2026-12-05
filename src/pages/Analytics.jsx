@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useGoals } from '../context/GoalContext';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '../config/firebase';
+import { useNow } from '../hooks/useNow';
 
 export default function Analytics() {
   const { currentUser } = useAuth();
@@ -35,7 +36,7 @@ export default function Analytics() {
   }, [currentUser]);
 
   // Calculate current week (Monday to Sunday)
-  const now = new Date();
+  const now = useNow();
   const currentDayOfWeek = now.getDay(); // 0 is Sunday, 1 is Monday...
   // Distance to Monday (if Sunday (0), distance is -6; else 1 - currentDayOfWeek)
   const diffToMonday = currentDayOfWeek === 0 ? -6 : 1 - currentDayOfWeek;

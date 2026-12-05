@@ -11,10 +11,12 @@ export default function BottomNav() {
 
   const isMoreActive = ['/notes', '/focus', '/themes', '/lists'].includes(location.pathname);
 
-  // Close dropdown on route change
-  useEffect(() => {
+  // Close dropdown on route change (adjusted while rendering, so no extra render after the new page shows)
+  const [shownPath, setShownPath] = useState(location.pathname);
+  if (shownPath !== location.pathname) {
+    setShownPath(location.pathname);
     setMoreOpen(false);
-  }, [location.pathname]);
+  }
 
   // Close dropdown on outside click
   useEffect(() => {

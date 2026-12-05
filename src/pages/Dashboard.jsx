@@ -5,6 +5,7 @@ import { useGoals } from '../context/GoalContext';
 import { useNotes } from '../context/NoteContext';
 import { useReminders } from '../context/ReminderContext';
 import { useSchedule } from '../context/ScheduleContext';
+import { useNow } from '../hooks/useNow';
 
 /**
  * Returns true when an element's content vertically overflows its visible box.
@@ -22,7 +23,7 @@ export default function Dashboard() {
   const { schedules, logs, skipped, toggleActivityLog } = useSchedule();
 
   // Today reference
-  const today = new Date();
+  const today = useNow();
   const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
   const [currentCalendarDate, setCurrentCalendarDate] = useState(() => new Date());
@@ -103,6 +104,7 @@ export default function Dashboard() {
         addNote(effectiveNoteDate, noteDraft.trim(), 'daily');
       }
       setIsEditingNote(false);
+      setTypedNote(null);
     }
     // Toggle date selection: click same date to unselect, or select newly clicked date
     setSelectedDateStr(prev => prev === dateStr ? null : dateStr);
@@ -110,15 +112,10 @@ export default function Dashboard() {
 
   // Find daily note for effectiveNoteDate (selectedDateStr or today)
   const currentDailyNote = notes.find(n => n.type === 'daily' && n.date === effectiveNoteDate);
-  const [noteDraft, setNoteDraft] = useState('');
+  // null means no unsaved text: the box shows the saved note of the selected day.
+  const [typedNote, setTypedNote] = useState(null);
+  const noteDraft = typedNote !== null ? typedNote : (currentDailyNote ? currentDailyNote.content : '');
   const [isEditingNote, setIsEditingNote] = useState(false);
-
-  // Synchronize noteDraft whenever effectiveNoteDate or currentDailyNote changes (unless currently typing)
-  useEffect(() => {
-    if (!isEditingNote) {
-      setNoteDraft(currentDailyNote ? currentDailyNote.content : '');
-    }
-  }, [effectiveNoteDate, currentDailyNote, isEditingNote]);
 
   // Keep references for auto-save on unmount/navigation
   const noteDraftRef = useRef(noteDraft);
@@ -166,6 +163,7 @@ export default function Dashboard() {
 
   const handleNoteBlur = async () => {
     setIsEditingNote(false);
+    setTypedNote(null);
     const draft = noteDraft;
     const existing = currentDailyNote;
     if (existing) {
@@ -498,7 +496,7 @@ export default function Dashboard() {
     const dateTimeB = new Date(`${b.date}T${b.time}`);
     return dateTimeA - dateTimeB;
   });
-  const now = new Date();
+  const now = today;
   const futureReminders = sortedReminders.filter(r => new Date(`${r.date}T${r.time}`) >= now);
   const pastReminders = sortedReminders.filter(r => new Date(`${r.date}T${r.time}`) < now).reverse();
 
@@ -831,7 +829,7 @@ export default function Dashboard() {
                 placeholder="Write your note for this day"
                 value={noteDraft}
                 onFocus={() => setIsEditingNote(true)}
-                onChange={e => setNoteDraft(e.target.value)}
+                onChange={e => setTypedNote(e.target.value)}
                 onBlur={handleNoteBlur}
                 onClick={e => e.stopPropagation()}
               />

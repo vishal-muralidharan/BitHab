@@ -483,4 +483,43 @@ describe('Dashboard Page', () => {
     // Calendar shows scheduled-dot ring on scheduled unlogged dates
     expect(document.querySelectorAll('.calendar-dot.scheduled-dot').length).toBeGreaterThan(0);
   });
+
+  it('shows the saved note of the day, and keeps typed text while the box is focused', async () => {
+    const today = new Date();
+    const ds = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    onSnapshot.mockImplementation((_ref, callback) => {
+      callback({ exists: () => true, data: () => ({ notes: [{ id: 'n1', type: 'daily', date: ds, content: 'Saved earlier' }] }) });
+      return vi.fn();
+    });
+    getDoc.mockResolvedValue({ exists: () => true, data: () => ({ notes: [{ id: 'n1', type: 'daily', date: ds, content: 'Saved earlier' }] }) });
+    renderDashboard();
+    await act(async () => {});
+
+    const textarea = screen.getByPlaceholderText('Write your note for this day');
+    expect(textarea.value).toBe('Saved earlier');
+    fireEvent.focus(textarea);
+    fireEvent.change(textarea, { target: { value: 'Saved earlier and more' } });
+    expect(textarea.value).toBe('Saved earlier and more');
+  });
+
+  it('follows the clock: a reminder moves from upcoming to past without a reload', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    vi.setSystemTime(new Date('2026-12-05T10:00:00'));
+    try {
+      const reminders = [{ id: 'r1', text: 'Stand up call', date: '2026-12-05', time: '10:30', completed: false }];
+      onSnapshot.mockImplementation((_ref, callback) => {
+        callback({ exists: () => true, data: () => ({ reminders }) });
+        return vi.fn();
+      });
+      renderDashboard();
+      await act(async () => {});
+      const list = () => document.getElementById('reminders-list') || document.body;
+      expect(within(list()).getByText('Stand up call')).toBeInTheDocument();
+      const before = document.body.innerHTML;
+      await act(async () => { vi.setSystemTime(new Date('2026-12-05T11:00:00')); vi.advanceTimersByTime(61000); });
+      expect(document.body.innerHTML).not.toBe(before);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

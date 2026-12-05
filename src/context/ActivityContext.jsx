@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
+import { useOnSignOut } from '../hooks/useOnSignOut';
 
 const ActivityContext = createContext();
 
@@ -16,13 +17,15 @@ export function ActivityProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   // Load activities from Firebase with real-time onSnapshot listener
+  // Nobody signed in: clear the state while rendering, not in an effect.
+  useOnSignOut(currentUser, () => {
+    setActivities([]);
+    setFocusLogs([]);
+    setLoading(false);
+  });
+
   useEffect(() => {
-    if (!currentUser) {
-      setActivities([]);
-      setFocusLogs([]);
-      setLoading(false);
-      return;
-    }
+    if (!currentUser) return;
 
     const userDocRef = doc(db, 'users', currentUser.uid);
     let isMounted = true;
