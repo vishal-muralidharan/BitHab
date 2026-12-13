@@ -25,6 +25,8 @@ dist-ssr
 *.sw?
 .agents/work/
 .agents/vendor/
+.agents/handoff/INDEX.md
+.agents/handoff/TASK-*
 __pycache__/
 *.pyc
 
