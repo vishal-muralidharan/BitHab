@@ -208,4 +208,52 @@ describe('NoteContext', () => {
     expect(screen.getByText('Brainstorming notes from subcollection')).toBeInTheDocument();
     expect(screen.getByText('Daily journal from subcollection')).toBeInTheDocument();
   });
+
+  it('writes only the changed note when one of 50 notes is edited', async () => {
+    const stored = Array.from({ length: 50 }, (_, i) => ({
+      id: 'general_' + i,
+      type: 'general',
+      title: 'Note ' + i,
+      content: 'Body ' + i,
+      favorite: false,
+      isFavorite: false,
+      createdAt: 1000 + i,
+      updatedAt: 2000 + i
+    }));
+
+    // Earlier tests leave sub-collection results behind; start this one with none.
+    firestore.getDocs.mockResolvedValue({ docs: [], empty: true, forEach: vi.fn() });
+    vi.spyOn(firestore, 'getDoc')
+      .mockResolvedValueOnce({ exists: () => false, data: () => ({ agreed_to_terms: true }) })
+      .mockResolvedValueOnce({ exists: () => true, data: () => ({ notes: stored }) });
+
+    render(
+      <AuthProvider>
+        <NoteProvider>
+          <NoteConsumer />
+        </NoteProvider>
+      </AuthProvider>
+    );
+    await act(async () => {});
+    expect(screen.getByTestId('notes-count')).toHaveTextContent('50');
+
+    firestore.setDoc.mockClear();
+    await act(async () => {
+      screen.getAllByText('Update Content')[0].click();
+    });
+
+    // One write for the notes array on the user document, one for the changed note's sub-collection document
+    expect(firestore.setDoc.mock.calls.length).toBeLessThanOrEqual(2);
+
+    // The notes array keeps updatedAt of every note that did not change
+    const rootWrite = firestore.setDoc.mock.calls.find(([, data]) => Array.isArray(data.notes));
+    const written = rootWrite[1].notes;
+    expect(written).toHaveLength(50);
+    const changed = written.filter(n => n.content === 'Updated Note Content');
+    expect(changed).toHaveLength(1);
+    const unchanged = written.filter(n => n.content !== 'Updated Note Content');
+    unchanged.forEach(n => {
+      expect(n.updatedAt).toBe(stored.find(o => o.id === n.id).updatedAt);
+    });
+  });
 });
