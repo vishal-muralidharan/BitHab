@@ -588,13 +588,13 @@ Tasks are grouped by severity, then by category. Each task is written so it can 
   - src/context/ActivityContext.jsx:109 (focusLogs array written to the root document)
 - **Problem:** The export always reports the default theme and dark-mode false, whatever the user chose, and omits `focusLogs`. The DPDP page promises a complete JSON export.
 - **Impact:** The data-access right is fulfilled with an incomplete and partly wrong file.
-- **Fix:** Files to touch: `src/api/user.js`, `tests/api/user.test.js` (TEST-004). Steps: 1) Read `rootData.themePreferences?.currentTheme` and `.isDarkMode`. 2) Add `focus_logs: rootData.focusLogs || []` and `last_updated`. 3) Add a test that feeds a root document containing every field in docs/data-inventory.md and asserts each appears in the payload.
+- **Fix:** Files to touch: `src/api/user.js`, `tests/api/user.test.js` (new; TEST-004 extends it later). Steps: 1) Read `rootData.themePreferences?.currentTheme` and `.isDarkMode`. 2) Add `focus_logs: rootData.focusLogs || []` and `last_updated`. 3) Add a test that feeds a root document containing every field in docs/data-inventory.md and asserts each appears in the payload.
 - **Acceptance criteria:**
   - `npx vitest run tests/api/user.test.js` passes with a fixture holding a non-default theme
   - Every root field listed in `docs/data-inventory.md` section 1 appears in the export payload
   - `npm run lint && npm run test` exits 0
   - `python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed
-- **Depends on:** TEST-004
+- **Depends on:** none
 
 ##### [DATA-004] Make the export fail loudly when a sub-collection query fails
 - **Type:** Liability

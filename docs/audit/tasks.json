@@ -259,16 +259,14 @@
     ],
     "problem": "The export always reports the default theme and dark-mode false, whatever the user chose, and omits `focusLogs`. The DPDP page promises a complete JSON export.",
     "impact": "The data-access right is fulfilled with an incomplete and partly wrong file.",
-    "fix": "Files to touch: `src/api/user.js`, `tests/api/user.test.js` (TEST-004). Steps: 1) Read `rootData.themePreferences?.currentTheme` and `.isDarkMode`. 2) Add `focus_logs: rootData.focusLogs || []` and `last_updated`. 3) Add a test that feeds a root document containing every field in docs/data-inventory.md and asserts each appears in the payload.",
+    "fix": "Files to touch: `src/api/user.js`, `tests/api/user.test.js` (new; TEST-004 extends it later). Steps: 1) Read `rootData.themePreferences?.currentTheme` and `.isDarkMode`. 2) Add `focus_logs: rootData.focusLogs || []` and `last_updated`. 3) Add a test that feeds a root document containing every field in docs/data-inventory.md and asserts each appears in the payload.",
     "acceptance_criteria": [
       "`npx vitest run tests/api/user.test.js` passes with a fixture holding a non-default theme",
       "Every root field listed in `docs/data-inventory.md` section 1 appears in the export payload",
       "`npm run lint && npm run test` exits 0",
       "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
     ],
-    "depends_on": [
-      "TEST-004"
-    ],
+    "depends_on": [],
     "status": "todo"
   },
   {
