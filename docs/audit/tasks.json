@@ -1,0 +1,2163 @@
+[
+  {
+    "id": "SEC-001",
+    "title": "Remove the hardcoded Firebase web config from tracked source and read it from build env",
+    "type": "Liability",
+    "category": "A Security",
+    "severity": "P0",
+    "effort": "M",
+    "confidence": "High",
+    "evidence": [
+      "config/firebase-config.js:3 (Google API key literal, secret type: Firebase web API key; value withheld)",
+      "config/generate-firebase-config.js:11 (same key as a fallback literal, lines 10-17 hold the whole project config)",
+      "src/config/firebase.js:6 (same key, tracked file rewritten by every `npm run build`)",
+      "git history: a pickaxe search of all history for the Google API key prefix (git log --all --oneline -S<google-key-prefix>) returns 8 commits (one is a secret-scanner regex under .agents); 1 distinct key value (counted, not printed)"
+    ],
+    "problem": "A Google API key and the full Firebase project identifiers are committed in three tracked files and in git history. The build script falls back to these literals when FIREBASE_* env vars are missing, so a build with no config silently targets the production project, and every build rewrites tracked files. Firebase web API keys are public identifiers by design, so real exposure depends on key restrictions (see Open Questions); it is filed P0 because audit rule 4 requires it.",
+    "impact": "The production project config cannot be rotated or separated per environment without a code change. Anyone can build against the production project from a fresh clone. A key without referrer/API restrictions can be abused for quota and spam.",
+    "fix": "Files to touch: `src/config/firebase.js`, `config/generate-firebase-config.js` (delete), `config/firebase-config.js` (delete), `package.json`, `netlify.toml`, `.env.example`, `.github/workflows/ci.yml`. These must change together because the generator overwrites `src/config/firebase.js` on every build (7 files; they cannot be split safely). Steps: 1) Rewrite `src/config/firebase.js` to build the config from `import.meta.env.VITE_FIREBASE_API_KEY`, `..._AUTH_DOMAIN`, `..._PROJECT_ID`, `..._STORAGE_BUCKET`, `..._MESSAGING_SENDER_ID`, `..._APP_ID` and throw an Error naming every missing variable at module load. 2) Delete `config/generate-firebase-config.js` and `config/firebase-config.js`. 3) Set the `build` script in `package.json` to `vite build`. 4) Set the build command in `netlify.toml` to `npm run build`. 5) In `.env.example` replace the six client FIREBASE_* names with the VITE_FIREBASE_* names and mark the server-only variable(s) as server-only. 6) In `.github/workflows/ci.yml` give the Build step placeholder VITE_FIREBASE_* values (non-secret dummies). 7) OWNER ACTION, executor must not attempt: in Google Cloud console restrict the key to the site referrers and to the Identity Toolkit and Firestore APIs, then set the VITE_FIREBASE_* values in Netlify. Stop and report if step 7 is not done.",
+    "acceptance_criteria": [
+      "`git grep -nE \"AI[z]a[0-9A-Za-z_-]{30,}\" -- src config netlify.toml package.json .github` prints nothing (the bracket keeps this very command from matching itself; the key itself is deliberately not written down anywhere)",
+      "`npm run build` exits 0 with the VITE_FIREBASE_* variables set and `git status --porcelain` is empty afterwards",
+      "Running `npx vite build` with the variables unset fails with a message that lists the missing names",
+      "Owner confirms the key restriction from step 7 is applied (recorded in the PR description)",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "SEC-002",
+    "title": "Require a recent sign-in and a non-revoked token before deleting an account",
+    "type": "Liability",
+    "category": "A Security",
+    "severity": "P1",
+    "effort": "M",
+    "confidence": "High",
+    "evidence": [
+      "src/api/user.js:14-15 (comment says getIdToken(true) proves a recent sign-in; it only refreshes the token)",
+      "netlify/functions/delete-account.js:63-64 (`verifyIdToken(idToken)` with no checkRevoked and no auth_time check)",
+      "netlify/functions/delete-account.js:35-46 (no rate limit; any holder of a valid ID token can trigger irreversible deletion)",
+      "src/pages/Settings.jsx:52-78 (only a typed DELETE confirmation; no re-authentication)"
+    ],
+    "problem": "Account deletion is irreversible, but the server accepts any valid ID token regardless of when the user last signed in, and does not check for revoked sessions. A token stolen from an open session or an unlocked device can wipe an account.",
+    "impact": "Irreversible loss of all user data and the Auth record from a single stolen or stale token.",
+    "fix": "Files to touch: `netlify/functions/delete-account.js`, `src/api/user.js`, `src/pages/Settings.jsx`, `tests/functions/delete-account.test.js` (new, see TEST-001), `tests/pages/Settings.test.jsx`. Steps: 1) In the function call `admin.auth().verifyIdToken(idToken, true)`. 2) Reject with 401 and body `{ error: \"reauth-required\" }` when `Date.now()/1000 - decodedToken.auth_time > 300`. 3) In `src/api/user.js` add an AbortController timeout of 15 s to the fetch and throw an Error with `code = \"reauth-required\"` on that response. 4) In `Settings.jsx` on that code run `reauthenticateWithPopup` (Google) or prompt for the password and `reauthenticateWithCredential` (email), then retry once. 5) Add unit tests for: fresh token passes, 10-minute-old auth_time returns 401, revoked token returns 401.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/functions/delete-account.test.js` passes and covers fresh, stale auth_time and revoked cases",
+      "A stale session shows a re-authentication step in Settings and deletion succeeds after it (covered by `npx vitest run tests/pages/Settings.test.jsx`)",
+      "Fetch in `deleteUserAccount` aborts after 15 s with a user-visible error",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "DATA-001",
+      "TEST-001"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "SEC-003",
+    "title": "Add security response headers and a Content-Security-Policy in netlify.toml",
+    "type": "Liability",
+    "category": "A Security",
+    "severity": "P1",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "netlify.toml:1-11 (no [[headers]] block at all)",
+      "index.html:9-11 (external stylesheets from cdnjs.cloudflare.com and fonts.googleapis.com that a CSP must allow)",
+      "public/_redirects:1 (duplicate of the redirect in netlify.toml:8-11)"
+    ],
+    "problem": "The deployed site sends no Content-Security-Policy, X-Frame-Options/frame-ancestors, X-Content-Type-Options, Referrer-Policy, Permissions-Policy or HSTS header. The app renders user-written notes and handles Firebase Auth sessions, so it should be framing-protected and have an XSS backstop.",
+    "impact": "The app can be framed for clickjacking, and any future XSS runs with no CSP backstop and full access to the Firebase session in IndexedDB.",
+    "fix": "Files to touch: `netlify.toml`, `tests/config/netlify-headers.test.js` (new). Steps: 1) Add `[[headers]] for = \"/*\"` with `X-Content-Type-Options = \"nosniff\"`, `Referrer-Policy = \"strict-origin-when-cross-origin\"`, `X-Frame-Options = \"DENY\"`, `Strict-Transport-Security = \"max-age=31536000\"`, `Permissions-Policy = \"camera=(), microphone=(), geolocation=()\"`. 2) Add a `Content-Security-Policy` of `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://*.firebaseapp.com https://accounts.google.com; frame-ancestors 'none'`. 3) Remove `public/_redirects` (the toml redirect already covers it). 4) Write a vitest that parses `netlify.toml` and asserts each header is present. Tighten `style-src` after SEC-005 self-hosts the CDN assets.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/config/netlify-headers.test.js` passes",
+      "On a Netlify deploy preview `curl -sI <preview-url>` shows all six headers and the app can sign in with Google and Email",
+      "No CSP violation appears in the browser console on /login, /, /settings and /deep-focus",
+      "`npm run lint && npm run test` exits 0"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "SEC-004",
+    "title": "Tighten Firestore rules: allow-list sub-collections and validate the root user document",
+    "type": "Liability",
+    "category": "A Security",
+    "severity": "P2",
+    "effort": "M",
+    "confidence": "Medium",
+    "evidence": [
+      "firestore.rules:19-21 (`match /{allChildren=**}` lets the owner write any sub-collection with any shape)",
+      "firestore.rules:15 (root document update has no field or type validation)",
+      "src/context/AuthContext.jsx:29-33 and src/api/user.js:134-138 (consent fields are written by the client, so the client can set agreed_to_terms itself)"
+    ],
+    "problem": "Rules enforce ownership only. A signed-in user (or a bug) can write arbitrary keys, wrong types, very large strings, and any sub-collection name under their own document. Consent fields are client-writable, so they are not evidence of consent beyond the user own assertion.",
+    "impact": "Data-shape bugs and abuse cannot be stopped at the database layer; one bad write can corrupt the single root document that every context reads.",
+    "fix": "Files to touch: `firestore.rules`, `tests/rules/firestore.rules.test.js` (from TEST-002). Steps: 1) Replace the recursive wildcard with explicit matches for `notes/{id}`, `generalNotes/{id}`, `logs/{id}`, `focusSessions/{id}`. 2) Add `isValidUserDoc()` checking that known keys have the right type (`activities`, `goals`, `reminders`, `lists`, `notes` are lists; `schedules`, `logs`, `scheduleSkipped`, `schedulePatterns` are maps; `agreed_to_terms` is bool; `terms_version` is string) and that string fields are under 10000 characters. 3) Keep `delete` on the root document denied. 4) Add rules tests for allowed owner write, foreign uid denied, unknown sub-collection denied, wrong type denied. Roll out in a staging Firebase project first.",
+    "acceptance_criteria": [
+      "`npm run test:rules` (added by TEST-002) passes including the new cases",
+      "Writing to `users/{uid}/unknown/x` is denied by the emulator",
+      "Existing owner flows (create activity, log, note, focus session) still pass in the emulator suite"
+    ],
+    "depends_on": [
+      "TEST-002"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "SEC-005",
+    "title": "Self-host Font Awesome and fonts instead of loading them from third-party CDNs without integrity checks",
+    "type": "Liability",
+    "category": "A Security",
+    "severity": "P2",
+    "effort": "M",
+    "confidence": "High",
+    "evidence": [
+      "index.html:9 (Font Awesome 6.4.0 CSS from cdnjs.cloudflare.com, no integrity attribute)",
+      "index.html:10-11 (two Google Fonts requests; Inter is requested but unused: `grep -n Inter src/assets/css/*.css` finds only a comment)",
+      "src/pages/Privacy.jsx:44-56 and docs/data-inventory.md:25-28 (list only Firebase and Netlify as third parties)"
+    ],
+    "problem": "Three render-blocking third-party stylesheets load on every page with no Subresource Integrity, and each request sends the visitor IP to Cloudflare and Google. The privacy documents say no other third party is involved.",
+    "impact": "A compromised or changed CDN asset runs styling (and font-file) content inside the app; the privacy statements are inaccurate for fonts; extra blocking requests slow first paint.",
+    "fix": "Files to touch: `index.html`, `package.json`, `src/main.jsx`. Steps: 1) `npm install @fortawesome/fontawesome-free @fontsource/geist`. 2) Import `@fortawesome/fontawesome-free/css/all.min.css` and the needed `@fontsource/geist` weights (300-700) in `src/main.jsx`. 3) Delete the three `<link>` tags in `index.html`. 4) Remove the unused Inter request. 5) Update SEC-003 CSP to drop the CDN hosts.",
+    "acceptance_criteria": [
+      "`git grep -n \"cdnjs\\|fonts.googleapis\" -- index.html src` prints nothing",
+      "`npm run build` exits 0 and the built `dist/index.html` references no external stylesheet",
+      "Icons and the Geist font render on /login and / (checked by hand or with the browser pane)",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "SEC-006",
+    "title": "Remove the test@bithab.local consent bypass from production AuthContext",
+    "type": "Liability",
+    "category": "A Security",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "src/context/AuthContext.jsx:70-72 (`user.email === \"test@bithab.local\" && !user.checkConsent` sets agreedToTerms true without reading Firestore)",
+      "tests/setup.js:51-54 (the global mock signs in as that address)",
+      "CLAUDE.md \"Fragile areas\" (documents the special case)"
+    ],
+    "problem": "Production code grants consent when the signed-in email equals a magic test address. Firebase email/password sign-up accepts any address without verification, so a real user can register as that address and skip the terms modal.",
+    "impact": "The consent gate (a legal control) can be bypassed by anyone, and test-only logic ships in the bundle.",
+    "fix": "Files to touch: `src/context/AuthContext.jsx`, `tests/setup.js`, `tests/components/TermsAgreementModal.test.jsx`. Steps: 1) Delete the test-address branch so every user hydrates from Firestore. 2) In `tests/setup.js` make the default `getDoc` mock return `agreed_to_terms: true` for the profile document so other suites are not blocked by the modal. 3) Keep an explicit consent test that overrides `getDoc` to return no consent. 4) Remove the matching line from CLAUDE.md fragile areas (CLAUDE.md is human-owned; flag it in the PR). Also allowed (named by the acceptance criteria): `tests/context/AuthContext.test.jsx`.",
+    "acceptance_criteria": [
+      "`git grep -n \"bithab.local\" -- src` prints nothing",
+      "`npx vitest run tests/components/TermsAgreementModal.test.jsx tests/context/AuthContext.test.jsx` passes",
+      "Full suite still passes (`npm run test`)",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "SEC-007",
+    "title": "Stop logging the user uid with console.log in the delete-account function",
+    "type": "Liability",
+    "category": "A Security",
+    "severity": "P3",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "netlify/functions/delete-account.js:85 (`console.log` with uid on Firestore success)",
+      "netlify/functions/delete-account.js:94 (`console.log` with uid on Auth success)",
+      "netlify/functions/delete-account.js:87,96 (uid also in warn/error messages)"
+    ],
+    "problem": "The function writes the uid of a user who asked for erasure into Netlify function logs, which sit outside the app deletion path and retention.",
+    "impact": "Personal identifiers survive in logs after the user was told everything was erased.",
+    "fix": "Files to touch: `netlify/functions/delete-account.js`. Steps: 1) Replace the two `console.log` calls with a single `console.info` of a fixed string (no uid). 2) Log failures with an error code and a short hash of the uid (first 8 hex of sha256) instead of the uid. 3) Update `tests/functions/delete-account.test.js` to assert no log call contains the uid.",
+    "acceptance_criteria": [
+      "`git grep -n \"console.log\" -- netlify` prints nothing",
+      "A test asserts the uid string does not appear in any console call during a successful deletion",
+      "`npm run lint && npm run test` exits 0"
+    ],
+    "depends_on": [
+      "TEST-001"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "DATA-001",
+    "title": "Do not delete the Auth user (or report success) when the Firestore data deletion failed",
+    "type": "Liability",
+    "category": "B Data integrity and privacy",
+    "severity": "P1",
+    "effort": "M",
+    "confidence": "High",
+    "evidence": [
+      "netlify/functions/delete-account.js:74-88 (Firestore failure is caught and treated as non-fatal)",
+      "netlify/functions/delete-account.js:80-84 (when `recursiveDelete` is missing only the root document is deleted, leaving every sub-collection)",
+      "netlify/functions/delete-account.js:92-112 (Auth user is deleted and the response says all personal data was deleted)",
+      "src/pages/DPDP.jsx:164 and src/pages/Privacy.jsx:62 (promise that deleting the account permanently removes all records)"
+    ],
+    "problem": "If the Firestore deletion throws, the function still deletes the Auth user and answers 200 \"Account and associated personal data deleted successfully\". The data then remains with no owner who can sign in to retry. The fallback branch also leaves sub-collections behind.",
+    "impact": "Personal data is retained after an erasure request and cannot be reached by the user again; the privacy and DPDP pages state the opposite. This is a compliance failure and cannot be repaired by the user.",
+    "fix": "Files to touch: `netlify/functions/delete-account.js`, `tests/functions/delete-account.test.js`. Steps: 1) Call `firestore.recursiveDelete(userDocRef)` and let failure return 500 `{ error: \"Could not erase your data. Your account was not deleted. Please try again.\" }` before touching Auth. 2) Delete the `else` fallback at lines 82-84 (firebase-admin 14 always has `recursiveDelete`). 3) Only after step 1 succeeds call `deleteUser`. 4) If `deleteUser` fails after data was erased, return 500 with a message saying data was erased and to retry. 5) Tests: Firestore rejects => 500 and `deleteUser` not called; both succeed => 200; Auth fails => 500 and data call happened.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/functions/delete-account.test.js` passes with the three cases above",
+      "The function returns 200 only when both deletions resolved",
+      "No code path deletes only the root document",
+      "`npm run lint && npm run test` exits 0"
+    ],
+    "depends_on": [
+      "TEST-001"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "DATA-002",
+    "title": "Replace UTC date strings (`toISOString().split(\"T\")[0]`) with a local-date helper everywhere a calendar day is meant",
+    "type": "Liability",
+    "category": "B Data integrity and privacy",
+    "severity": "P1",
+    "effort": "M",
+    "confidence": "High",
+    "evidence": [
+      "src/pages/Analytics.jsx:43-45,60 (local-midnight Monday converted with toISOString, so every weekday bar is one day early for users east of UTC)",
+      "src/pages/Analytics.jsx:96-105 (streak uses UTC today/yesterday)",
+      "src/context/ReminderContext.jsx:20,95; src/pages/Reminders.jsx:13,69,88 (default date and \"Tomorrow\"/\"Today\" quick buttons)",
+      "src/context/NoteContext.jsx:15,308; src/pages/Notes.jsx:32 (daily note date)",
+      "src/pages/DeepFocus.jsx:126 (the `date` field stored on each focus session); src/pages/DPDP.jsx:19 (export file name)",
+      "src/context/ScheduleContext.jsx:16-21 (`formatLocalDateStr` already exists and is correct)"
+    ],
+    "problem": "About 14 call sites derive a calendar day from the UTC representation of a local time, while the schedule code uses local dates. For any user east of UTC the Analytics week chart is shifted by a day at every hour, the streak can break or inflate around midnight, and between local midnight and the UTC offset hour (for UTC+5:30, 00:00-05:30) \"today\" and \"tomorrow\" defaults, new daily notes and new focus sessions land on the previous date.",
+    "impact": "Wrong days on the weekly chart and streak, daily notes and sessions filed on the wrong date, and reminders that default to a time in the past.",
+    "fix": "Files to touch: `src/utils/date.js` (from ARCH-001), `src/pages/Analytics.jsx`, `src/pages/Reminders.jsx`, `src/context/ReminderContext.jsx`, `src/context/NoteContext.jsx`, `src/pages/DeepFocus.jsx` (split into two PRs if needed: Analytics+DeepFocus first, then Reminders+Notes). Steps: 1) Import `formatLocalDateStr` from the shared util. 2) Replace each `toISOString().split(\"T\")[0]` listed in Evidence with `formatLocalDateStr(<date>)`. 3) Leave full timestamps (`src/api/user.js:88`, `DeepFocus.jsx:133-142`) as ISO. 4) Add tests that run under `TZ=Asia/Kolkata` and `TZ=America/Los_Angeles` with fake system time of 00:30 local and assert the date strings. Also allowed (named by the acceptance criteria): `tests/pages/Analytics.test.jsx`, `tests/pages/Reminders.test.jsx`.",
+    "acceptance_criteria": [
+      "`git grep -n \"toISOString().split\" -- src` prints nothing",
+      "`TZ=Asia/Kolkata npx vitest run tests/pages/Analytics.test.jsx tests/pages/Reminders.test.jsx` passes with a 00:30 local fake clock",
+      "`TZ=America/Los_Angeles npx vitest run tests/pages/Analytics.test.jsx` passes with a 23:30 local fake clock",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "ARCH-001"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "DATA-003",
+    "title": "Fix the data export: read themePreferences and include every stored field",
+    "type": "Inconsistency",
+    "category": "B Data integrity and privacy",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "src/api/user.js:96-97 (reads `rootData.theme` and `rootData.isDarkMode`, but ThemeContext stores `themePreferences` at src/context/ThemeContext.jsx:298-302)",
+      "src/api/user.js:99-116 (no `focusLogs`, no `themePreferences`, no `lastUpdated`)",
+      "src/context/ActivityContext.jsx:109 (focusLogs array written to the root document)"
+    ],
+    "problem": "The export always reports the default theme and dark-mode false, whatever the user chose, and omits `focusLogs`. The DPDP page promises a complete JSON export.",
+    "impact": "The data-access right is fulfilled with an incomplete and partly wrong file.",
+    "fix": "Files to touch: `src/api/user.js`, `tests/api/user.test.js` (TEST-004). Steps: 1) Read `rootData.themePreferences?.currentTheme` and `.isDarkMode`. 2) Add `focus_logs: rootData.focusLogs || []` and `last_updated`. 3) Add a test that feeds a root document containing every field in docs/data-inventory.md and asserts each appears in the payload.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/api/user.test.js` passes with a fixture holding a non-default theme",
+      "Every root field listed in `docs/data-inventory.md` section 1 appears in the export payload",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "TEST-004"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "DATA-004",
+    "title": "Make the export fail loudly when a sub-collection query fails",
+    "type": "Liability",
+    "category": "B Data integrity and privacy",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "src/api/user.js:52-57,60-66,69-75,78-84 (four try/catch blocks that only console.warn)",
+      "src/pages/DPDP.jsx:28 (a file is downloaded and \"successfully generated\" is shown regardless)"
+    ],
+    "problem": "If any of the four sub-collection reads fails (rules, network, quota), the export silently omits that data and the user is told it succeeded.",
+    "impact": "A user can believe they hold a full copy of their data (and then delete the account) while notes or sessions are missing.",
+    "fix": "Files to touch: `src/api/user.js`, `src/pages/DPDP.jsx`, `tests/api/user.test.js`, `tests/pages/DPDP.test.jsx`. Steps: 1) Collect failed sub-collection names in an array. 2) Throw an Error `Could not read: notes, focus sessions` when any failed instead of returning a payload. 3) DPDP page already shows `errorMessage`; add a test for that path.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/api/user.test.js tests/pages/DPDP.test.jsx` passes with a rejecting `getDocs`",
+      "No file download is triggered when any sub-collection read fails",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "DATA-003"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "DATA-005",
+    "title": "Guard against the 1 MiB Firestore document limit on the single users/{uid} document",
+    "type": "Liability",
+    "category": "B Data integrity and privacy",
+    "severity": "P1",
+    "effort": "M",
+    "confidence": "Medium",
+    "evidence": [
+      "src/context/ScheduleContext.jsx:375-383 (whole schedules, logs, scheduleSkipped, schedulePatterns maps rewritten on every toggle)",
+      "src/context/ScheduleContext.jsx:99-112 (one pattern can create up to 731 dated entries)",
+      "src/context/ActivityContext.jsx:94-118 (focusLogs array grows without bound in the root document)",
+      "src/context/NoteContext.jsx:243-267 (every note body is also stored in a root `notes` array)",
+      "docs/data-inventory.md:11-19 (all domains share the root document)"
+    ],
+    "problem": "Activities, goals, reminders, lists, schedules, logs, skipped marks, patterns, legacy notes and focus logs all live in one document that Firestore caps at 1 MiB. Nothing measures or warns about its size, and logs and schedules grow forever. A heavy user will hit a permanent write failure.",
+    "impact": "Once the cap is reached every write to any feature fails with a generic error and the data cannot be trimmed from the UI.",
+    "fix": "Files to touch: `src/utils/docSize.js` (new), `src/context/ScheduleContext.jsx`, `src/context/NoteContext.jsx`, `src/context/ActivityContext.jsx`, `tests/utils/docSize.test.js` (new). Steps: 1) Add `estimateBytes(obj)` using `new Blob([JSON.stringify(obj)]).size`. 2) Before each root `setDoc` in the three contexts, if the estimate of the merged document exceeds 900000 throw `Error(\"Your data is almost at the storage limit...\")`. 3) Surface the message through the error path from ERR-001. 4) Document the planned migration (see DB-001, DB-002) in a comment.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/utils/docSize.test.js` passes (below limit, at limit, above limit)",
+      "A context test shows a write of a 950000-byte payload is rejected before `setDoc` is called",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "ERR-001"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "DATA-006",
+    "title": "Remove schedule, log, skipped and pattern entries when an activity or sub-activity is deleted",
+    "type": "Liability",
+    "category": "B Data integrity and privacy",
+    "severity": "P2",
+    "effort": "M",
+    "confidence": "High",
+    "evidence": [
+      "src/context/ActivityContext.jsx:138-141,176-187 (delete only filters the activity list)",
+      "src/context/ScheduleContext.jsx:171-187 (progress iterates every dated entry, including ids that no longer exist)",
+      "src/pages/Activities.jsx:109-127 (delete confirmation calls only deleteActivity / deleteSubActivity)"
+    ],
+    "problem": "Deleting an activity leaves its id in `schedules`, `logs`, `scheduleSkipped` and `schedulePatterns` forever. Nothing reads them again, but they keep growing the single document (see DATA-005) and reappear if an id is ever reused.",
+    "impact": "Dead data accumulates in the 1 MiB document and is included in exports.",
+    "fix": "Files to touch: `src/context/ScheduleContext.jsx`, `src/context/ActivityContext.jsx`, `src/pages/Activities.jsx`, `tests/context/ScheduleContext.test.jsx`. Steps: 1) Add `purgeTargets(ids)` to ScheduleContext that removes the ids from all four maps in one `commitScheduleUpdate`. 2) In Activities.jsx call it after a successful delete with the activity id plus its sub-activity ids (sub-activity delete passes the sub id). 3) Test: delete an activity that is scheduled, logged, skipped and patterned and assert all four maps are empty for it.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/context/ScheduleContext.test.jsx` passes with the new purge case",
+      "After deleting an activity, `schedules`, `logs`, `scheduleSkipped` and `schedulePatterns` hold none of its ids",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "BUG-001",
+    "title": "Make the Notes page editor usable: keep text in local state, debounce saves, and stop trimming while typing",
+    "type": "Liability",
+    "category": "C Bugs and logic",
+    "severity": "P1",
+    "effort": "M",
+    "confidence": "Medium",
+    "evidence": [
+      "src/pages/Notes.jsx:40-43,197-202 (textarea is controlled by context state and calls updateNote on every keystroke)",
+      "src/context/NoteContext.jsx:247-257 (content and title are `.trim()`med before writing, so a trailing space is removed from what comes back)",
+      "src/context/NoteContext.jsx:261-267 (state is updated only after the awaited write; offline the promise does not resolve)",
+      "src/pages/Dashboard.jsx:116-117 (the dashboard note editor already uses a local draft, the correct pattern)"
+    ],
+    "problem": "Each keystroke starts an async save whose result (trimmed) becomes the textarea value. Typed trailing spaces are stripped, fast typing can be overwritten by an earlier save, and with no connection the write promise stays pending so the state never updates. Traced from the code; not reproduced against live Firestore.",
+    "impact": "Typing in notes can drop spaces and characters or appear frozen on a slow or offline connection, which is the core note-taking flow.",
+    "fix": "Files to touch: `src/pages/Notes.jsx`, `src/context/NoteContext.jsx`, `tests/pages/Notes.test.jsx`. Steps: 1) In `Notes.jsx` keep a per-note draft in local state and call `updateNote` after 800 ms of inactivity and on blur/unmount. 2) In `NoteContext.saveNotes` stop trimming content and titles; trim only when creating a note. 3) Apply the local state update before awaiting the write (optimistic) and roll back on error with a visible message. 4) Test with fake timers: type \"hello world \" and assert the textarea shows the trailing space and exactly one save is issued after the debounce.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/pages/Notes.test.jsx` passes with the debounce and trailing-space tests",
+      "With `setDoc` mocked to never resolve, the textarea still reflects typed text",
+      "`git grep -n \"trim()\" -- src/context/NoteContext.jsx` shows no trim of `content` in `saveNotes`",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "BUG-002",
+    "title": "Stop the Dashboard note auto-save effect from firing on every provider re-render",
+    "type": "Liability",
+    "category": "C Bugs and logic",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "Medium",
+    "evidence": [
+      "src/pages/Dashboard.jsx:178-195 (cleanup that saves the draft depends on `[addNote, updateNote]`)",
+      "src/context/NoteContext.jsx:307-338 (addNote and updateNote are recreated on every NoteProvider render, so the dependency changes each time)"
+    ],
+    "problem": "The effect that is meant to save a pending note on unmount re-runs its cleanup whenever NoteProvider re-renders, saving the current draft while the user is still editing and risking duplicate daily notes when `existing` is not yet in state.",
+    "impact": "Unexpected saves and possible duplicate notes while typing on the dashboard.",
+    "fix": "Files to touch: `src/pages/Dashboard.jsx`, `tests/pages/Dashboard.test.jsx`. Steps: 1) Hold `addNote` and `updateNote` in refs updated in an effect. 2) Change the unmount effect to `useEffect(() => () => {...use refs...}, [])`. 3) Add a test that re-renders the provider while editing and asserts `setDoc` is not called until blur or unmount.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/pages/Dashboard.test.jsx` passes with the new test",
+      "Unmounting while editing still saves the draft once",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "BUG-003",
+    "title": "Persist removal of completed tasks in Focus (Firestore merge keeps deleted map keys)",
+    "type": "Liability",
+    "category": "C Bugs and logic",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "src/pages/Focus.jsx:119-126 (delete removes the key from the local map)",
+      "src/pages/Focus.jsx:71-86 (saves `focusData` with `setDoc(..., { merge: true })`, which merges nested maps and never removes keys)",
+      "src/pages/DeepFocus.jsx:340-342 (also writes inside `focusData` with merge)"
+    ],
+    "problem": "Deleting a task removes it from the local `completedTasks` map but the old key stays in Firestore. If a task with the same name is added later it appears already completed, and the stale key comes back on the next load.",
+    "impact": "Wrong completion state for re-added tasks and a growing leftover map.",
+    "fix": "Files to touch: `src/pages/Focus.jsx`, `src/pages/DeepFocus.jsx`, `tests/pages/Focus.test.jsx`. Steps: 1) Save with `setDoc(ref, { focusData: {...} }, { mergeFields: [\"focusData\"] })` so the whole field is replaced. 2) Include `targetDuration` (read in state) in Focus saves so it is not lost. 3) Test: add task, complete it, delete it, re-add it and assert the saved payload has no stale key.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/pages/Focus.test.jsx` passes with the delete/re-add case",
+      "The saved `focusData` always contains `targetDuration` when one was set",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "BUG-004",
+    "title": "Allow editing an expired reminder without forcing a future date",
+    "type": "Liability",
+    "category": "C Bugs and logic",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "src/pages/Reminders.jsx:152-157 (edit rejects any date-time not in the future)",
+      "src/pages/Reminders.jsx:57-64 (the list shows expired reminders and offers the Edit button for them)"
+    ],
+    "problem": "Fixing a typo in a reminder whose time has passed shows \"Please select a future date and time\" and cannot be saved unless the date is also moved.",
+    "impact": "Users cannot edit or correct past reminders.",
+    "fix": "Files to touch: `src/pages/Reminders.jsx`, `tests/pages/Reminders.test.jsx`. Steps: 1) In `handleSaveEdit` apply the future check only when date or time differs from the stored values. 2) Add a test that edits only the text of an expired reminder and saves.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/pages/Reminders.test.jsx` passes with the expired-edit test",
+      "Changing the date of an expired reminder to another past date is still rejected",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "BUG-005",
+    "title": "Record a running Deep Focus session when the user leaves the page, and surface save failures",
+    "type": "Liability",
+    "category": "C Bugs and logic",
+    "severity": "P2",
+    "effort": "M",
+    "confidence": "High",
+    "evidence": [
+      "src/pages/DeepFocus.jsx:233-237 (unmount only clears the interval; the elapsed time is discarded)",
+      "src/pages/DeepFocus.jsx:144-146 (a failed addDoc is only logged)",
+      "src/pages/DeepFocus.jsx:292-296 and 415-424 (Exit link navigates away while a session may be running)"
+    ],
+    "problem": "Pressing the exit link, using browser back, or closing the tab during a running or paused session loses the time without a prompt. A failed save of a finished session is logged to the console only.",
+    "impact": "Focus time is silently lost, which understates Analytics and breaks streaks.",
+    "fix": "Files to touch: `src/pages/DeepFocus.jsx`, `tests/pages/DeepFocus.test.jsx`. Steps: 1) On unmount, if a session has elapsed time of at least 5 s, call `recordSession` once. 2) Add a `beforeunload` listener while the timer is running. 3) On a failed `recordSession` keep the session in state and show a retry banner with `role=\"alert\"`. 4) Tests: unmount while running records a session; failed save shows the banner.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/pages/DeepFocus.test.jsx` passes with the new cases",
+      "Navigating to /focus during a running session writes exactly one `focusSessions` document",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "BUG-006",
+    "title": "Ignore the Space shortcut when a button or other control has focus in Deep Focus",
+    "type": "Liability",
+    "category": "C Bugs and logic",
+    "severity": "P3",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "src/pages/DeepFocus.jsx:240-254 (global handler skips only `INPUT`; `e.preventDefault()` runs for every other target)",
+      "src/pages/DeepFocus.jsx:463-479 (focused START/PAUSE button is also activated by Space)"
+    ],
+    "problem": "With a button focused, Space both activates the button (on key up) and triggers the global toggle (on key down), so the timer can start and pause in one press; the handler also blocks Space in textareas, selects and links.",
+    "impact": "The timer behaves unpredictably for keyboard users.",
+    "fix": "Files to touch: `src/pages/DeepFocus.jsx`, `tests/pages/DeepFocus.test.jsx`. Steps: 1) Return early when `e.target.closest(\"button, a, input, textarea, select, [contenteditable]\")`. 2) Add tests: Space on body toggles; Space on a focused button does not call the global handler.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/pages/DeepFocus.test.jsx` passes",
+      "Pressing Space on the focused primary button toggles the timer exactly once",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "BUG-007",
+    "title": "Record the subject and task the user actually chose in Deep Focus sessions",
+    "type": "Liability",
+    "category": "C Bugs and logic",
+    "severity": "P2",
+    "effort": "M",
+    "confidence": "Medium",
+    "evidence": [
+      "src/pages/DeepFocus.jsx:127-137 (subject is always `subjects[0]`; `goalId` is a task string, the first incomplete task)",
+      "src/pages/Focus.jsx:28,174-178 (`selectedSubject` is local state that is never saved or read by Deep Focus)",
+      "docs/data-inventory.md:19 (documents `subject` and `goalId` as session fields)"
+    ],
+    "problem": "The subject picker on the Focus page has no effect on recorded sessions: every session is attributed to the first subject, so the Analytics subject breakdown is wrong. `goalId` holds a task name, not a goal id.",
+    "impact": "Subject analytics are misleading and the field name misdescribes the data.",
+    "fix": "Files to touch: `src/pages/Focus.jsx`, `src/pages/DeepFocus.jsx`, `src/pages/Analytics.jsx`, `tests/pages/DeepFocus.test.jsx`. Steps: 1) Persist `focusData.selectedSubject` and `selectedTask` when chosen in Focus. 2) Read them in DeepFocus and write them as `subject` and `task`. 3) Keep `goalId` as is for old rows and have Analytics read `task`. 4) Update docs/data-inventory.md. Protected data: the focus session schema change needs owner approval before executing.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/pages/DeepFocus.test.jsx` passes with a selected-subject case",
+      "Analytics subject breakdown groups by the chosen subject in a test fixture",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "ARCH-005"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "BUG-008",
+    "title": "Apply the serialized-write pattern to the Goal, Reminder and Activity contexts to stop lost updates",
+    "type": "Liability",
+    "category": "C Bugs and logic",
+    "severity": "P1",
+    "effort": "M",
+    "confidence": "High",
+    "evidence": [
+      "src/context/GoalContext.jsx:94-105,107-115 (updates computed from the render-time `goals`, whole array written with setDoc)",
+      "src/context/ReminderContext.jsx:93-108,125-133",
+      "src/context/ActivityContext.jsx:120-128,131-141 and 76-91 (state updated only after the awaited write)",
+      "src/context/ListContext.jsx:101-136 and src/context/ScheduleContext.jsx:346-411 (the correct pattern: refs, optimistic apply, serialized write chain, rollback)"
+    ],
+    "problem": "Two quick actions (or two tabs) both start from the same stale array, and the later write replaces the earlier one. State is also set only after the network round trip, so toggles feel slow and do nothing offline.",
+    "impact": "Silent loss of a goal, reminder or activity change made moments earlier.",
+    "fix": "Files to touch: `src/context/GoalContext.jsx`, `src/context/ReminderContext.jsx`, `src/context/ActivityContext.jsx`, `tests/context/GoalContext.test.jsx`, `tests/context/ReminderContext.test.jsx`, `tests/context/ActivityContext.test.jsx`. Steps: 1) Use the shared hook from INC-001 in each context. 2) Make each mutation an updater over the latest ref value. 3) Add a test per context that fires two mutations in the same tick and asserts both survive in the last written payload.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/context/GoalContext.test.jsx tests/context/ReminderContext.test.jsx tests/context/ActivityContext.test.jsx` passes with the double-mutation tests",
+      "UI updates before the `setDoc` promise resolves (asserted with a never-resolving mock)",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "INC-001"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "BUG-009",
+    "title": "Fix the Dashboard calendar title and the year picker range",
+    "type": "Liability",
+    "category": "C Bugs and logic",
+    "severity": "P3",
+    "effort": "S",
+    "confidence": "Medium",
+    "evidence": [
+      "src/pages/Dashboard.jsx:445-448 (with no activity selected the title shows `activities[0].name`, while the dots show all activities)",
+      "src/pages/Dashboard.jsx:1019-1026 (year options span current year -5 to +2 while month navigation is unbounded, so the select can hold a value that is not an option)"
+    ],
+    "problem": "The calendar heading names the first activity when no filter is active, and the year select can display a blank value after navigating past the range.",
+    "impact": "Misleading label and a confusing picker.",
+    "fix": "Files to touch: `src/pages/Dashboard.jsx`, `tests/pages/Dashboard.test.jsx`. Steps: 1) Use \"All Activities\" when `selectedActivityId` is null. 2) Build year options from min(current-5, calendar year) to max(current+2, calendar year). 3) Add tests for both.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/pages/Dashboard.test.jsx` passes with both new tests",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "BUG-010",
+    "title": "Handle monthly patterns on days 29-31 and the 731-day cap explicitly",
+    "type": "Liability",
+    "category": "C Bugs and logic",
+    "severity": "P3",
+    "effort": "S",
+    "confidence": "Medium",
+    "evidence": [
+      "src/context/ScheduleContext.jsx:104-112 (monthly matches `getDate()` so day 31 is skipped in 30-day months)",
+      "src/context/ScheduleContext.jsx:99,104 (silent cut-off at 731 days)",
+      "src/pages/ScheduleActivities.jsx:11,632-645 (UI offers days 1-31 and any end date)"
+    ],
+    "problem": "A monthly pattern for the 31st silently produces no entry in short months, and a long date range is silently truncated.",
+    "impact": "Habits appear to vanish in some months; users are not told.",
+    "fix": "Files to touch: `src/context/ScheduleContext.jsx`, `src/pages/ScheduleActivities.jsx`, `tests/context/ScheduleContext.test.jsx`. Steps: 1) Add an option \"use last day of month when the day does not exist\" (default on) in the pattern draft and in `generatePatternDates`. 2) Show a notice in the modal when the end date is more than 731 days after the start. 3) Tests for Feb 30/31 and the cap.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/context/ScheduleContext.test.jsx` passes with day-31 and cap tests",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "ERR-001",
+    "title": "Show user-facing errors for failed saves in Goals and Activities using one shared async-action helper",
+    "type": "Inconsistency",
+    "category": "D Error handling",
+    "severity": "P2",
+    "effort": "M",
+    "confidence": "High",
+    "evidence": [
+      "src/pages/Goals.jsx:33-41,61-70,79-87 (catch blocks only console.error, UI gives no feedback)",
+      "src/pages/Activities.jsx:45-53,61-71,78-86,94-107 (same pattern)",
+      "src/pages/Lists.jsx:73-79 and src/pages/ScheduleActivities.jsx:128-136,374-387 (the better pattern: runAction + role=\"alert\" banner)"
+    ],
+    "problem": "Three pages solve \"a save failed\" three ways. Goals and Activities swallow the error after console.error, so the form stays filled and nothing tells the user the write failed.",
+    "impact": "Users believe data was saved when it was not.",
+    "fix": "Files to touch: `src/hooks/useAsyncAction.js` (new), `src/pages/Goals.jsx`, `src/pages/Activities.jsx`, `tests/pages/Goals.test.jsx`, `tests/pages/Activities.test.jsx`. Steps: 1) Create `useAsyncAction()` returning `{ run(fn, fallbackMessage), error, clearError }` (same behavior as Lists `runAction`). 2) Render a `role=\"alert\"` banner with a dismiss button using the existing `lists-error-alert` style. 3) Replace the try/catch blocks in Goals and Activities with `run(...)`. 4) Tests: rejecting `setDoc` shows the message and keeps the input text.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/pages/Goals.test.jsx tests/pages/Activities.test.jsx` passes with failure cases",
+      "`git grep -n \"console.error(\\\"Failed to\" -- src/pages/Goals.jsx src/pages/Activities.jsx` prints nothing",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "ERR-002",
+    "title": "Handle rejected promises in delete confirmations, Dashboard toggles and note saves",
+    "type": "Liability",
+    "category": "D Error handling",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "src/pages/Goals.jsx:108-111,118-121; src/pages/Activities.jsx:112-115,122-125; src/pages/Reminders.jsx:172-175; src/pages/Notes.jsx:57-60 (`onConfirm` awaits the delete with no try/catch; the dialog stays open on failure)",
+      "src/pages/Dashboard.jsx:164-176,905,702,734 (note blur save, toggleGoal and toggleActivityLog results are never caught)"
+    ],
+    "problem": "A failed delete or toggle becomes an unhandled promise rejection: the confirmation dialog never closes and no message appears.",
+    "impact": "Frozen dialogs and silent failures on a flaky network.",
+    "fix": "Files to touch: `src/pages/Goals.jsx`, `src/pages/Activities.jsx`, `src/pages/Reminders.jsx`, `src/pages/Notes.jsx`, `src/pages/Dashboard.jsx`. Steps: 1) Use `useAsyncAction().run` (ERR-001) in each `onConfirm` and close the dialog in `finally`. 2) Wrap the Dashboard handlers listed in Evidence the same way and show the banner at the top of the main layout. 3) Tests: a rejecting delete closes the dialog and shows the alert.",
+    "acceptance_criteria": [
+      "`npm run test` passes with at least one new failure-path test per page",
+      "A browser check with the network blocked shows an alert instead of a stuck dialog",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "ERR-001"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "ERR-003",
+    "title": "Map Firebase Auth error codes to friendly messages on Login and Register",
+    "type": "Improvement",
+    "category": "D Error handling",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "src/pages/Login.jsx:36,48 (`\"Failed to log in: \" + err.message`)",
+      "src/pages/Register.jsx:44,59 (same, including raw `Firebase: Error (auth/...)` text)"
+    ],
+    "problem": "Raw SDK messages such as \"Firebase: Error (auth/invalid-credential).\" are shown to users. They are unhelpful and expose provider internals.",
+    "impact": "Poor sign-in experience and confusing support requests.",
+    "fix": "Files to touch: `src/utils/authErrors.js` (new), `src/pages/Login.jsx`, `src/pages/Register.jsx`, `tests/pages/AuthPages.test.jsx`. Steps: 1) Add `friendlyAuthError(code)` for invalid-credential, user-not-found, wrong-password, email-already-in-use, weak-password, too-many-requests, popup-closed-by-user, network-request-failed with a generic default. 2) Use it in both pages and set `role=\"alert\"` on the message. 3) Tests per code.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/pages/AuthPages.test.jsx` passes",
+      "`git grep -n \"err.message\" -- src/pages/Login.jsx src/pages/Register.jsx` prints nothing",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "ERR-004",
+    "title": "Add an error boundary and a not-found route",
+    "type": "Liability",
+    "category": "D Error handling",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "src/App.jsx:86-101 (inner Routes has no `*` route; an unknown path renders the layout with empty content)",
+      "`git grep -n \"ErrorBoundary\\|componentDidCatch\" -- src` returns nothing",
+      "src/main.jsx:18-22 (no top-level boundary)"
+    ],
+    "problem": "Any render-time exception unmounts the whole tree and leaves a blank page, and mistyped URLs show an empty shell.",
+    "impact": "White screen with no recovery path for users.",
+    "fix": "Files to touch: `src/components/common/ErrorBoundary.jsx` (new), `src/pages/NotFound.jsx` (new), `src/App.jsx`, `tests/components/ErrorBoundary.test.jsx` (new). Steps: 1) Class component with a fallback card, a Reload button and `role=\"alert\"`. 2) Wrap `<App />` content in it. 3) Add `<Route path=\"*\" element={<NotFound />} />` inside the private routes and a public catch-all. 4) Tests for both.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/components/ErrorBoundary.test.jsx` passes",
+      "Visiting /does-not-exist shows the NotFound page (covered by a router test)",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "ERR-005",
+    "title": "Show loading and error states in Analytics and Focus instead of an empty-looking page",
+    "type": "Liability",
+    "category": "D Error handling",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "src/pages/Analytics.jsx:15-36,191,219 (no loading state; a failed query shows \"No data available\")",
+      "src/pages/Focus.jsx:49-68 and src/pages/DeepFocus.jsx:95-119 (load failures only logged; fields stay empty)"
+    ],
+    "problem": "If the sessions query or focus-data read fails, the pages look empty, which is indistinguishable from \"no data yet\".",
+    "impact": "Users may think their history was lost.",
+    "fix": "Files to touch: `src/pages/Analytics.jsx`, `src/pages/Focus.jsx`, `src/pages/DeepFocus.jsx`, `tests/pages/Analytics.test.jsx`. Steps: 1) Add `status` state (`loading`/`ready`/`error`). 2) Render a \"Loading...\" row and an alert banner with a Retry button. 3) Tests for the error path. Also allowed (named by the acceptance criteria): `tests/pages/Focus.test.jsx`.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/pages/Analytics.test.jsx tests/pages/Focus.test.jsx` passes with a rejecting `getDocs`/`getDoc`",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "ERR-006",
+    "title": "Fail clearly when the Firebase Admin credentials are missing or invalid",
+    "type": "Liability",
+    "category": "D Error handling",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "netlify/functions/delete-account.js:13-28 (a parse error is logged and the code falls through to `admin.initializeApp()` with no credentials)",
+      "netlify/functions/delete-account.js:60-72 (any failure of init or verification returns 401, including a server misconfiguration)",
+      "netlify/functions/delete-account.js:11 (two accepted variable names)"
+    ],
+    "problem": "A broken FIREBASE_SERVICE_ACCOUNT value is reported to the user as \"Unauthorized\", and the function may run with default credentials.",
+    "impact": "Misconfiguration is invisible and misleading; support cannot tell auth failures from deploy errors.",
+    "fix": "Files to touch: `netlify/functions/delete-account.js`, `tests/functions/delete-account.test.js`. Steps: 1) Initialise admin outside the token try/catch and return 500 `{ error: \"Server is not configured\" }` when init throws. 2) Remove the unconditional fallback `admin.initializeApp()`. 3) Keep 401 only for token verification errors. 4) Tests for both outcomes.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/functions/delete-account.test.js` passes with an invalid-credentials case that expects 500",
+      "`npm run lint && npm run test` exits 0"
+    ],
+    "depends_on": [
+      "TEST-001"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "INC-001",
+    "title": "Extract the ListContext/ScheduleContext serialized-write pattern into one shared hook",
+    "type": "Inconsistency",
+    "category": "E Consistency",
+    "severity": "P2",
+    "effort": "M",
+    "confidence": "High",
+    "evidence": [
+      "src/context/ListContext.jsx:43-136 and src/context/ScheduleContext.jsx:218-411 (refs, optimistic apply, write chain, rollback; written twice)",
+      "src/context/GoalContext.jsx, ReminderContext.jsx, ActivityContext.jsx, NoteContext.jsx (a second pattern: render-time state, await then set)"
+    ],
+    "problem": "Two incompatible state-and-persistence patterns coexist, and the safer one is copy-pasted instead of shared.",
+    "impact": "Every new data domain must choose a pattern, and the unsafe one loses updates (see BUG-008).",
+    "fix": "Files to touch: `src/hooks/useSerializedDocField.js` (new), `src/context/ListContext.jsx`, `tests/hooks/useSerializedDocField.test.jsx` (new). Steps: 1) Implement the hook with `{ value, mutate(updater), pending }`, an internal write chain, a sequence counter and rollback. 2) Port ListContext to it without changing its public API. 3) Unit-test ordering, rollback and ignoring snapshots while writes are pending. Also allowed (named by the acceptance criteria): `tests/context/ListContext.test.jsx`.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/hooks/useSerializedDocField.test.jsx tests/context/ListContext.test.jsx` passes",
+      "ListContext no longer declares `writeChainRef`, `mutationSeqRef` or `pendingWritesRef`",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "INC-002",
+    "title": "Use one unique-id helper instead of `Date.now()` ids",
+    "type": "Inconsistency",
+    "category": "E Consistency",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "src/context/ActivityContext.jsx:122 (`activity-` + Date.now()), src/context/GoalContext.jsx:96, src/context/ReminderContext.jsx:99, src/context/NoteContext.jsx:310",
+      "src/context/ListContext.jsx:13-15 (`createUniqueId` with a random suffix)",
+      "src/context/ActivityContext.jsx:145, src/context/GoalContext.jsx:139, src/pages/Goals.jsx:92 (a third inline variant)"
+    ],
+    "problem": "Four contexts build ids from the millisecond clock only, so two creations in the same millisecond (double click, paste, two tabs) produce the same id. Three different id formats exist.",
+    "impact": "Duplicate ids make edits and deletes act on both rows.",
+    "fix": "Files to touch: `src/utils/id.js` (new), `src/context/ActivityContext.jsx`, `src/context/GoalContext.jsx`, `src/context/ReminderContext.jsx`, `src/context/NoteContext.jsx`, `src/context/ListContext.jsx`. Steps: 1) Add `createId(prefix)` using `crypto.randomUUID()` with a fallback. 2) Replace every inline generator. Keep the existing prefixes so old ids stay valid. 3) Test uniqueness over 10000 calls. Also allowed (named by the acceptance criteria): `tests/utils/id.test.js`.",
+    "acceptance_criteria": [
+      "`git grep -n \"Date.now()\" -- src/context | grep -i \"id:\"` prints nothing",
+      "`npx vitest run tests/utils/id.test.js` passes",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "INC-003",
+    "title": "Use one localStorage key for theme preferences and clear it on account deletion",
+    "type": "Inconsistency",
+    "category": "E Consistency",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "src/context/ThemeContext.jsx:153 (`bithab-theme-preferences`)",
+      "src/pages/Settings.jsx:62 (removes `bithab_theme_prefs`, which is never written)",
+      "docs/data-inventory.md:12,30 (documents `bithab_theme_prefs`)"
+    ],
+    "problem": "The deletion flow removes a key the app does not use, so the real theme cache survives account deletion, and the documentation names the wrong key.",
+    "impact": "Local data is not cleared on erasure and the data inventory is wrong.",
+    "fix": "Files to touch: `src/context/ThemeContext.jsx`, `src/pages/Settings.jsx`, `docs/data-inventory.md`, `tests/pages/Settings.test.jsx`. Steps: 1) Export `THEME_STORAGE_KEY` from ThemeContext and import it in Settings. 2) Fix the doc lines. 3) Test that the key is removed after a successful delete.",
+    "acceptance_criteria": [
+      "`git grep -n \"bithab_theme_prefs\" -- src docs tests` prints nothing",
+      "`npx vitest run tests/pages/Settings.test.jsx` passes with the cleared-key assertion",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "INC-004",
+    "title": "Define the terms version once and remove the duplicate acceptTerms implementation",
+    "type": "Inconsistency",
+    "category": "E Consistency",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "src/pages/Register.jsx:41,55; src/context/AuthContext.jsx:32,50; src/api/user.js:127; src/components/layout/TermsAgreementModal.jsx:23 (the literal 2026-10-24 appears five times)",
+      "src/api/user.js:127-141 vs src/context/AuthContext.jsx:50-60 (two implementations of the same write; the api one has no caller in src)"
+    ],
+    "problem": "The terms version is hard-coded in five places and the consent write exists twice. Changing the terms means editing every copy.",
+    "impact": "A missed copy records the wrong version, and consent evidence becomes unreliable.",
+    "fix": "Files to touch: `src/config/legal.js` (new), `src/pages/Register.jsx`, `src/context/AuthContext.jsx`, `src/components/layout/TermsAgreementModal.jsx`, `src/api/user.js`. Steps: 1) Export `CURRENT_TERMS_VERSION` from `src/config/legal.js`. 2) Use it in all places. 3) Delete `acceptTerms` from `src/api/user.js` and from the tests that mock it.",
+    "acceptance_criteria": [
+      "`git grep -n \"2026-10-24\" -- src` shows only `src/config/legal.js`",
+      "`npm run test` passes",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "INC-005",
+    "title": "Build one accessible Modal primitive and fix ConfirmModal, which promises a focus trap it does not have",
+    "type": "Inconsistency",
+    "category": "E Consistency",
+    "severity": "P2",
+    "effort": "M",
+    "confidence": "High",
+    "evidence": [
+      "src/components/common/ConfirmModal.jsx:3-5,18,44-47 (comment claims a focus trap; `modalRef` is never used for focus)",
+      "src/components/common/ConfirmModal.jsx:42 (fixed `aria-labelledby` id)",
+      "src/components/layout/TermsAgreementModal.jsx:32 (role=dialog without trap or initial focus)",
+      "src/pages/Reminders.jsx:250,371,492; src/pages/Goals.jsx:300,363; src/pages/Activities.jsx:260-310; src/pages/Notes.jsx:211; src/pages/Dashboard.jsx:971 (hand-rolled `.modal` markup without role, aria-modal, Escape or focus handling; the id `confirmation-modal` repeats)"
+    ],
+    "problem": "There are at least four modal implementations. Only some set role/aria-modal, only some close on Escape, and none trap focus or restore it, though ConfirmModal says it does.",
+    "impact": "Keyboard and screen-reader users can tab out behind the dialog and cannot rely on Escape.",
+    "fix": "Files to touch: `src/components/common/Modal.jsx` (new), `src/components/common/ConfirmModal.jsx`, `tests/components/Modal.test.jsx` (new), `tests/components/ConfirmModal.test.jsx` (new). Steps: 1) Modal renders role=dialog, aria-modal, `useId` for labelledby, traps Tab/Shift+Tab, focuses the first control on open, restores focus on close, closes on Escape and backdrop click. 2) Rebuild ConfirmModal on Modal. 3) Tests for trap, Escape and focus restore.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/components/Modal.test.jsx tests/components/ConfirmModal.test.jsx` passes",
+      "ConfirmModal no longer contains an unused `modalRef`",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "INC-006",
+    "title": "Define the six CSS tokens that are used but never declared",
+    "type": "Inconsistency",
+    "category": "E Consistency",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "src/assets/css/dashboard.css:819,1475 and src/assets/css/management.css:167 (`--text-muted`)",
+      "src/assets/css/notes.css:342,362,402 (`--text-tertiary`)",
+      "src/assets/css/dashboard.css:2376 (`--primary-color-rgb` inside `rgba()`, which makes the whole declaration invalid)",
+      "src/assets/css/management.css:285,333 and src/assets/css/style.css:639 (`--accent-hover`); management.css:820 (`--primary-hover`); custom-dialogs.css:128 (`--bg-tertiary`)"
+    ],
+    "problem": "Six custom properties are referenced without a definition or fallback, so those declarations resolve to nothing (invalid at computed time) and hover and muted text styles do not apply.",
+    "impact": "Visible styling gaps and inconsistent hover states across themes.",
+    "fix": "Files to touch: `src/assets/css/style.css`, `src/assets/css/themes.css`. Steps: 1) Define each token next to `--text-secondary` and `--accent-primary` in `style.css` using existing theme tokens (for example `--text-muted: var(--text-secondary)`). 2) Define `--primary-color-rgb` where `--accent-primary-rgb` is set (ThemeContext sets the latter at src/context/ThemeContext.jsx:275) or replace the usage with `--accent-primary-rgb`.",
+    "acceptance_criteria": [
+      "Running the used-vs-defined token check from the audit (`grep -ohE \"var\\(--[a-z-]+\" src/assets/css/*.css`, compared with the declared names) reports none of the six names",
+      "`npm run build` exits 0",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "INC-007",
+    "title": "Replace raw colors in JSX with design tokens",
+    "type": "Inconsistency",
+    "category": "E Consistency",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "src/pages/Reminders.jsx:265-267,386-388 (#ef4444 and rgba(239,68,68,...))",
+      "src/pages/DeepFocus.jsx:559-579 (#000000, #ffffff, #28a745 in the completion dialog)",
+      "src/pages/Goals.jsx:321 (#ef4444); src/App.jsx:46-47 (fallbacks #ffffff, #666666); src/pages/Dashboard.jsx:1064",
+      ".agents/project-profile.yaml rule `zero-hex-colors` (\"Zero hardcoded hex colors outside design tokens\")"
+    ],
+    "problem": "Inline styles carry hard-coded colors that ignore the six themes and the dark/light switch, against the project rule.",
+    "impact": "Unreadable or off-brand UI in some themes, and the rule is violated.",
+    "fix": "Files to touch: `src/pages/Reminders.jsx`, `src/pages/DeepFocus.jsx`, `src/pages/Goals.jsx`, `src/App.jsx`, `src/assets/css/management.css`. Steps: 1) Move each inline style to a class using `var(--error-color)`, `var(--success-color)`, `var(--surface-color)`, `var(--text-primary)`. 2) Remove the fallback hex values. 3) Check all six themes by hand.",
+    "acceptance_criteria": [
+      "`git grep -nE \"#[0-9a-fA-F]{3,8}\" -- src/pages src/App.jsx src/components` prints nothing",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "INC-008",
+    "title": "Tokenize the Focus, Deep Focus and Clock stylesheets and remove their !important overrides",
+    "type": "Improvement",
+    "category": "E Consistency",
+    "severity": "P3",
+    "effort": "L",
+    "confidence": "High",
+    "evidence": [
+      "src/assets/css/focus.css (2717 lines: 97 hex colors, 188 rgba colors, 238 `!important`, 30 `var(--)` uses)",
+      "src/assets/css/deep-focus.css (1016 lines: 38 hex, 67 rgba, 53 !important, 0 var uses)",
+      "src/assets/css/clock.css (396 lines: 14 hex, 15 rgba, 0 var uses)"
+    ],
+    "problem": "Three stylesheets bypass the token system almost entirely, and `focus.css` forces its rules with `!important` (238 times), which makes every later override fight specificity.",
+    "impact": "Themes do not apply to Focus pages, and every UI change there is risky and slow.",
+    "fix": "Do one file per PR (split: `clock.css`, then `deep-focus.css`, then `focus.css`). Files to touch per PR: that one css file plus `src/assets/css/style.css` if a token is added. Steps: 1) List each distinct color and map it to an existing token or add one. 2) Replace values with `var(--token)`. 3) Remove `!important` after fixing selector specificity. 4) Compare screenshots in two themes before and after. Also allowed (named by the acceptance criteria): `src/assets/css/clock.css`, `src/assets/css/focus.css`.",
+    "acceptance_criteria": [
+      "`grep -cE \"#[0-9a-fA-F]{3,8}\" src/assets/css/clock.css` prints 0 (then the same for the other two files in their PRs)",
+      "`grep -c \"!important\" src/assets/css/focus.css` prints 0 after the last PR",
+      "Visual check of /focus, /deep-focus and /analytics in two themes and both modes",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "INC-006"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "INC-009",
+    "title": "Keep one source for the six theme palettes",
+    "type": "Inconsistency",
+    "category": "E Consistency",
+    "severity": "P2",
+    "effort": "M",
+    "confidence": "High",
+    "evidence": [
+      "src/context/ThemeContext.jsx:6-145 (six palettes with dark and light hex values in JS)",
+      "src/assets/css/themes.css:223-300 and following (73 hex values in `.{theme}-preview` rules that repeat the same colors)",
+      "src/pages/Themes.jsx:24-40 (preview markup that depends on those classes)"
+    ],
+    "problem": "Every palette is maintained twice: once in JS and once as preview CSS. They can drift, and adding a theme means editing three files.",
+    "impact": "Theme previews can show colors the theme does not use.",
+    "fix": "Files to touch: `src/pages/Themes.jsx`, `src/assets/css/themes.css`, `tests/pages/Themes.test.jsx`. Steps: 1) Render the preview with inline CSS variables from `themes[themeKey].darkMode/lightMode`. 2) Delete the `.{theme}-preview` rules. 3) Test that each card exposes the theme primary color.",
+    "acceptance_criteria": [
+      "`grep -c \"preview\" src/assets/css/themes.css` falls to the generic preview classes only",
+      "`npx vitest run tests/pages/Themes.test.jsx` passes",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "ARCH-001",
+    "title": "Create one shared date helper module and use it in the Dashboard",
+    "type": "Improvement",
+    "category": "F Architecture and maintainability",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "src/context/ScheduleContext.jsx:16-21 (`formatLocalDateStr`) is imported by only one page",
+      "src/pages/Dashboard.jsx:27,242,378,392,407,432 (the same `${y}-${m}-${d}` string is hand-built six times)",
+      "src/pages/Dashboard.jsx:216-264 (ordinal day formatting copied twice)",
+      "src/pages/Reminders.jsx:30-55 and src/pages/Dashboard.jsx:266-290 (near-identical reminder time formatting)"
+    ],
+    "problem": "Date helpers are scattered and duplicated, which is why UTC-based variants crept in (DATA-002).",
+    "impact": "Each copy is a place where a date bug can hide.",
+    "fix": "Files to touch: `src/utils/date.js` (new), `src/context/ScheduleContext.jsx`, `src/pages/Dashboard.jsx`, `src/pages/Reminders.jsx`, `tests/utils/date.test.js` (new). Steps: 1) Move `formatLocalDateStr`, `parseLocalDateStr` and add `formatOrdinalDay`, `formatReminderWhen`. 2) Re-export `formatLocalDateStr` from ScheduleContext for existing imports. 3) Replace the duplicated code. 4) Unit tests including month-end and leap day.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/utils/date.test.js` passes",
+      "`git grep -n \"padStart(2, '0')\" -- src/pages/Dashboard.jsx` prints nothing",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "ARCH-002",
+    "title": "Split Dashboard.jsx step 1: extract the calendar and the year/month picker",
+    "type": "Improvement",
+    "category": "F Architecture and maintainability",
+    "severity": "P2",
+    "effort": "M",
+    "confidence": "High",
+    "evidence": [
+      "src/pages/Dashboard.jsx:17-1093 (one component of about 1,075 lines)",
+      "src/pages/Dashboard.jsx:367-481 (renderCalendar is 115 lines) and 970-1090 (picker modal)",
+      ".agents/project-profile.yaml: Dashboard.jsx is named as one of the most coupled files; CLAUDE.md \"Fragile areas\""
+    ],
+    "problem": "Calendar rendering, picker state, note autosave, four cards and responsive measurement all live in one function, so any change risks the rest.",
+    "impact": "High regression risk and slow review for any dashboard change.",
+    "fix": "Files to touch: `src/components/dashboard/Calendar.jsx` (new), `src/components/dashboard/YearMonthPicker.jsx` (new), `src/pages/Dashboard.jsx`, `tests/pages/Dashboard.test.jsx`. Steps: 1) Move calendar cells and dot logic into `Calendar` with props `{ date, selectedDateStr, activities, schedules, logs, skipped, onSelect, onPrev, onNext, onOpenPicker }`. 2) Move the picker into its own component using the Modal from INC-005. 3) Keep all DOM ids and class names unchanged so existing tests pass. Pure move, no behavior change.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/pages/Dashboard.test.jsx` passes unchanged",
+      "`wc -l src/pages/Dashboard.jsx` shows fewer than 800 lines",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "ARCH-001",
+      "INC-005"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "ARCH-003",
+    "title": "Split Dashboard.jsx step 2: extract the notes card and its autosave hook",
+    "type": "Improvement",
+    "category": "F Architecture and maintainability",
+    "severity": "P2",
+    "effort": "M",
+    "confidence": "High",
+    "evidence": [
+      "src/pages/Dashboard.jsx:113-195 and 793-838 (draft state, refs, blur save, unmount save, textarea)"
+    ],
+    "problem": "Draft handling and the save-on-leave refs are intertwined with page state, which is where BUG-002 came from.",
+    "impact": "The riskiest logic on the page cannot be tested or changed in isolation.",
+    "fix": "Files to touch: `src/components/dashboard/NotesCard.jsx` (new), `src/hooks/useDailyNoteDraft.js` (new), `src/pages/Dashboard.jsx`, `tests/hooks/useDailyNoteDraft.test.jsx` (new). Steps: 1) Move the hook logic with the BUG-002 fix applied. 2) Move the markup. 3) Test blur save, date switch save and unmount save. Also allowed (named by the acceptance criteria): `tests/pages/Dashboard.test.jsx`.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/hooks/useDailyNoteDraft.test.jsx tests/pages/Dashboard.test.jsx` passes",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "BUG-002",
+      "ARCH-002"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "ARCH-004",
+    "title": "Split Dashboard.jsx step 3: extract the Activities, Goals and Reminders cards",
+    "type": "Improvement",
+    "category": "F Architecture and maintainability",
+    "severity": "P2",
+    "effort": "M",
+    "confidence": "High",
+    "evidence": [
+      "src/pages/Dashboard.jsx:483-596 (card list math and overflow measurement)",
+      "src/pages/Dashboard.jsx:598-968 (card markup)"
+    ],
+    "problem": "The remaining cards and the overflow-measurement effect still make the page file over 400 lines.",
+    "impact": "The page file stays hard to review and keeps coupling unrelated cards.",
+    "fix": "Files to touch: `src/components/dashboard/ActivitiesCard.jsx`, `GoalsCard.jsx`, `RemindersCard.jsx` (new), `src/pages/Dashboard.jsx`. Steps: 1) Move each card with its own expanded state and overflow ref. 2) Move `isElementOverflowing` to `src/utils/dom.js`. Pure move, no behavior change. Also allowed (named by the acceptance criteria): `tests/pages/Dashboard.test.jsx`.",
+    "acceptance_criteria": [
+      "`wc -l src/pages/Dashboard.jsx` shows fewer than 300 lines",
+      "`npx vitest run tests/pages/Dashboard.test.jsx` passes unchanged",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "ARCH-003",
+      "UX-002"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "ARCH-005",
+    "title": "Share focus data loading and saving through one FocusContext",
+    "type": "Improvement",
+    "category": "F Architecture and maintainability",
+    "severity": "P2",
+    "effort": "M",
+    "confidence": "High",
+    "evidence": [
+      "src/pages/Focus.jsx:48-86 and src/pages/DeepFocus.jsx:94-119 (the same getDoc + parse code twice)",
+      "src/pages/Analytics.jsx:15-36 (a third page with direct Firestore calls)",
+      "src/pages/Focus.jsx:75-82 and src/pages/DeepFocus.jsx:340-342 (two different write shapes into `focusData`)"
+    ],
+    "problem": "Pages talk to Firestore directly with duplicated parsing, unlike every other domain, which has a context. The two writers disagree on shape (see BUG-003).",
+    "impact": "Fixes must be applied twice and the two pages can overwrite each other.",
+    "fix": "Files to touch: `src/context/FocusContext.jsx` (new), `src/App.jsx`, `src/pages/Focus.jsx`, `src/pages/DeepFocus.jsx`, `tests/context/FocusContext.test.jsx` (new). Steps: 1) Provide `{ subjects, tasks, completedTasks, targetDuration, selected, save* }` using the INC-001 hook. 2) Replace page-level getDoc/setDoc. 3) Keep the session write in the context (`recordSession`). Protected data: do not change field names. Also allowed (named by the acceptance criteria): `tests/pages/Focus.test.jsx`, `tests/pages/DeepFocus.test.jsx`.",
+    "acceptance_criteria": [
+      "`git grep -n \"firebase/firestore\" -- src/pages/Focus.jsx src/pages/DeepFocus.jsx` prints nothing",
+      "`npx vitest run tests/context/FocusContext.test.jsx tests/pages/Focus.test.jsx tests/pages/DeepFocus.test.jsx` passes",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "INC-001",
+      "BUG-003"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "ARCH-006",
+    "title": "Delete dead code and unused assets",
+    "type": "Improvement",
+    "category": "F Architecture and maintainability",
+    "severity": "P3",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "src/context/ActivityContext.jsx:16,94-118,200 (`focusLogs`/`logFocusSession` are never called; `git grep -w logFocusSession -- src` shows only the definition)",
+      "src/api/user.js:127-141 (`acceptTerms` has no caller in src, see INC-004)",
+      "src/context/ReminderContext.jsx:125-133 (`toggleCompleted` has no UI; used only by a test)",
+      "public/favicon.svg and public/icons.svg (no reference anywhere in src, index.html or CSS)",
+      "src/context/AuthContext.jsx:15,17-18,119-122 (`userProfile`, `agreedToTermsAt`, `termsVersion` exposed but unused outside tests)"
+    ],
+    "problem": "Unused state and assets add reading cost and, for `focusLogs`, an unbounded array in the single user document.",
+    "impact": "Confusion about which paths are real; extra data in the document.",
+    "fix": "Files to touch: `src/context/ActivityContext.jsx`, `src/context/ReminderContext.jsx`, `src/context/AuthContext.jsx`, `public/favicon.svg`, `public/icons.svg`, related tests. Test files: `tests/context/ActivityContext.test.jsx`, `tests/context/ReminderContext.test.jsx`, `tests/context/AuthContext.test.jsx`. Steps: remove each item above, keep reading `focusLogs` in the export (DATA-003) until existing users are migrated. Protected data: removing the write path only, not the stored field.",
+    "acceptance_criteria": [
+      "`git grep -nw \"logFocusSession\" -- src tests` prints nothing",
+      "`npm run build && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "INC-004"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "ARCH-007",
+    "title": "Split the other files over 400 lines",
+    "type": "Improvement",
+    "category": "F Architecture and maintainability",
+    "severity": "P3",
+    "effort": "M",
+    "confidence": "High",
+    "evidence": [
+      "src/pages/ScheduleActivities.jsx (792 lines; two modals inline at 564-783)",
+      "src/context/ScheduleContext.jsx (604 lines; 190 lines of pure helpers at 13-203)",
+      "src/pages/DeepFocus.jsx (621 lines; fullscreen helpers at 7-50)",
+      "src/pages/Lists.jsx (521) and src/pages/Reminders.jsx (511)"
+    ],
+    "problem": "Pure helpers and modal markup are mixed with state, so files are long and tests must import whole pages to reach a helper.",
+    "impact": "Slower review and harder reuse.",
+    "fix": "One PR per file. Files to touch for the first PR: `src/utils/schedule.js` (new, move `generatePatternDates`, `computeActivityProgress`, `sanitize*`), `src/context/ScheduleContext.jsx`, `tests/utils/schedule.test.js`. Then extract `PatternModal` and `DateStatusModal` from ScheduleActivities, then `src/utils/fullscreen.js` from DeepFocus. Keep re-exports so existing imports work.",
+    "acceptance_criteria": [
+      "`wc -l` of each touched file is under 400 after its PR",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "PERF-001",
+    "title": "Write only the changed note, and stop rewriting every note and sub-collection document on each save",
+    "type": "Liability",
+    "category": "G Performance",
+    "severity": "P1",
+    "effort": "M",
+    "confidence": "High",
+    "evidence": [
+      "src/context/NoteContext.jsx:247-257 (every note is rebuilt with `updatedAt: Date.now()`)",
+      "src/context/NoteContext.jsx:261-300 (one root write of the whole notes array, then a sequential `await setDoc` for each note into a sub-collection)",
+      "src/pages/Notes.jsx:40-43 (a save per keystroke)"
+    ],
+    "problem": "One keystroke in one note costs 1 + N writes (N = number of notes), serially, and resets the `updatedAt` of all notes. With 200 notes that is 201 writes for a single character.",
+    "impact": "Firestore write quota and latency grow with the number of notes, and update times lose meaning.",
+    "fix": "Files to touch: `src/context/NoteContext.jsx`, `tests/context/NoteContext.test.jsx`. Steps: 1) Compute the changed note by id and write only it (to its sub-collection document, see DB-001 for the single-store decision). 2) Do not touch `updatedAt` of other notes. 3) Test that updating one of 50 notes issues at most 2 `setDoc` calls.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/context/NoteContext.test.jsx` passes with the call-count test",
+      "Other notes keep their `updatedAt` after an edit (asserted)",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "BUG-001"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "PERF-002",
+    "title": "Subscribe to the users/{uid} document once and share it across contexts",
+    "type": "Improvement",
+    "category": "G Performance",
+    "severity": "P2",
+    "effort": "L",
+    "confidence": "High",
+    "evidence": [
+      "src/context/ActivityContext.jsx:51, GoalContext.jsx:59, ReminderContext.jsx:58, ListContext.jsx:83, ScheduleContext.jsx:309, NoteContext.jsx:214, ThemeContext.jsx:240 (seven `onSnapshot` listeners on the same document)",
+      "the same files each also call `getDoc` on mount (an extra read each)"
+    ],
+    "problem": "Seven providers open seven listeners and seven initial reads on one document, and each change to the document triggers seven handlers with JSON.stringify comparisons.",
+    "impact": "Roughly 7x read cost and wasted CPU, growing with document size (DATA-005).",
+    "fix": "Split into two PRs. PR 1: `src/context/UserDocContext.jsx` (new) holds the single snapshot and exposes `data`, `loading`, `error`; port ThemeContext, AuthContext profile read and ActivityContext to read from it. PR 2: port Goal, Reminder, List, Schedule, Note. Keep each context public API and the `useOnSignOut` reset. Protected data: no change to document structure.",
+    "acceptance_criteria": [
+      "Only one `onSnapshot(` call on `users/{uid}` remains in src (`git grep -n \"onSnapshot(\" -- src` shows one match for the user document)",
+      "`npm run test` passes; a test asserts a single `onSnapshot` registration for a mounted app tree",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "INC-001",
+      "BUG-008"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "PERF-003",
+    "title": "Load only the needed focus sessions in Analytics instead of the whole history",
+    "type": "Improvement",
+    "category": "G Performance",
+    "severity": "P2",
+    "effort": "M",
+    "confidence": "High",
+    "evidence": [
+      "src/pages/Analytics.jsx:20-24 (query with a redundant `userId` filter and no limit or date range)",
+      "src/pages/Analytics.jsx:57-121 (all sessions are held in state and filtered in the render body)"
+    ],
+    "problem": "Every visit downloads every focus session ever recorded. The `userId == uid` filter is redundant inside the user sub-collection.",
+    "impact": "Read cost and load time grow forever with usage.",
+    "fix": "Files to touch: `src/pages/Analytics.jsx` (or `src/context/FocusContext.jsx` after ARCH-005), `tests/pages/Analytics.test.jsx`. Steps: 1) Query `where(\"date\", \">=\", firstDayOfLastMonth)` ordered by date. 2) Compute the streak from a second small query of the latest 90 days, or store a `streak` counter. 3) Remove the `userId` clause. 4) Memoize the aggregates with `useMemo`.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/pages/Analytics.test.jsx` passes and asserts `where` is called with a date bound",
+      "No `where(\"userId\"` remains in `src/pages/Analytics.jsx`",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "DATA-002"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "PERF-004",
+    "title": "Shrink and deduplicate the logo and favicon images",
+    "type": "Improvement",
+    "category": "G Performance",
+    "severity": "P2",
+    "effort": "M",
+    "confidence": "High",
+    "evidence": [
+      "public/assets/images/logo.png (437659 bytes, used as favicon at index.html:5-6)",
+      "public/assets/images/logo-transparent-light.png (156199 bytes) and logo-transparent-dark.png (153182 bytes)",
+      "src/components/layout/Header.jsx:28-29, MobileTopbar.jsx:17-18, PublicLegalLayout.jsx:19-20, Login.jsx:57-58, Register.jsx:68-69, Analytics.jsx:136-137 (both logo variants are rendered and one is hidden by CSS, so both download)"
+    ],
+    "problem": "About 310 KB of logo PNGs load on every page, twice per layout (Header and MobileTopbar both render them), plus a 437 KB favicon.",
+    "impact": "Slow first load on mobile networks.",
+    "fix": "Files to touch: `public/assets/images/*` (owner supplies SVG or optimized sources), `src/components/common/Logo.jsx` (new), `src/components/layout/Header.jsx`, `MobileTopbar.jsx`, `PublicLegalLayout.jsx`, `index.html`. Steps: 1) Convert logos to SVG or WebP under 20 KB each and a 32 px favicon. 2) Add a `Logo` component using one `<img>` and CSS variables for theme. 3) Replace the six duplicated blocks. 4) Add `width`/`height`.",
+    "acceptance_criteria": [
+      "Total bytes of `public/assets/images/logo*` are under 60000 (`wc -c`)",
+      "Network panel on / shows one logo request per theme mode",
+      "`npm run test` passes",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "PERF-005",
+    "title": "Lazy-load routes and per-page CSS",
+    "type": "Improvement",
+    "category": "G Performance",
+    "severity": "P2",
+    "effort": "M",
+    "confidence": "High",
+    "evidence": [
+      "src/App.jsx:5-23 (every page component, 18 imports, plus the terms modal, is imported eagerly)",
+      "src/main.jsx:3-15 (13 stylesheets, 12,844 lines, imported globally; `npm run build` reports a 190 kB CSS file and a 197 kB app chunk)"
+    ],
+    "problem": "Every user downloads the code and CSS for Deep Focus, Lists, Schedule and legal pages before seeing the login or dashboard.",
+    "impact": "Slower startup than necessary; no benefit from route caching.",
+    "fix": "Files to touch: `src/App.jsx`, `src/main.jsx`, page files that own their CSS (`src/pages/DeepFocus.jsx`, `src/pages/Focus.jsx`, `src/pages/Lists.jsx`, `src/pages/ScheduleActivities.jsx`). Steps: 1) Convert page imports to `React.lazy` with a `Suspense` fallback spinner. 2) Move page-specific CSS imports into the page files. 3) Compare `npm run build` output sizes before and after.",
+    "acceptance_criteria": [
+      "`npm run build` shows the main chunk under 120 kB and separate chunks for DeepFocus, Lists and ScheduleActivities",
+      "`npm run test` passes",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "ERR-004"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "PERF-006",
+    "title": "Memoize context values and replace JSON.stringify equality with cheap checks",
+    "type": "Improvement",
+    "category": "G Performance",
+    "severity": "P3",
+    "effort": "S",
+    "confidence": "Medium",
+    "evidence": [
+      "src/context/AuthContext.jsx:116-128 and the other context `value` objects (a new object each render re-renders every consumer)",
+      "src/context/ActivityContext.jsx:56,60; GoalContext.jsx:62; ReminderContext.jsx:61; ListContext.jsx:87; ScheduleContext.jsx:317-329 (deep compare by JSON.stringify on every snapshot)",
+      "src/pages/Dashboard.jsx:302-364 (a Set per call, executed for each of the 42 calendar cells on every render)"
+    ],
+    "problem": "Unnecessary re-renders and repeated serialization of arrays that can be large.",
+    "impact": "Jank on low-end phones as data grows.",
+    "fix": "Files to touch: `src/context/AuthContext.jsx`, `src/context/ActivityContext.jsx`, `src/context/GoalContext.jsx`, `src/context/ReminderContext.jsx`, `src/context/ListContext.jsx`, `src/pages/Dashboard.jsx`, `tests/context/renderCount.test.jsx` (new). Steps: 1) Wrap each `value` in `useMemo`. 2) Compare `lastUpdated` (written by every save) instead of stringifying. 3) Precompute dots per date with `useMemo` keyed by schedules/logs/skipped/activities.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/context/renderCount.test.jsx` passes: a consumer does not re-render when an unrelated context changes",
+      "`npm run test` passes",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "TEST-001",
+    "title": "Add unit tests for the delete-account Netlify function",
+    "type": "Liability",
+    "category": "H Testing",
+    "severity": "P1",
+    "effort": "M",
+    "confidence": "High",
+    "evidence": [
+      "netlify/functions/delete-account.js (the only server-side code, 105 lines, irreversible effect)",
+      "`git ls-files tests` lists no file that imports netlify/functions",
+      "tests/pages/Settings.test.jsx mocks the client call, so the server logic is never exercised"
+    ],
+    "problem": "The function that permanently deletes user data and the Auth account has no test: method check, token check, partial failure and success are all unverified.",
+    "impact": "Regressions in the most destructive code path would ship unnoticed.",
+    "fix": "Files to touch: `tests/functions/delete-account.test.js` (new). Steps: 1) `vi.mock(\"firebase-admin\")` with controllable `verifyIdToken`, `recursiveDelete`, `deleteUser`. 2) Cases: non-POST gives 405; missing/invalid Bearer gives 401; valid token deletes data then user and returns 200; Firestore failure behaves as DATA-001 specifies; auth failure returns 500. 3) Do not change the function in this task.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/functions/delete-account.test.js` passes with at least 6 cases",
+      "`npm run lint && npm run test` exits 0"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "TEST-002",
+    "title": "Add Firestore security rules tests with the emulator",
+    "type": "Liability",
+    "category": "H Testing",
+    "severity": "P1",
+    "effort": "L",
+    "confidence": "High",
+    "evidence": [
+      "firestore.rules:1-13 (the only authorization layer for all user data)",
+      "`git grep -n \"rules-unit-testing\\|initializeTestEnvironment\" -- . \":!package-lock.json\"` returns nothing",
+      ".agents/project-profile.yaml lists Firestore rules as protected data"
+    ],
+    "problem": "The rules are never executed by any test, so a change that opens data to other users or blocks the app passes CI.",
+    "impact": "A silent cross-user data exposure is possible after any edit to the rules.",
+    "fix": "Files to touch: `package.json`, `tests/rules/firestore.rules.test.js` (new), `.github/workflows/ci.yml`, `firebase.json` (see CFG-002). Steps: 1) Add dev dependency `@firebase/rules-unit-testing`. 2) Tests: owner read/write allowed on `users/{uid}` and sub-collections; other user denied; unauthenticated denied; any other path denied. 3) Add a script `test:rules` that uses `firebase emulators:exec` (needs `firebase-tools` as dev dependency, local only). 4) Add a CI step, kept separate from the unit tests so a missing Java runtime does not break `npm run test`.",
+    "acceptance_criteria": [
+      "`npm run test:rules` passes locally with the emulator",
+      "The CI job for the rules tests is green"
+    ],
+    "depends_on": [
+      "CFG-002"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "TEST-003",
+    "title": "Add test coverage reporting and a baseline threshold",
+    "type": "Improvement",
+    "category": "H Testing",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "package.json:7-14 (no coverage script)",
+      "vite.config.js:22-27 (test block has no coverage options)",
+      "`npm ls @vitest/coverage-v8` shows it is not installed"
+    ],
+    "problem": "There is no measure of what the 128 tests actually cover, so nothing prevents coverage from falling.",
+    "impact": "Untested files (for example src/api/user.js and all hooks) are invisible.",
+    "fix": "Files to touch: `package.json`, `vite.config.js`, `.github/workflows/ci.yml`. Steps: 1) Add dev dependency `@vitest/coverage-v8` at the same version as vitest. 2) Add `\"test:coverage\": \"vitest run --coverage\"` and configure `coverage: { provider: \"v8\", include: [\"src/**\"], reporter: [\"text-summary\", \"lcov\"] }`. 3) Run it once and set thresholds slightly below the measured values. 4) Run it in CI.",
+    "acceptance_criteria": [
+      "`npm run test:coverage` exits 0 and prints a summary",
+      "Lowering coverage below the threshold makes the command fail"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "TEST-004",
+    "title": "Add tests for src/api/user.js (data export, deletion call, terms)",
+    "type": "Liability",
+    "category": "H Testing",
+    "severity": "P2",
+    "effort": "M",
+    "confidence": "High",
+    "evidence": [
+      "src/api/user.js:1-141 (export builder, deletion fetch, acceptTerms)",
+      "`git grep -ln \"api/user\" -- tests` shows only mocks, never the real module"
+    ],
+    "problem": "The data export is the GDPR/DPDP access mechanism and it is untested. It already contains a bug (DATA-003) that a test would have caught.",
+    "impact": "Compliance-critical code can break without any failing test.",
+    "fix": "Files to touch: `tests/api/user.test.js` (new). Steps: 1) Use the global Firebase mock to supply a root document and sub-collection snapshots. 2) Assert the export contains every field listed in `docs/data-inventory.md`. 3) Assert a failing sub-collection read rejects (after DATA-004). 4) Assert `deleteAccount` sends the Bearer token and surfaces server errors.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/api/user.test.js` passes",
+      "`npm run lint && npm run test` exits 0"
+    ],
+    "depends_on": [
+      "DATA-003",
+      "DATA-004"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "TEST-005",
+    "title": "Strengthen weak assertions and silence the jsdom navigation warning",
+    "type": "Improvement",
+    "category": "H Testing",
+    "severity": "P3",
+    "effort": "S",
+    "confidence": "Medium",
+    "evidence": [
+      "tests/pages/Dashboard.test.jsx:518-520 (asserts only that innerHTML changed)",
+      "`npm run test` prints \"Not implemented: navigation to another Document\" in the test output",
+      "`npm run test` reports a fresh jsdom per file (29 environment setups, 4.7 s total)"
+    ],
+    "problem": "One assertion cannot fail for the right reasons, and the warning hides real noise.",
+    "impact": "False confidence and noisy output.",
+    "fix": "Files to touch: `tests/pages/Dashboard.test.jsx` and the test file that triggers the warning (find it with `npx vitest run --reporter=verbose 2>&1 | grep -n \"Not implemented\"`). Steps: 1) Assert on the specific text or aria state that changes. 2) Stub `window.location` assignment or the anchor click that triggers navigation.",
+    "acceptance_criteria": [
+      "`npm run test 2>&1 | grep -c \"Not implemented\"` prints 0",
+      "`npm run test` passes"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "DEP-001",
+    "title": "Fix the 11 npm audit vulnerabilities by updating firebase and firebase-admin",
+    "type": "Liability",
+    "category": "I Dependencies",
+    "severity": "P1",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "`npm audit` reports 11 vulnerabilities (7 moderate, 4 high) for @grpc/grpc-js, @firebase/firestore, @firebase/firestore-compat, firebase, glob, minimatch, semver, rimraf, gaxios, gcp-metadata, google-gax",
+      "`npm ls @grpc/grpc-js` shows 1.9.16 via firebase@13.4.0 > @firebase/firestore@4.20.0",
+      "`npm outdated` lists firebase 13.4.0 -> 13.5.1 and firebase-admin 14.5.1 -> 14.7.0",
+      "package.json:16-24 (declared ranges)"
+    ],
+    "problem": "Direct dependencies pull vulnerable transitive packages. The grpc-js copy used by the client SDK is below the fixed version.",
+    "impact": "Exposure is low for a browser app (grpc-js is a Node transport) but the server function and the install tree carry the same advisories.",
+    "fix": "Files to touch: `package.json`, `package-lock.json`. Steps: 1) `npm install firebase@13.5.1 firebase-admin@14.7.0`. 2) `npm audit` and, only if needed, `npm audit fix` (no `--force`). 3) Run the full test suite and build, then smoke test login and data load.",
+    "acceptance_criteria": [
+      "`npm audit --audit-level=high` exits 0",
+      "`npm run lint && npm run test && npm run build` exits 0",
+      "`git status` after the build shows no changes to src/config/firebase.js or config/firebase-config.js"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "DEP-002",
+    "title": "Apply the remaining patch and minor dependency updates",
+    "type": "Improvement",
+    "category": "I Dependencies",
+    "severity": "P3",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "`npm outdated`: @testing-library/user-event 14.6.13 -> 14.6.15; @vitejs/plugin-react 6.3.0 -> 6.3.1; jsdom 31.0.1 -> 31.3.0; oxlint 1.95.0 -> 1.98.0; react-router-dom 7.18.7 -> 7.18.8; vite 8.4.0 -> 8.4.4; vitest 5.1.0 -> 5.1.2",
+      "`npm outdated`: @testing-library/jest-dom 7.0.1 -> 8.0.0 (major, needs a changelog check)",
+      ".github/dependabot.yml (present, but updates are still not merged)"
+    ],
+    "problem": "Dependencies lag by several patch releases.",
+    "impact": "Missed fixes and larger jumps later.",
+    "fix": "Files to touch: `package.json`, `package-lock.json`. Steps: 1) `npm update` for the patch/minor set. 2) Handle jest-dom 8 separately only after reading its changelog. 3) Run lint, test and build.",
+    "acceptance_criteria": [
+      "`npm outdated` lists at most jest-dom",
+      "`npm run lint && npm run test && npm run build` exits 0"
+    ],
+    "depends_on": [
+      "DEP-001"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "DEP-003",
+    "title": "Remove unused @types packages",
+    "type": "Improvement",
+    "category": "I Dependencies",
+    "severity": "P3",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "package.json:24-25 (`@types/react`, `@types/react-dom` in devDependencies)",
+      "`git ls-files \"*.ts\" \"*.tsx\" \"tsconfig*.json\"` returns nothing (no TypeScript in the project)"
+    ],
+    "problem": "Two dev dependencies do nothing in a plain JS project and appear in every outdated report.",
+    "impact": "Noise in installs and audits.",
+    "fix": "Files to touch: `package.json`, `package-lock.json`. Steps: `npm uninstall @types/react @types/react-dom`; run lint, test, build.",
+    "acceptance_criteria": [
+      "`npm ls @types/react` reports empty",
+      "`npm run lint && npm run test && npm run build` exits 0"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "CI-001",
+    "title": "Run the rule checker in CI and expose one `check` script",
+    "type": "Improvement",
+    "category": "J CI/CD and release",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      ".github/workflows/ci.yml:27-40 (install, lint, test, build only)",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` passes 6 of 6 locally and is not called from package.json or CI",
+      ".agents/project-profile.yaml marks web-no-console, web-target-blank-rel, web-no-raw-eval, web-no-inner-html, web-no-committed-env, a11y-img-has-alt and oxlint-zero-errors as enforced by test",
+      "package.json:7-14 has no `check` script"
+    ],
+    "problem": "Rules declared as enforced are only enforced when somebody runs the script by hand.",
+    "impact": "Violations can merge, and the declared guarantees are untrue.",
+    "fix": "Files to touch: `package.json`, `.github/workflows/ci.yml`. Steps: 1) Add `\"check:rules\": \"python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py\"` and `\"check\": \"npm run lint && npm run test && npm run check:rules\"`. 2) Add a CI step `npm run check:rules` after lint (python3 is present on ubuntu runners).",
+    "acceptance_criteria": [
+      "`npm run check` exits 0 locally",
+      "The CI run shows the rule check step green"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "CI-002",
+    "title": "Pin the Node version in one place and use it in CI and Netlify",
+    "type": "Improvement",
+    "category": "J CI/CD and release",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      ".github/workflows/ci.yml:21-24 (`node-version: lts/*`)",
+      "README.md (says Node 20 or later); `git ls-files .nvmrc .node-version` is empty; package.json has no `engines` field",
+      "netlify.toml has no `NODE_VERSION` environment entry"
+    ],
+    "problem": "CI tracks a moving LTS while the docs say 20. Local runs used Node 26 for this audit. The three can drift apart, and a build can pass in one place and fail in another.",
+    "impact": "Hard-to-reproduce build differences.",
+    "fix": "Files to touch: `.nvmrc` (new), `package.json`, `.github/workflows/ci.yml`, `netlify.toml`, `README.md`. Steps: 1) `.nvmrc` containing `22`. 2) `\"engines\": { \"node\": \">=22\" }`. 3) CI `node-version-file: .nvmrc`. 4) `[build.environment] NODE_VERSION = \"22\"` in netlify.toml. 5) Fix the README line.",
+    "acceptance_criteria": [
+      "`cat .nvmrc` prints 22 and CI uses it",
+      "`npm ci && npm run build` exits 0 on Node 22"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "CI-003",
+    "title": "Add a dependency audit step to CI",
+    "type": "Improvement",
+    "category": "J CI/CD and release",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      ".github/workflows/ci.yml (no audit step)",
+      ".github/dependabot.yml (version updates only; no security gate)"
+    ],
+    "problem": "Known-vulnerable dependencies can merge without any signal.",
+    "impact": "Advisories surface only when somebody runs `npm audit` by hand (11 are open today).",
+    "fix": "Files to touch: `.github/workflows/ci.yml`. Steps: add `npm audit --omit=dev --audit-level=high` as a separate job with `continue-on-error: false` after DEP-001 lands.",
+    "acceptance_criteria": [
+      "The `audit` job in `.github/workflows/ci.yml` is green on main (`npm audit --omit=dev --audit-level=high` exits 0)",
+      "A temporary vulnerable pin in a test branch turns the job red (verify once, then discard)"
+    ],
+    "depends_on": [
+      "DEP-001"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "CI-004",
+    "title": "Owner action: enable branch protection on main and require CI",
+    "type": "Liability",
+    "category": "J CI/CD and release",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "`gh api repos/vishal-muralidharan/BitHab/branches/main/protection` returns 404 \"Branch not protected\"",
+      "CLAUDE.md: \"Use a PR and merge with a merge commit\" (a convention only; nothing enforces it)"
+    ],
+    "problem": "Anyone with write access can push to main directly, skip CI, or force-push.",
+    "impact": "The workflow depends on discipline instead of controls.",
+    "fix": "OWNER ACTION (settings, not code). In GitHub > Settings > Branches: require a pull request, require the `build` check from ci.yml to pass, disallow force pushes and deletions, and allow only merge commits. No repo files change.",
+    "acceptance_criteria": [
+      "`gh api repos/vishal-muralidharan/BitHab/branches/main/protection` returns 200",
+      "A direct push to main from a test clone is rejected"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "CFG-001",
+    "title": "Use one service-account variable name and validate it at startup",
+    "type": "Improvement",
+    "category": "K Configuration and environment",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "netlify/functions/delete-account.js:11 (reads FIREBASE_SERVICE_ACCOUNT_KEY or FIREBASE_SERVICE_ACCOUNT)",
+      "README.md:58-59 and .env.example:9-10 both list the two names"
+    ],
+    "problem": "Two names for one secret invite a mismatch between local and deployed environments.",
+    "impact": "Deletion silently fails if the wrong one is set.",
+    "fix": "Files to touch: `netlify/functions/delete-account.js`, `README.md`, `.env.example`. Steps: 1) Keep `FIREBASE_SERVICE_ACCOUNT` only, with one release of fallback and a `console.warn` for the old name. 2) Validate JSON and the three required keys (`project_id`, `client_email`, `private_key`) and fail as ERR-006 specifies. 3) Update the docs. Also allowed (named by the acceptance criteria): `tests/functions/delete-account.test.js`.",
+    "acceptance_criteria": [
+      "`git grep -n \"FIREBASE_SERVICE_ACCOUNT_KEY\" -- . \":!package-lock.json\"` shows only the fallback line",
+      "`npx vitest run tests/functions/delete-account.test.js` passes",
+      "`npm run lint && npm run test` exits 0"
+    ],
+    "depends_on": [
+      "ERR-006"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "CFG-002",
+    "title": "Add firebase.json and .firebaserc so the rules deployment is reproducible",
+    "type": "Improvement",
+    "category": "K Configuration and environment",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "`git ls-files firebase.json .firebaserc firestore.indexes.json` returns nothing",
+      "firestore.rules exists at the repo root with no deploy configuration",
+      "README.md has no section on deploying rules"
+    ],
+    "problem": "Nothing in the repo says how or whether firestore.rules reaches the live project, so the live rules cannot be verified against the file.",
+    "impact": "Rules drift is undetectable.",
+    "fix": "Files to touch: `firebase.json` (new), `.firebaserc` (new, project alias supplied by the owner), `README.md`. Steps: 1) `firebase.json` with `{\"firestore\":{\"rules\":\"firestore.rules\"}}` and an emulator block for TEST-002. 2) Document `firebase deploy --only firestore:rules`, run by the owner, not by CI or the agent. Do not deploy as part of this task.",
+    "acceptance_criteria": [
+      "`node -e \"JSON.parse(require('fs').readFileSync('firebase.json','utf8'))\"` exits 0",
+      "README documents the deploy and verification steps"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "OBS-001",
+    "title": "Add client error reporting and structured function logs",
+    "type": "Improvement",
+    "category": "L Observability",
+    "severity": "P2",
+    "effort": "M",
+    "confidence": "Medium",
+    "evidence": [
+      "`git grep -n \"Sentry\\|reportError\\|window.onerror\" -- src netlify` returns nothing",
+      "src/context/*.jsx and src/pages/*.jsx (47 `console.error` calls are the only record of failures)",
+      "netlify/functions/delete-account.js:85,94 (uid is logged in clear text; see SEC-007)"
+    ],
+    "problem": "Failures happen in the user browser and vanish. There is no error rate, no signal when Firestore writes fail, and no trace for deletion problems.",
+    "impact": "Production issues are found only through user reports.",
+    "fix": "Files to touch: `src/utils/reportError.js` (new), `src/main.jsx`, `src/components/common/ErrorBoundary.jsx`, `netlify/functions/delete-account.js`. Steps: 1) A `reportError(err, context)` wrapper that is a no-op by default and can later send to a provider chosen by the owner. 2) Register `window.onerror` and `unhandledrejection` handlers. 3) Call it from ErrorBoundary and `useAsyncAction`. 4) Log function events as JSON with a hashed uid. The provider choice is an owner decision (see Open Questions); do not add a paid service in this task.",
+    "acceptance_criteria": [
+      "`npm run test` passes with a test that an unhandled rejection calls the reporter",
+      "`git grep -n \"console.log\" -- netlify` prints nothing",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "ERR-004"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "UX-001",
+    "title": "Implement password reset (\"Forgot your password?\" is a dead link)",
+    "type": "Liability",
+    "category": "M UX, accessibility and frontend",
+    "severity": "P1",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "src/pages/Login.jsx:104 (`<a href=\"#\">Forgot your password?</a>`)",
+      "`git grep -n \"sendPasswordResetEmail\" -- src` returns nothing"
+    ],
+    "problem": "Users who forget their password have no way back in; the link does nothing. (Google sign-in users are unaffected.)",
+    "impact": "Permanent lockout of email/password users and support burden.",
+    "fix": "Files to touch: `src/pages/Login.jsx`, `src/context/AuthContext.jsx`, `tests/pages/AuthPages.test.jsx`. Steps: 1) Add `resetPassword(email)` to AuthContext using `sendPasswordResetEmail`. 2) Replace the anchor with a button that reads the email field, calls it and shows a neutral confirmation (\"If an account exists, an email was sent\") to avoid account enumeration. 3) Tests for success and error. Do not send real emails from tests (the Firebase mock covers it).",
+    "acceptance_criteria": [
+      "`npx vitest run tests/pages/AuthPages.test.jsx` passes",
+      "`git grep -n \"href=\\\"#\\\"\" -- src/pages/Login.jsx` prints nothing",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "ERR-003"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "UX-002",
+    "title": "Make the Dashboard operable by keyboard and screen reader",
+    "type": "Liability",
+    "category": "M UX, accessibility and frontend",
+    "severity": "P1",
+    "effort": "M",
+    "confidence": "High",
+    "evidence": [
+      "src/pages/Dashboard.jsx:394-441 (calendar days are `div` with onClick, no role, tabIndex or key handler)",
+      "src/pages/Dashboard.jsx:693-712,725-744 (activity and goal pills), 764-784 and 899-912 (list items), 955-964 (reminders), 458-463 and 843-848 (clickable containers)",
+      ".agents/project-profile.yaml rule a11y-semantic-html"
+    ],
+    "problem": "The main page can only be used with a mouse or touch. Keyboard users cannot select a date, toggle an activity or open an item, and screen readers get no names or states.",
+    "impact": "The core screen is inaccessible, and the project rule is violated.",
+    "fix": "Files to touch: `src/pages/Dashboard.jsx` (or the components from ARCH-002 to ARCH-004), `src/assets/css/dashboard.css`, `tests/pages/Dashboard.test.jsx`. Steps: 1) Render calendar days as `<button type=\"button\">` with `aria-label` (full date) and `aria-pressed` for the selected day. 2) Render pills and checkable rows as buttons or real checkboxes with labels. 3) Reset button default styles in CSS so the look is unchanged. 4) Tests: Tab reaches a day, Enter selects it.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/pages/Dashboard.test.jsx` passes with keyboard tests",
+      "`grep -nE \"<div[^>]*onClick\" src/pages/Dashboard.jsx` prints nothing",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "UX-003",
+    "title": "Fix keyboard and label gaps in Focus, Goals and Activities",
+    "type": "Liability",
+    "category": "M UX, accessibility and frontend",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "src/pages/Focus.jsx:166,230 (`role=\"button\" tabIndex` spans with no key handler); 174-178 (subject item is a clickable div); 243 (unlabeled checkboxes)",
+      "src/pages/Goals.jsx:138-144 (caret span with onClick); 319-324 (icon-only delete button without an aria-label)",
+      "src/pages/Activities.jsx:172 (clickable div toggle)"
+    ],
+    "problem": "Same class of problem as the Dashboard, on three more screens.",
+    "impact": "Parts of Focus, Goals and Activities cannot be used by keyboard.",
+    "fix": "Files to touch: `src/pages/Focus.jsx`, `src/pages/Goals.jsx`, `src/pages/Activities.jsx`, `tests/pages/Focus.test.jsx`, `tests/pages/Goals.test.jsx`, `tests/pages/Activities.test.jsx`. Steps: convert each element to a `button`, add `aria-label`/`aria-expanded` where the label is a glyph, add `<label>` or `aria-label` to the checkboxes, and cover each with one keyboard test.",
+    "acceptance_criteria": [
+      "`npm run test` passes with the new tests",
+      "`grep -nE \"role=\\\"button\\\"\" src/pages/Focus.jsx` prints nothing",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "UX-004",
+    "title": "Make the header \"More\" menu work without a mouse hover",
+    "type": "Liability",
+    "category": "M UX, accessibility and frontend",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "src/assets/css/dashboard.css:216 (`.more-dropdown` is shown by `:hover` only)",
+      "src/components/layout/Header.jsx:40-42 (the trigger is a button with only an aria-label: no aria-expanded or aria-haspopup, and the menu is a CSS-hover sibling)"
+    ],
+    "problem": "On touch devices and keyboards the secondary navigation (Notes, Lists, Themes and others) can be unreachable.",
+    "impact": "Features hidden from keyboard and some touch users.",
+    "fix": "Files to touch: `src/components/layout/Header.jsx`, `src/assets/css/dashboard.css`, `tests/components/Header.test.jsx`. Steps: 1) Add `aria-expanded` and `aria-haspopup` to the existing button and drive the menu from state. 2) Open and close on click, Escape and outside click. 3) Keep hover as an enhancement only.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/components/Header.test.jsx` passes with open/close by keyboard",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "UX-005",
+    "title": "Migrate Reminders, Goals, Activities and Notes dialogs to the shared Modal",
+    "type": "Inconsistency",
+    "category": "M UX, accessibility and frontend",
+    "severity": "P2",
+    "effort": "M",
+    "confidence": "High",
+    "evidence": [
+      "src/pages/Reminders.jsx:250,371,492; src/pages/Goals.jsx:300,363; src/pages/Activities.jsx:260-310; src/pages/Notes.jsx:211",
+      "Repeated `id=\"confirmation-modal\"` across pages"
+    ],
+    "problem": "After INC-005 the old hand-rolled dialogs still exist and keep the accessibility defects.",
+    "impact": "Inconsistent keyboard behavior.",
+    "fix": "Files to touch (two pages per PR): `src/pages/Reminders.jsx`, `src/pages/Goals.jsx`, `src/pages/Activities.jsx`, `src/pages/Notes.jsx`, and `tests/pages/Reminders.test.jsx`, `tests/pages/Goals.test.jsx`, `tests/pages/Activities.test.jsx`, `tests/pages/Notes.test.jsx` for the same pages. Steps: replace each hand-rolled `.modal` with `<Modal>` or `<ConfirmModal>`, remove the duplicated ids and the inline overlay styles, keep text and labels so existing tests still pass.",
+    "acceptance_criteria": [
+      "`git grep -n \"className=\\\"modal\\\"\" -- src/pages` prints nothing for the migrated pages",
+      "`npm run test` passes",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "INC-005"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "UX-006",
+    "title": "Migrate the Dashboard picker and Deep Focus completion dialogs to the shared Modal",
+    "type": "Inconsistency",
+    "category": "M UX, accessibility and frontend",
+    "severity": "P3",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "src/pages/Dashboard.jsx:971-1090 (picker overlay)",
+      "src/pages/DeepFocus.jsx:556-620 (two dialogs with inline styles)"
+    ],
+    "problem": "Same defects as UX-005 on the remaining screens.",
+    "impact": "Inconsistent behavior and untokenized styles.",
+    "fix": "Files to touch: `src/pages/Dashboard.jsx` (or the picker component from ARCH-002), `src/pages/DeepFocus.jsx`, `tests/pages/Dashboard.test.jsx`, `tests/pages/DeepFocus.test.jsx`. Replace the overlays with `<Modal>`; move inline styles to CSS classes.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/pages/DeepFocus.test.jsx tests/pages/Dashboard.test.jsx` passes",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "INC-005",
+      "ARCH-002"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "UX-007",
+    "title": "Label form inputs and announce form errors on Login, Register and Focus",
+    "type": "Liability",
+    "category": "M UX, accessibility and frontend",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "src/pages/Login.jsx:83-98 and src/pages/Register.jsx:93-116 (placeholders only, no labels; error div without role=\"alert\")",
+      "src/pages/Focus.jsx:157,221 (inputs with no label)",
+      "src/components/layout/Header.jsx:27, MobileTopbar.jsx:16, PublicLegalLayout.jsx:18 and src/pages/Analytics.jsx:135 render the logo as an `<h1>`, so a page such as Goals (Goals.jsx:241 has its own h1) has two or three h1 elements",
+      "Glyph-only buttons (play, pause, stop, reset) in src/pages/DeepFocus.jsx lack aria-hidden on the glyph or an aria-label"
+    ],
+    "problem": "Screen readers announce unnamed fields, miss errors, and see multiple top-level headings.",
+    "impact": "Forms are hard to use with assistive technology.",
+    "fix": "Files to touch: `src/pages/Login.jsx`, `src/pages/Register.jsx`, `src/pages/Focus.jsx`, `src/pages/DeepFocus.jsx`, `src/components/layout/Header.jsx`, `MobileTopbar.jsx`, `PublicLegalLayout.jsx`, `src/pages/Analytics.jsx`. Steps: add visible or visually-hidden `<label htmlFor>`; add `role=\"alert\"` to error containers; render the logo as a `div` in Header, MobileTopbar, PublicLegalLayout and Analytics so each page has one h1 (keep it on Login and Register); add `aria-label` to glyph buttons.",
+    "acceptance_criteria": [
+      "`npx vitest run` passes with `getByLabelText` queries in the auth tests",
+      "`git grep -n \"<h1\" -- src/components/layout` prints nothing",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "UX-008",
+    "title": "Restore visible focus indicators and respect prefers-reduced-motion",
+    "type": "Liability",
+    "category": "M UX, accessibility and frontend",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "`grep -c \"outline: none\" src/assets/css/*.css` totals 27 rules, against 23 `:focus-visible` rules",
+      "`grep -rn \"prefers-reduced-motion\" src/assets/css` returns nothing, although animations and transitions are used throughout (pulses, transitions, spinner)"
+    ],
+    "problem": "Keyboard focus is invisible on several controls, and motion cannot be turned off.",
+    "impact": "Accessibility failures (WCAG 2.4.7 and 2.3.3).",
+    "fix": "Files to touch: `src/assets/css/style.css` plus the css files where outline is removed. Steps: 1) Add a global `:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }`. 2) For each `outline: none`, pair it with a `:focus-visible` style. 3) Add `@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }`.",
+    "acceptance_criteria": [
+      "`grep -rn \"prefers-reduced-motion\" src/assets/css` prints at least one match",
+      "Tabbing through /, /goals and /focus shows a visible ring on every control",
+      "`npm run build` exits 0",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "INC-006"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "UX-009",
+    "title": "Show a loading state instead of a blank page while auth initialises",
+    "type": "Inconsistency",
+    "category": "M UX, accessibility and frontend",
+    "severity": "P3",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "src/context/AuthContext.jsx:131-133 (`{!loading && children}`: renders nothing while loading)",
+      "src/App.jsx:39-52 (the PrivateRoute spinner, which can therefore never show)",
+      ".agents/project-profile.yaml rule ui-state-loading-skeleton"
+    ],
+    "problem": "Users see a white screen until Firebase resolves, and the designed loading state is unreachable.",
+    "impact": "Perceived slowness and a broken-looking first load.",
+    "fix": "Files to touch: `src/context/AuthContext.jsx`, `src/App.jsx`, `tests/context/AuthContext.test.jsx`. Steps: render children always, expose `loading`, and let `PrivateRoute` show the spinner (with `role=\"status\"`); keep tests for the redirect when logged out.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/context/AuthContext.test.jsx` passes",
+      "Throttled-network check shows a spinner, not a blank page",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "UX-010",
+    "title": "Complete index.html metadata and drop the unused font request",
+    "type": "Improvement",
+    "category": "M UX, accessibility and frontend",
+    "severity": "P3",
+    "effort": "S",
+    "confidence": "Medium",
+    "evidence": [
+      "index.html:5-11 (favicon and apple-touch-icon are the 437 KB logo.png; links to Google Fonts for Inter, which no stylesheet uses; no description, theme-color or Open Graph tags)",
+      "`grep -rn \"Inter\" src/assets/css` returns no font-family use"
+    ],
+    "problem": "The page has no description or share preview, and an unused external font request leaks visitor IPs to a third party for nothing.",
+    "impact": "Weaker search and sharing previews, and an avoidable privacy and load cost.",
+    "fix": "Files to touch: `index.html`, `public/` (small icon, see PERF-004). Steps: add `meta name=\"description\"`, `theme-color` and Open Graph basics; remove the unused font link and `preconnect`s.",
+    "acceptance_criteria": [
+      "`grep -c \"fonts.googleapis\" index.html` prints 0",
+      "`grep -c \"og:title\" index.html` prints 1"
+    ],
+    "depends_on": [
+      "SEC-005"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "UX-011",
+    "title": "Reminders never alert: implement notifications or remove the claim",
+    "type": "Inconsistency",
+    "category": "M UX, accessibility and frontend",
+    "severity": "P2",
+    "effort": "M",
+    "confidence": "High",
+    "evidence": [
+      "`git grep -n \"Notification\\|setTimeout\\|setInterval\" -- src/pages/Reminders.jsx src/context/ReminderContext.jsx` returns nothing",
+      "README.md:11 (\"notify you of scheduled events with custom dates, recurring intervals\")",
+      "src/pages/Privacy.jsx:35,70-72 and src/pages/DPDP.jsx:98-101 (describe reminders as scheduled and evaluated client-side, with recurrence frequencies)",
+      "`git grep -n -i \"repeat\\|recurr\" -- src/pages/Reminders.jsx src/context/ReminderContext.jsx` returns nothing: reminders hold only text, date and time"
+    ],
+    "problem": "A reminder app that never reminds. The product text promises behavior the code does not implement.",
+    "impact": "Core feature gap and misleading documentation.",
+    "fix": "Decision needed first (see Open Questions). Option A, in-app: files `src/hooks/useReminderAlerts.js` (new), `src/App.jsx`, `src/context/ReminderContext.jsx`: use `useNow`, show a toast and optionally a Web Notification (after permission) when `date+time` passes, mark as `notifiedAt` per occurrence. Option B: remove the claims from README and legal pages. This task is Option A only if the owner approves; otherwise execute DOC-001 only. Also allowed (named by the acceptance criteria): `tests/hooks/useReminderAlerts.test.jsx`.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/hooks/useReminderAlerts.test.jsx` passes with fake timers",
+      "README no longer promises features that do not exist",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "ARCH-001"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "DB-001",
+    "title": "Store notes in one place (they are written to a root array and two sub-collections)",
+    "type": "Inconsistency",
+    "category": "Q Database and schema",
+    "severity": "P2",
+    "effort": "L",
+    "confidence": "High",
+    "evidence": [
+      "src/context/NoteContext.jsx:101-151 (reads root `notes`, `notes` sub-collection and `generalNotes` on every mount)",
+      "src/context/NoteContext.jsx:181-200 (rewrites every note when sub-collection notes outnumber root notes)",
+      "src/context/NoteContext.jsx:261-300 (writes both stores)",
+      "Mixed shapes `note`/`content` and `favorite`/`isFavorite` handled in code; legacy root fields `dailyNotes`/`notes` read in Dashboard and Note contexts"
+    ],
+    "problem": "The same data lives in two or three places with different shapes and a conflict heuristic (\"more wins\"). This amplifies writes (PERF-001), inflates the single root document (DATA-005) and risks data loss.",
+    "impact": "Silent note loss or resurrection after a sync race.",
+    "fix": "PROTECTED DATA: needs owner approval before executing, and a backup/export first. Files to touch: `src/context/NoteContext.jsx`, `src/api/user.js`, `netlify/functions/delete-account.js` (no change expected), `docs/data-inventory.md`, tests. Steps: 1) Decide that sub-collection `notes` is canonical. 2) Add a one-time, idempotent client migration that moves root-array and legacy notes into it and sets `notesMigratedAt`. 3) Remove the root-array write after one release. 4) Update export and the inventory. Also allowed (named by the acceptance criteria): `tests/context/NoteContext.test.jsx`.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/context/NoteContext.test.jsx` passes with migration cases (empty, root only, sub-collection only, both)",
+      "No write to the root `notes` field remains after the final PR",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "PERF-001",
+      "DATA-005"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "DB-002",
+    "title": "Decide one home for schedule logs (root map and logs sub-collection)",
+    "type": "Inconsistency",
+    "category": "Q Database and schema",
+    "severity": "P3",
+    "effort": "M",
+    "confidence": "Medium",
+    "evidence": [
+      "src/context/ScheduleContext.jsx:269-290 (reads the `logs` sub-collection whenever the root `logs` map is empty)",
+      "src/context/ScheduleContext.jsx:380-400 (writes both)",
+      "docs/data-inventory.md (documents only one of them, and with the wrong fields)"
+    ],
+    "problem": "Same duplication pattern as notes: extra reads on every load and a fallback that can mask an intentionally empty map.",
+    "impact": "Extra read cost and a risk of stale logs reappearing.",
+    "fix": "PROTECTED DATA: owner approval needed. Steps: choose the canonical store, add a one-time migration like DB-001, drop the fallback read, and update the inventory and export. Also allowed (named by the acceptance criteria): `tests/context/ScheduleContext.test.jsx`.",
+    "acceptance_criteria": [
+      "`npx vitest run tests/context/ScheduleContext.test.jsx` passes with the migration cases"
+    ],
+    "depends_on": [
+      "DB-001",
+      "DOC-002"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "DOC-001",
+    "title": "Correct the README (test counts, features, Node version, env vars)",
+    "type": "Inconsistency",
+    "category": "O Documentation",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "README.md:86 says 28 test files and 87 test cases; `npm run test` reports 29 files and 128 tests",
+      "README.md:11-12 claims reminder notifications, recurring intervals and markdown notes with search and tagging (UX-011; `git grep -n -i \"search\\|tag\" -- src/pages/Notes.jsx` finds neither)",
+      "README.md:32 says Node 20 or later; CI uses lts/*; the audit ran on Node 26",
+      "README.md:58-59 names both FIREBASE_SERVICE_ACCOUNT and FIREBASE_SERVICE_ACCOUNT_KEY"
+    ],
+    "problem": "The README states things that are false or stale.",
+    "impact": "Contributors and users are misled.",
+    "fix": "Files to touch: `README.md`. Use the `project-readme` skill; remove numbers that rot (test counts) instead of updating them.",
+    "acceptance_criteria": [
+      "`grep -n \"87 test\\|28 test\" README.md` prints nothing",
+      "`npm run lint` exits 0"
+    ],
+    "depends_on": [
+      "CI-002"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "DOC-002",
+    "title": "Bring docs/data-inventory.md in step with the data layer",
+    "type": "Inconsistency",
+    "category": "O Documentation",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "docs/data-inventory.md (log sub-docs documented as `activityIds, completed, updatedAt`; code writes `loggedSubActivityIds, lastUpdated` at src/context/ScheduleContext.jsx:389-392)",
+      "Missing fields: `scheduleSkipped`, `schedulePatterns`, `focusLogs`, `themePreferences`, `lastUpdatedBy`, `focusData`",
+      "docs/data-inventory.md:12,30 (wrong localStorage key; see INC-003)",
+      "CLAUDE.md: \"docs/data-inventory.md ... keep it in step with the data layer\""
+    ],
+    "problem": "The inventory is the compliance record of what is stored, and it is incomplete and partly wrong.",
+    "impact": "Export, deletion and privacy statements built on it are unreliable.",
+    "fix": "Files to touch: `docs/data-inventory.md` only (documentation, no schema change). Step: regenerate from a `git grep -n \"setDoc\\|updateDoc\\|addDoc\" -- src` pass; list each field, type, writer file, and whether the export and deletion cover it.",
+    "acceptance_criteria": [
+      "Every field written by `git grep -n \"setDoc\\|updateDoc\\|addDoc\" -- src` appears in the document"
+    ],
+    "depends_on": [
+      "INC-003"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "LEGAL-001",
+    "title": "Add a LICENSE file (the README claims MIT)",
+    "type": "Liability",
+    "category": "N Legal and compliance",
+    "severity": "P1",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "`git ls-files LICENSE LICENSE.md COPYING` returns nothing",
+      "README.md:145 says \"Distributed under the MIT License\"",
+      "package.json:3-4 (`\"private\": true`, version 0.0.0, and no `license` field)"
+    ],
+    "problem": "The repository states a license without providing the text, so the legal status of the code is undefined.",
+    "impact": "No one (including the owner) can rely on the stated terms.",
+    "fix": "OWNER DECISION on license and copyright holder first. Files to touch: `LICENSE` (new), `package.json` (`license` field), `README.md`. Steps: add the standard MIT text with the owner-supplied year and name, or change the README to \"All rights reserved\" if the repo is private.",
+    "acceptance_criteria": [
+      "`test -f LICENSE` exits 0",
+      "`node -p \"require('./package.json').license\"` prints the chosen id"
+    ],
+    "depends_on": [],
+    "status": "todo"
+  },
+  {
+    "id": "LEGAL-002",
+    "title": "Fill in the TODO/CONFIRM placeholders that are live in the public legal pages",
+    "type": "Liability",
+    "category": "N Legal and compliance",
+    "severity": "P1",
+    "effort": "M",
+    "confidence": "High",
+    "evidence": [
+      "src/pages/Privacy.jsx:9,51,65,97,104,118-119 (contact, retention, transfer and grievance placeholders)",
+      "src/pages/Terms.jsx:9,91; src/pages/TermsAndConditions.jsx:9,16,46,49",
+      "src/pages/DPDP.jsx:246-270 (grievance officer details); src/pages/Settings.jsx:211-212 (support contact)",
+      "`git grep -nE \"\\[(TODO|CONFIRM)\" -- src` (excluding Lists.jsx:7, lists.css:827 and Privacy.jsx:24, which are unrelated matches)"
+    ],
+    "problem": "Users must accept legal text that still contains visible placeholders for the operator identity, contact, retention, grievance officer and governing law.",
+    "impact": "The consent the app collects is of doubtful validity, and the pages may fail legal requirements (DPDP).",
+    "fix": "OWNER INPUT REQUIRED: operator legal name and address, contact email, grievance officer, retention periods and governing law. The executor must stop and report if these are not supplied; never invent legal facts. Files to touch: `src/pages/Privacy.jsx`, `Terms.jsx`, `TermsAndConditions.jsx`, `DPDP.jsx`, `Settings.jsx`, and a new `src/config/legal.js` constant (also used by INC-004). Bump `CURRENT_TERMS_VERSION` afterwards (see LEGAL-003).",
+    "acceptance_criteria": [
+      "`git grep -nE \"\\[(TODO|CONFIRM)\" -- src` prints nothing",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "INC-004"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "LEGAL-003",
+    "title": "Re-prompt for consent when the terms version changes",
+    "type": "Liability",
+    "category": "N Legal and compliance",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "src/components/layout/TermsAgreementModal.jsx:14 (shows only when the boolean `agreedToTerms` is false)",
+      "src/context/AuthContext.jsx:50-60 (stores `termsVersion` but nothing compares it)"
+    ],
+    "problem": "After the placeholder text is filled in (LEGAL-002) existing users will still be recorded as having accepted the old text.",
+    "impact": "Consent records do not match the text actually in force.",
+    "fix": "Files to touch: `src/components/layout/TermsAgreementModal.jsx`, `src/context/AuthContext.jsx`, `tests/components/TermsAgreementModal.test.jsx`. Steps: show the modal when `termsVersion !== CURRENT_TERMS_VERSION`; keep the test user behavior unchanged (SEC-006 handles the bypass).",
+    "acceptance_criteria": [
+      "`npx vitest run tests/components/TermsAgreementModal.test.jsx` passes with a stale-version case",
+      "`npm run lint && npm run test` exits 0",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "INC-004"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "LEGAL-004",
+    "title": "Align the privacy notice and DPDP page with what the app really does",
+    "type": "Inconsistency",
+    "category": "N Legal and compliance",
+    "severity": "P2",
+    "effort": "S",
+    "confidence": "High",
+    "evidence": [
+      "src/pages/DPDP.jsx:121 and src/pages/Privacy.jsx:22 (claim Pomodoro, Short Break and Long Break modes; `git grep -in \"pomodoro\" -- src/pages/DeepFocus.jsx src/pages/Focus.jsx` returns nothing)",
+      "index.html:9-11 (Font Awesome from cdnjs and Google Fonts are third-party processors of visitor IP; the notices name only Firebase and Netlify)",
+      "src/pages/Privacy.jsx and src/pages/DPDP.jsx (promise that deletion removes all data; see DATA-001 and DATA-006)"
+    ],
+    "problem": "The notices describe features that do not exist and omit real third-party requests.",
+    "impact": "Misleading disclosure under privacy law.",
+    "fix": "Files to touch: `src/pages/DPDP.jsx`, `src/pages/Privacy.jsx`. Steps: remove the Pomodoro claim, list any remaining third-party hosts (none after SEC-005), and word the deletion promise to match DATA-001 behavior. Wording changes need owner review.",
+    "acceptance_criteria": [
+      "`git grep -in \"pomodoro\" -- src/pages` prints nothing",
+      "`npm run test` passes",
+      "`python3 -I .agents/skills/rules-to-tests/scripts/run_rule_checks.py` reports 0 failed"
+    ],
+    "depends_on": [
+      "SEC-005",
+      "DATA-001"
+    ],
+    "status": "todo"
+  }
+]
