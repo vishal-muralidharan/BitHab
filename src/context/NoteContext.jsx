@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { doc, getDoc, setDoc, deleteDoc, onSnapshot, collection, getDocs } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
@@ -84,11 +84,16 @@ export function NoteProvider({ children }) {
   const { currentUser } = useAuth();
   const [notes, setNotes] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const notesRef = useRef([]);
+  const mutationSeqRef = useRef(0);
 
   // Nobody signed in: clear the state while rendering, not in an effect.
   useOnSignOut(currentUser, () => {
+    notesRef.current = [];
     setNotes([]);
     setLoading(false);
+    setError(null);
   });
 
   useEffect(() => {
@@ -176,7 +181,9 @@ export function NoteProvider({ children }) {
           const combined = mergeNotes(rootNotes, subNotes);
           setNotes(prev => {
             const merged = mergeNotes(combined, prev);
-            return JSON.stringify(prev) === JSON.stringify(merged) ? prev : merged;
+            const next = JSON.stringify(prev) === JSON.stringify(merged) ? prev : merged;
+            notesRef.current = next;
+            return next;
           });
           // If subcollection or legacy notes exist and root doc didn't have them all, sync to root doc
           if (combined.length > 0 && combined.length > rootNotes.length) {
@@ -224,7 +231,9 @@ export function NoteProvider({ children }) {
         if (parsed.length > 0) {
           setNotes(prev => {
             const merged = mergeNotes(parsed, prev);
-            return JSON.stringify(prev) === JSON.stringify(merged) ? prev : merged;
+            const next = JSON.stringify(prev) === JSON.stringify(merged) ? prev : merged;
+            notesRef.current = next;
+            return next;
           });
         }
       }
@@ -242,19 +251,25 @@ export function NoteProvider({ children }) {
 
   async function saveNotes(newNotes) {
     if (!currentUser) return;
-    
+
     // Sanitize payload to never pass undefined to Firestore (Rule 5)
     const sanitizedNotes = newNotes.map(n => ({
       id: n.id || String(Date.now()),
       type: n.type || 'daily',
-      title: n.title ? String(n.title).trim() : '',
+      title: n.title !== undefined && n.title !== null ? String(n.title) : '',
       date: n.date || null,
-      content: n.content ? String(n.content).trim() : '',
+      content: n.content !== undefined && n.content !== null ? String(n.content) : '',
       favorite: Boolean(n.favorite),
       isFavorite: Boolean(n.isFavorite),
       createdAt: n.createdAt || Date.now(),
       updatedAt: Date.now()
     }));
+
+    const prevNotes = notesRef.current;
+    const seq = ++mutationSeqRef.current;
+    notesRef.current = sanitizedNotes;
+    setNotes(sanitizedNotes);
+    setError(null);
 
     try {
       const userDocRef = doc(db, 'users', currentUser.uid);
@@ -263,8 +278,6 @@ export function NoteProvider({ children }) {
         lastUpdated: Date.now(),
         lastUpdatedBy: 'react_notes_page'
       }, { merge: true });
-      
-      setNotes(sanitizedNotes);
 
       // Best-effort dual-write to subcollections for full backward compatibility
       for (const note of sanitizedNotes) {
@@ -298,38 +311,45 @@ export function NoteProvider({ children }) {
           }
         }
       }
-    } catch (error) {
-      console.error("Error saving notes:", error);
-      throw error;
+    } catch (saveError) {
+      if (mutationSeqRef.current === seq) {
+        notesRef.current = prevNotes;
+        setNotes(prevNotes);
+      }
+      setError('Failed to save note. Please try again.');
+      console.error("Error saving notes:", saveError);
+      throw saveError;
     }
   }
 
   function addNote(titleOrDate, content = '', type = 'daily') {
     const todayStr = new Date().toISOString().split('T')[0];
+    const trimmedTitleOrDate = typeof titleOrDate === 'string' ? titleOrDate.trim() : titleOrDate;
+    const trimmedContent = typeof content === 'string' ? content.trim() : '';
     const newNote = {
       id: 'note_' + Date.now(),
       type: type,
-      title: type === 'general' ? (titleOrDate || 'Untitled Note') : todayStr,
-      date: type === 'daily' ? (titleOrDate || todayStr) : null,
-      content: content || '',
+      title: type === 'general' ? (trimmedTitleOrDate || 'Untitled Note') : todayStr,
+      date: type === 'daily' ? (trimmedTitleOrDate || todayStr) : null,
+      content: trimmedContent,
       favorite: false,
       isFavorite: false,
       createdAt: Date.now(),
       updatedAt: Date.now()
     };
-    
-    return saveNotes([newNote, ...notes]);
+
+    return saveNotes([newNote, ...notesRef.current]);
   }
 
   function updateNote(noteId, updates) {
-    const updatedNotes = notes.map(n => {
+    const updatedNotes = notesRef.current.map(n => {
       if (n.id === noteId) {
-        return { 
-          ...n, 
-          ...updates, 
+        return {
+          ...n,
+          ...updates,
           favorite: updates.favorite !== undefined ? updates.favorite : (updates.isFavorite !== undefined ? updates.isFavorite : n.favorite),
           isFavorite: updates.favorite !== undefined ? updates.favorite : (updates.isFavorite !== undefined ? updates.isFavorite : n.isFavorite),
-          updatedAt: Date.now() 
+          updatedAt: Date.now()
         };
       }
       return n;
@@ -338,7 +358,7 @@ export function NoteProvider({ children }) {
   }
 
   function toggleFavorite(noteId) {
-    const updatedNotes = notes.map(n => {
+    const updatedNotes = notesRef.current.map(n => {
       if (n.id === noteId) {
         const nextFav = !n.favorite;
         return { ...n, favorite: nextFav, isFavorite: nextFav, updatedAt: Date.now() };
@@ -349,8 +369,8 @@ export function NoteProvider({ children }) {
   }
 
   async function deleteNote(noteId) {
-    const noteToDelete = notes.find(n => n.id === noteId);
-    const updatedNotes = notes.filter(n => n.id !== noteId);
+    const noteToDelete = notesRef.current.find(n => n.id === noteId);
+    const updatedNotes = notesRef.current.filter(n => n.id !== noteId);
 
     // If deleting a note, also remove from respective subcollection
     if (currentUser && noteToDelete) {
@@ -374,9 +394,15 @@ export function NoteProvider({ children }) {
     return saveNotes(updatedNotes);
   }
 
+  function clearError() {
+    setError(null);
+  }
+
   const value = {
     notes,
     loading,
+    error,
+    clearError,
     addNote,
     updateNote,
     deleteNote,

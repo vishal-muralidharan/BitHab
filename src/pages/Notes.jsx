@@ -11,11 +11,72 @@ function resizeNoteTextarea(el) {
 }
 
 export default function Notes() {
-  const { notes, loading, addNote, updateNote, toggleFavorite, deleteNote } = useNotes();
+  const { notes, loading, error: contextError, clearError, addNote, updateNote, toggleFavorite, deleteNote } = useNotes();
   const [activeType, setActiveType] = useState('daily');
   const [currentFilter, setCurrentFilter] = useState('all');
   const [confirmDialog, setConfirmDialog] = useState(null);
+  const [drafts, setDrafts] = useState({});
+  const [errorMsg, setErrorMsg] = useState('');
   const gridRef = useRef(null);
+  const draftsRef = useRef({});
+  const timersRef = useRef({});
+  const updateNoteRef = useRef(updateNote);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    updateNoteRef.current = updateNote;
+  }, [updateNote]);
+
+  const clearNoteTimer = (noteId) => {
+    if (timersRef.current[noteId]) {
+      clearTimeout(timersRef.current[noteId]);
+      delete timersRef.current[noteId];
+    }
+  };
+
+  const flushDraft = (noteId) => {
+    clearNoteTimer(noteId);
+    const pending = draftsRef.current[noteId];
+    if (!pending) return;
+
+    delete draftsRef.current[noteId];
+    if (isMountedRef.current) {
+      setDrafts(prev => {
+        const { [noteId]: _removed, ...rest } = prev;
+        return rest;
+      });
+    }
+
+    Promise.resolve(updateNoteRef.current(noteId, pending)).catch(() => {
+      if (isMountedRef.current) {
+        setErrorMsg('Failed to save note. Please try again.');
+      }
+    });
+  };
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    const timers = timersRef.current;
+    const draftsMap = draftsRef.current;
+    return () => {
+      isMountedRef.current = false;
+      const pendingIds = new Set([
+        ...Object.keys(timers),
+        ...Object.keys(draftsMap)
+      ]);
+      pendingIds.forEach((noteId) => {
+        if (timers[noteId]) {
+          clearTimeout(timers[noteId]);
+          delete timers[noteId];
+        }
+        const pending = draftsMap[noteId];
+        if (pending) {
+          delete draftsMap[noteId];
+          Promise.resolve(updateNoteRef.current(noteId, pending)).catch(() => {});
+        }
+      });
+    };
+  }, []);
 
   const filteredNotes = notes.filter(note => {
     if (note.type !== activeType) return false;
@@ -26,28 +87,64 @@ export default function Notes() {
   useEffect(() => {
     if (!gridRef.current) return;
     gridRef.current.querySelectorAll('.note-content-input').forEach(resizeNoteTextarea);
-  }, [filteredNotes, activeType, currentFilter]);
+  }, [filteredNotes, activeType, currentFilter, drafts]);
 
   const handleAddNewNote = async () => {
     const todayStr = new Date().toISOString().split('T')[0];
-    if (activeType === 'daily') {
-      await addNote(todayStr, '', 'daily');
-    } else {
-      await addNote('Untitled Note', '', 'general');
+    try {
+      setErrorMsg('');
+      if (activeType === 'daily') {
+        await addNote(todayStr, '', 'daily');
+      } else {
+        await addNote('Untitled Note', '', 'general');
+      }
+    } catch {
+      if (isMountedRef.current) {
+        setErrorMsg('Failed to create note. Please try again.');
+      }
     }
+  };
+
+  const scheduleNoteDraft = (noteId, field, value) => {
+    const nextDraft = {
+      ...draftsRef.current[noteId],
+      [field]: value
+    };
+    draftsRef.current[noteId] = nextDraft;
+    setDrafts(prev => ({
+      ...prev,
+      [noteId]: nextDraft
+    }));
+    clearNoteTimer(noteId);
+    timersRef.current[noteId] = setTimeout(() => {
+      flushDraft(noteId);
+    }, 800);
   };
 
   const handleContentChange = (noteId, newContent, targetEl) => {
     resizeNoteTextarea(targetEl);
-    updateNote(noteId, { content: newContent });
+    scheduleNoteDraft(noteId, 'content', newContent);
   };
 
   const handleTitleChange = (noteId, newTitle) => {
-    updateNote(noteId, { title: newTitle });
+    scheduleNoteDraft(noteId, 'title', newTitle);
   };
 
   const handleDateChange = (noteId, newDate) => {
-    updateNote(noteId, { date: newDate });
+    Promise.resolve(updateNote(noteId, { date: newDate })).catch(() => {
+      if (isMountedRef.current) {
+        setErrorMsg('Failed to update note date. Please try again.');
+      }
+    });
+  };
+
+  const handleToggleFavorite = (noteId) => {
+    flushDraft(noteId);
+    Promise.resolve(toggleFavorite(noteId)).catch(() => {
+      if (isMountedRef.current) {
+        setErrorMsg('Failed to update favorite status. Please try again.');
+      }
+    });
   };
 
   const requestDeleteNote = (note) => {
@@ -55,7 +152,21 @@ export default function Notes() {
     setConfirmDialog({
       message: `Are you sure you want to delete ${name}?`,
       onConfirm: async () => {
-        await deleteNote(note.id);
+        clearNoteTimer(note.id);
+        if (draftsRef.current[note.id]) {
+          delete draftsRef.current[note.id];
+          setDrafts(prev => {
+            const { [note.id]: _removed, ...rest } = prev;
+            return rest;
+          });
+        }
+        try {
+          await deleteNote(note.id);
+        } catch {
+          if (isMountedRef.current) {
+            setErrorMsg('Failed to delete note. Please try again.');
+          }
+        }
         setConfirmDialog(null);
       }
     });
@@ -128,6 +239,33 @@ export default function Notes() {
           </div>
         </div>
 
+        {(errorMsg || contextError) && (
+          <div
+            className="notes-error-alert"
+            role="alert"
+            style={{
+              color: 'var(--error-color)',
+              marginBottom: '1rem',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.5rem'
+            }}
+          >
+            <span>{errorMsg || contextError}</span>
+            <button
+              type="button"
+              aria-label="Dismiss error"
+              onClick={() => {
+                setErrorMsg('');
+                if (clearError) clearError();
+              }}
+            >
+              <i className="fas fa-times" aria-hidden="true"></i>
+            </button>
+          </div>
+        )}
+
         {/* Notes Grid */}
         {loading ? (
           <div style={{ textAlign: 'center', padding: '2rem', opacity: 0.7 }}>Loading notes...</div>
@@ -147,6 +285,9 @@ export default function Notes() {
           <div ref={gridRef} id="notes-grid" className="notes-grid">
             {filteredNotes.map(note => {
               const favIcon = note.favorite ? 'fas fa-star' : 'far fa-star';
+              const draft = drafts[note.id];
+              const titleValue = draft?.title !== undefined ? draft.title : (note.title || '');
+              const contentValue = draft?.content !== undefined ? draft.content : (note.content || '');
 
               return (
                 <div key={note.id} className="note-card" data-note-id={note.id} data-type={note.type}>
@@ -168,10 +309,11 @@ export default function Notes() {
                         <input 
                           type="text" 
                           className="note-title-input" 
-                          value={note.title || ''} 
+                          value={titleValue} 
                           placeholder="Note title"
                           aria-label="Note title"
                           onChange={(e) => handleTitleChange(note.id, e.target.value)}
+                          onBlur={() => flushDraft(note.id)}
                         />
                       )}
                     </div>
@@ -180,7 +322,7 @@ export default function Notes() {
                         className={`favorite-note-btn ${note.favorite ? 'is-favorite' : ''}`}
                         title="Toggle favorite"
                         aria-label="Toggle favorite"
-                        onClick={() => toggleFavorite(note.id)}
+                        onClick={() => handleToggleFavorite(note.id)}
                       >
                         <i className={favIcon} aria-hidden="true"></i>
                       </button>
@@ -197,8 +339,9 @@ export default function Notes() {
                   <textarea 
                     className="note-content-input" 
                     placeholder="Write your note here"
-                    value={note.content || ''}
+                    value={contentValue}
                     onChange={(e) => handleContentChange(note.id, e.target.value, e.target)}
+                    onBlur={() => flushDraft(note.id)}
                   />
                 </div>
               );
