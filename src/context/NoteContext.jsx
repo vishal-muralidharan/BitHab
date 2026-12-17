@@ -252,7 +252,12 @@ export function NoteProvider({ children }) {
   async function saveNotes(newNotes) {
     if (!currentUser) return;
 
-    // Sanitize payload to never pass undefined to Firestore (Rule 5)
+    const prevNotes = notesRef.current;
+    const prevById = new Map(prevNotes.map(n => [n.id, n]));
+    const noteFields = ['type', 'title', 'date', 'content', 'favorite', 'isFavorite'];
+
+    // Sanitize payload to never pass undefined to Firestore (Rule 5).
+    // A note keeps its own updatedAt; only a changed note gets a new one.
     const sanitizedNotes = newNotes.map(n => ({
       id: n.id || String(Date.now()),
       type: n.type || 'daily',
@@ -262,10 +267,15 @@ export function NoteProvider({ children }) {
       favorite: Boolean(n.favorite),
       isFavorite: Boolean(n.isFavorite),
       createdAt: n.createdAt || Date.now(),
-      updatedAt: Date.now()
+      updatedAt: n.updatedAt || Date.now()
     }));
 
-    const prevNotes = notesRef.current;
+    // Only notes that are new or differ from the current state are written to their sub-collection.
+    const changedNotes = sanitizedNotes.filter(note => {
+      const prev = prevById.get(note.id);
+      return !prev || noteFields.some(field => prev[field] !== note[field]);
+    });
+
     const seq = ++mutationSeqRef.current;
     notesRef.current = sanitizedNotes;
     setNotes(sanitizedNotes);
@@ -280,7 +290,7 @@ export function NoteProvider({ children }) {
       }, { merge: true });
 
       // Best-effort dual-write to subcollections for full backward compatibility
-      for (const note of sanitizedNotes) {
+      for (const note of changedNotes) {
         if (note.type === 'daily' && note.date) {
           try {
             const subRef = doc(db, 'users', currentUser.uid, 'notes', note.date);
