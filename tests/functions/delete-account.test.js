@@ -1,0 +1,127 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+const calls = [];
+const state = {
+  apps: [],
+  verifyIdToken: vi.fn(),
+  deleteUser: vi.fn(),
+  recursiveDelete: vi.fn(),
+  docDelete: vi.fn(),
+  hasRecursiveDelete: true,
+};
+
+vi.mock('firebase-admin', () => {
+  const admin = {
+    get apps() {
+      return state.apps;
+    },
+    app: () => ({}),
+    initializeApp: vi.fn(() => {
+      state.apps.push({});
+      return {};
+    }),
+    credential: { cert: vi.fn((c) => c) },
+    auth: () => ({
+      verifyIdToken: (...a) => state.verifyIdToken(...a),
+      deleteUser: (...a) => state.deleteUser(...a),
+    }),
+    firestore: () => {
+      const fs = {
+        doc: vi.fn((p) => ({ path: p, delete: (...a) => state.docDelete(...a) })),
+      };
+      if (state.hasRecursiveDelete) fs.recursiveDelete = (...a) => state.recursiveDelete(...a);
+      return fs;
+    },
+  };
+  return { default: admin };
+});
+
+const { handler } = await import('../../netlify/functions/delete-account.js');
+
+const post = (headers = { authorization: 'Bearer good-token' }) => ({ httpMethod: 'POST', headers });
+const parse = (res) => JSON.parse(res.body);
+
+describe('delete-account function', () => {
+  beforeEach(() => {
+    calls.length = 0;
+    state.apps = [];
+    state.hasRecursiveDelete = true;
+    state.verifyIdToken.mockReset().mockResolvedValue({ uid: 'user-1' });
+    state.deleteUser.mockReset().mockImplementation(async () => { calls.push('deleteUser'); });
+    state.recursiveDelete.mockReset().mockImplementation(async () => { calls.push('recursiveDelete'); });
+    state.docDelete.mockReset().mockImplementation(async () => { calls.push('docDelete'); });
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('rejects non-POST requests with 405 and an Allow header', async () => {
+    const res = await handler({ httpMethod: 'GET', headers: {} });
+    expect(res.statusCode).toBe(405);
+    expect(res.headers.Allow).toBe('POST');
+    expect(state.verifyIdToken).not.toHaveBeenCalled();
+  });
+
+  it('rejects a missing Authorization header with 401', async () => {
+    const res = await handler(post({}));
+    expect(res.statusCode).toBe(401);
+    expect(state.verifyIdToken).not.toHaveBeenCalled();
+    expect(state.deleteUser).not.toHaveBeenCalled();
+  });
+
+  it('rejects a header that is not a Bearer token with 401', async () => {
+    const res = await handler(post({ authorization: 'Basic abc' }));
+    expect(res.statusCode).toBe(401);
+    expect(state.deleteUser).not.toHaveBeenCalled();
+  });
+
+  it('rejects a token that fails verification with 401 and deletes nothing', async () => {
+    state.verifyIdToken.mockRejectedValue(new Error('bad token'));
+    const res = await handler(post());
+    expect(res.statusCode).toBe(401);
+    expect(state.recursiveDelete).not.toHaveBeenCalled();
+    expect(state.deleteUser).not.toHaveBeenCalled();
+  });
+
+  it('accepts a capitalised Authorization header', async () => {
+    const res = await handler(post({ Authorization: 'Bearer good-token' }));
+    expect(res.statusCode).toBe(200);
+    expect(state.verifyIdToken).toHaveBeenCalledWith('good-token');
+  });
+
+  it('deletes the user data first, then the Auth user, and returns 200', async () => {
+    const res = await handler(post());
+    expect(res.statusCode).toBe(200);
+    expect(parse(res).success).toBe(true);
+    expect(calls).toEqual(['recursiveDelete', 'deleteUser']);
+    expect(state.recursiveDelete.mock.calls[0][0].path).toBe('users/user-1');
+    expect(state.deleteUser).toHaveBeenCalledWith('user-1');
+  });
+
+  it('falls back to deleting only the root document when recursiveDelete is missing', async () => {
+    state.hasRecursiveDelete = false;
+    const res = await handler(post());
+    expect(res.statusCode).toBe(200);
+    expect(calls).toEqual(['docDelete', 'deleteUser']);
+  });
+
+  it('current behaviour: Firestore failure is non-fatal', async () => {
+    // Pins today's behaviour so the next change (audit task DATA-001) flips it on purpose.
+    state.recursiveDelete.mockRejectedValue(new Error('firestore down'));
+    const res = await handler(post());
+    expect(res.statusCode).toBe(200);
+    expect(state.deleteUser).toHaveBeenCalledWith('user-1');
+  });
+
+  it('returns 500 when the Auth user cannot be deleted', async () => {
+    state.deleteUser.mockRejectedValue(new Error('auth down'));
+    const res = await handler(post());
+    expect(res.statusCode).toBe(500);
+    expect(parse(res).error).toMatch(/Failed to delete user/);
+    expect(calls).toContain('recursiveDelete');
+  });
+});
