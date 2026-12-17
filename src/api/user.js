@@ -83,6 +83,9 @@ export async function exportUserData() {
     console.warn('Export: focus sessions subcollection query failed', err);
   }
 
+  // Theme lives in themePreferences (ThemeContext); older documents kept it at the root.
+  const themePrefs = rootData.themePreferences || {};
+
   // Clean internal metadata fields (e.g. lastUpdatedBy)
   const exportPayload = {
     exported_at: new Date().toISOString(),
@@ -93,8 +96,9 @@ export async function exportUserData() {
       agreed_to_terms: rootData.agreed_to_terms ?? false,
       agreed_to_terms_at: rootData.agreed_to_terms_at ?? null,
       terms_version: rootData.terms_version ?? null,
-      theme: rootData.theme || 'oceanic-depths',
-      isDarkMode: Boolean(rootData.isDarkMode)
+      theme: themePrefs.currentTheme || rootData.theme || 'oceanic-depths',
+      isDarkMode: Boolean(themePrefs.isDarkMode ?? rootData.isDarkMode),
+      last_updated: themePrefs.lastUpdated ?? null
     },
     activities: rootData.activities || [],
     goals: rootData.goals || [],
@@ -113,6 +117,7 @@ export async function exportUserData() {
     },
     lists: rootData.lists || [],
     focus_data: rootData.focusData || {},
+    focus_logs: rootData.focusLogs || [],
     focus_sessions: focusSessions
   };
 
