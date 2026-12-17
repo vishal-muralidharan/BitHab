@@ -1,1 +1,65 @@
 Read AGENTS.md first and follow it. If AGENTS.md does not exist yet, run the project-bootstrap skill at .agents/skills/project-bootstrap/SKILL.md.
+
+# BitHab
+
+Personal habit and productivity tracker: dashboard calendar, goals, reminders, notes, lists, focus timers, analytics, themes.
+Single-page React app on Firebase (Auth + Firestore) with one Netlify function for account deletion.
+
+## Stack
+
+- React 19, React Router 7, Vite 8 (rolldown), plain CSS with custom properties (no CSS framework, no TypeScript)
+- Firebase client SDK 13 (Auth, Firestore); firebase-admin 14 in `netlify/functions/`
+- Vitest 5 + React Testing Library + jsdom; Oxlint
+- npm, Node 20+, deployed on Netlify (`dist/` is the publish dir)
+
+## Directory map
+
+- `src/pages/` route views (one file per route; `Dashboard`, `ScheduleActivities`, `DeepFocus` are the big ones)
+- `src/components/layout/` Layout, Header, BottomNav, MobileTopbar, legal layout and terms modal; `common/` shared UI
+- `src/context/` one provider per data domain (Auth, Theme, Activity, Goal, Note, Reminder, Schedule, List)
+- `src/api/user.js` data export, account deletion, terms acceptance
+- `src/config/firebase.js` Firebase client init (generated, see Fragile areas)
+- `src/hooks/` small hooks (`useNow`, `useOnSignOut`)
+- `src/assets/css/` stylesheets; tokens live in `style.css`, themes in `themes.css`
+- `netlify/functions/delete-account.js` verifies the ID token, then recursive-deletes `users/{uid}` and the Auth user
+- `config/generate-firebase-config.js` build script (writes the two Firebase config files, then runs `npx vite build`)
+- `tests/` Vitest suites mirroring `src/` (`components`, `context`, `pages`), plus `setup.js` and `utils/test-utils.jsx`
+- `firestore.rules` owner-only access under `/users/{uid}/**`, everything else denied
+- `docs/data-inventory.md` every stored field; keep it in step with the data layer
+- `.agents/` agent pipeline: skills, `project-profile.yaml`, handoff kit. `AGENTS.md` is generated from the profile
+
+## Commands
+
+| Task | Command |
+|---|---|
+| Install | `npm install` (CI uses `npm ci`) |
+| Dev server | `npm run dev` (http://localhost:5173) |
+| Lint | `npm run lint` |
+| Test | `npm run test` (one file: `npx vitest run tests/context/GoalContext.test.jsx`) |
+| Check before commit | `npm run lint && npm run test` |
+| Build | `npm run build` |
+| Preview build | `npm run preview` |
+
+CI (`.github/workflows/ci.yml`) runs install, lint, test, build on every PR and on pushes to main.
+
+## Conventions
+
+- Data: everything lives under `users/{uid}`. Contexts read with `getDoc` plus `onSnapshot` and write with `setDoc(..., { merge: true })`.
+- Never write `undefined` into Firestore. Every `onSnapshot` returns its unsubscribe from the `useEffect` cleanup.
+- Providers clear their state on sign-out with `useOnSignOut`, not in an effect.
+- Tests mock Firebase globally in `tests/setup.js`; render with `tests/utils/test-utils.jsx`. The default mock user is `test@bithab.local`.
+- No `console.log`/`console.debug` in `src` (`console.error`/`warn` are fine). No `eval`, `innerHTML` or `dangerouslySetInnerHTML`. `target="_blank"` needs `rel="noopener noreferrer"`.
+- Use CSS custom properties from `style.css`/`themes.css`, not raw colors. Components are PascalCase `.jsx`.
+- Commits: `<type>(<scope>): <subject>`. Scopes are listed in `AGENTS.md`.
+- Never use `sed` to edit files. Never read or print `.env` files; `.env.example` is the reference.
+- Do not hand-edit files that begin with a `build-forge:generated` header (such as `AGENTS.md`). Edit `.agents/project-profile.yaml` and re-render.
+- Use a PR and merge with a merge commit, never squash or rebase.
+
+## Fragile areas
+
+- `npm run build` rewrites the tracked files `src/config/firebase.js` and `config/firebase-config.js` from `FIREBASE_*` env vars (public web config is the fallback). Run `git status` after a build and do not commit unintended diffs.
+- `src/context/ScheduleContext.jsx` (600 lines) and `src/pages/Dashboard.jsx` (1,100 lines) carry the most logic and the most coupling.
+- Firestore rules, the `users/{uid}` root fields and the focus session schema are protected data. Changing them also means `docs/data-inventory.md`, the export in `src/api/user.js` and the delete function.
+- Auth consent flow special-cases `test@bithab.local` in `AuthContext`; tests rely on it.
+- Rules marked "enforced by test" in `AGENTS.md` have no matching suite under `tests/`; `npm run lint` and `npm run test` do not enforce them.
+- `dist/`, `node_modules/` and `.agents/vendor/` are generated or vendored. Do not read or edit them.
