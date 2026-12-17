@@ -66,7 +66,9 @@ vi.mock('firebase/firestore', async (importOriginal) => {
   return {
     ...actual,
     doc: vi.fn((db, coll, id) => ({ id, path: `${coll}/${id}` })),
-    getDoc: vi.fn(() => Promise.resolve({ exists: () => false, data: () => ({}) })),
+    // The mock user has accepted the terms, so suites are not blocked by the consent modal.
+    // Suites that test consent override getDoc themselves.
+    getDoc: vi.fn(() => Promise.resolve({ exists: () => false, data: () => ({ agreed_to_terms: true }) })),
     onSnapshot: vi.fn((ref, callback) => {
       callback({ exists: () => true, data: () => ({}) });
       return vi.fn();

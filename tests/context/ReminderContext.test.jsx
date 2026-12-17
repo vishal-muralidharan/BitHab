@@ -88,7 +88,9 @@ describe('ReminderContext', () => {
       // missing date and time
     };
 
-    vi.spyOn(firestore, 'getDoc').mockResolvedValueOnce({
+    vi.spyOn(firestore, 'getDoc')
+      .mockResolvedValueOnce({ exists: () => false, data: () => ({ agreed_to_terms: true }) })
+      .mockResolvedValueOnce({
       exists: () => true,
       data: () => ({
         reminders: [rawLegacyReminder]
