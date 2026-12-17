@@ -385,20 +385,25 @@ export default function Dashboard() {
       <div key={`weekday-${day}`} className="weekday">{day}</div>
     ));
 
+    const formatDayLabel = (d) => d.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
     // Previous month days
     for (let i = firstDay; i > 0; i--) {
       const day = prevMonthDays - i + 1;
       const prevDate = new Date(year, month - 1, day);
       const dateStr = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
       cells.push(
-        <div 
-          key={`prev-${day}`} 
+        <button
+          type="button"
+          key={`prev-${day}`}
           className="calendar-day other-month"
+          aria-label={formatDayLabel(prevDate)}
+          aria-pressed={dateStr === selectedDateStr}
           onClick={() => handleDateClick(dateStr)}
         >
           <span className="calendar-date-num">{day}</span>
           {getDotsForDate(dateStr)}
-        </div>
+        </button>
       );
     }
 
@@ -413,14 +418,18 @@ export default function Dashboard() {
       if (isSelected) dayClasses += ' selected';
 
       cells.push(
-        <div 
-          key={`curr-${day}`} 
+        <button
+          type="button"
+          key={`curr-${day}`}
           className={dayClasses}
+          aria-label={formatDayLabel(new Date(year, month, day))}
+          aria-pressed={Boolean(isSelected)}
+          aria-current={isToday ? 'date' : undefined}
           onClick={() => handleDateClick(dateStr)}
         >
           <span className="calendar-date-num">{day}</span>
           {getDotsForDate(dateStr)}
-        </div>
+        </button>
       );
     }
 
@@ -431,14 +440,17 @@ export default function Dashboard() {
       const nextDate = new Date(year, month + 1, i);
       const dateStr = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
       cells.push(
-        <div 
-          key={`next-${i}`} 
+        <button
+          type="button"
+          key={`next-${i}`}
           className="calendar-day other-month"
+          aria-label={formatDayLabel(nextDate)}
+          aria-pressed={dateStr === selectedDateStr}
           onClick={() => handleDateClick(dateStr)}
         >
           <span className="calendar-date-num">{i}</span>
           {getDotsForDate(dateStr)}
-        </div>
+        </button>
       );
     }
 
@@ -600,7 +612,7 @@ export default function Dashboard() {
       {/* Left Column: Activities and Notes */}
       <div className="left-column">
         {/* Activities Component */}
-        <div 
+        <section 
           className={`activities-component ${selectedDateStr ? 'inline-logging-open' : ''} ${isInlineExpanded ? 'expanded' : ''}`} 
           onClick={(e) => {
             if (e.target.closest('.show-all-btn, .activity-item, .pill, .activity-group-title, .inline-logging-interface, button')) return;
@@ -609,7 +621,7 @@ export default function Dashboard() {
           style={{ cursor: selectedDateStr ? 'default' : 'pointer' }}
         >
           <div className="section-header">
-            <h2>Activities</h2>
+            <h2><button type="button" className="section-title-link" onClick={(e) => { e.stopPropagation(); navigate('/activities'); }}>Activities</button></h2>
             {showActivitiesBtn && (
               <button 
                 className={`show-all-btn ${!selectedDateStr && activitiesExpanded ? 'expanded' : ''}`} 
@@ -665,15 +677,18 @@ export default function Dashboard() {
                         if (hasSubs) {
                           return (
                             <div key={activity.id} className="activity-group">
-                              <h4 
-                                className="activity-group-title"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setSelectedActivityId(prev => prev === activity.id ? null : activity.id);
-                                }}
-                                style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
-                                title={selectedActivityId === activity.id ? "Click to clear calendar filter" : "Click to filter calendar for this activity"}
-                              >
+                              <h4 className="activity-group-title">
+                                <button
+                                  type="button"
+                                  className="activity-group-title-btn"
+                                  aria-pressed={selectedActivityId === activity.id}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedActivityId(prev => prev === activity.id ? null : activity.id);
+                                  }}
+                                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
+                                  title={selectedActivityId === activity.id ? "Click to clear calendar filter" : "Click to filter calendar for this activity"}
+                                >
                                 <span>{activity.name}</span>
                                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                                   {isParentScheduled && (
@@ -683,6 +698,7 @@ export default function Dashboard() {
                                     <span style={{ fontSize: '0.75rem', color: 'var(--accent-primary)', fontWeight: 'normal' }}>filtered</span>
                                   )}
                                 </span>
+                                </button>
                               </h4>
                               <div className="pills-container">
                                 {activity.subActivities.map(sub => {
@@ -690,8 +706,10 @@ export default function Dashboard() {
                                   const isSubScheduled = currentScheduledIds.has(sub.id) && !currentSkippedIds.has(sub.id);
                                   const color = sub.color || 'var(--accent-primary)';
                                   return (
-                                    <div
+                                    <button
+                                      type="button"
                                       key={sub.id}
+                                      aria-pressed={isSelected}
                                       className={`pill ${isSelected ? 'selected' : ''} ${!isSelected && isSubScheduled ? 'scheduled-pending' : ''}`}
                                       data-id={sub.id}
                                       data-date={selectedDateStr}
@@ -709,7 +727,7 @@ export default function Dashboard() {
                                       }}
                                     >
                                       {sub.name}
-                                    </div>
+                                    </button>
                                   );
                                 })}
                               </div>
@@ -722,8 +740,10 @@ export default function Dashboard() {
                         return (
                           <div key={activity.id} className="activity-group">
                             <div className="pills-container">
-                              <div
+                              <button
+                                type="button"
                                 key={activity.id}
+                                aria-pressed={isSelected}
                                 className={`pill ${isSelected ? 'selected' : ''} ${!isSelected && isParentScheduled ? 'scheduled-pending' : ''}`}
                                 data-id={activity.id}
                                 data-date={selectedDateStr}
@@ -741,7 +761,7 @@ export default function Dashboard() {
                                 }}
                               >
                                 {activity.name}
-                              </div>
+                              </button>
                             </div>
                           </div>
                         );
@@ -765,13 +785,18 @@ export default function Dashboard() {
                         key={activity.id} 
                         className={`activity-item ${isSelected ? 'selected' : ''}`} 
                         data-id={activity.id}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedActivityId(prev => prev === activity.id ? null : activity.id);
-                        }}
-                        title={isSelected ? "Click to clear calendar filter" : "Click to filter calendar for this activity"}
                       >
-                        <div className="activity-main" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <button
+                          type="button"
+                          className="activity-main"
+                          aria-pressed={isSelected}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedActivityId(prev => prev === activity.id ? null : activity.id);
+                          }}
+                          title={isSelected ? "Click to clear calendar filter" : "Click to filter calendar for this activity"}
+                          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
+                        >
                           <span>{activity.name}</span>
                           {isSelected ? (
                             <span style={{ fontSize: '0.75rem', color: 'var(--accent-primary)', fontWeight: 'normal' }}>filtered</span>
@@ -780,7 +805,7 @@ export default function Dashboard() {
                               {subCount} sub{subCount > 1 ? 's' : ''}
                             </span>
                           ) : null}
-                        </div>
+                        </button>
                       </li>
                     );
                   })}
@@ -788,10 +813,10 @@ export default function Dashboard() {
               )
             )}
           </div>
-        </div>
+        </section>
 
         {/* Notes Component */}
-        <div 
+        <section 
           className={`notes-component ${selectedDateStr ? 'compact-for-logging' : ''}`}
           onClick={(e) => {
             if (e.target.closest('.show-all-btn, .notes-editor, textarea, button')) return;
@@ -800,7 +825,7 @@ export default function Dashboard() {
           style={{ cursor: 'pointer' }}
         >
           <div className="section-header">
-            <h2>Notes</h2>
+            <h2><button type="button" className="section-title-link" onClick={(e) => { e.stopPropagation(); navigate('/notes'); }}>Notes</button></h2>
             {showNotesBtn && (
               <button 
                 className="show-all-btn" 
@@ -835,14 +860,16 @@ export default function Dashboard() {
               />
             </div>
           </div>
-        </div>
+        </section>
       </div>
 
       {/* Center Column: Date and Calendar */}
       <div className="center-column">
-        <div 
-          className="date-display clickable" 
+        <button
+          type="button"
+          className="date-display clickable"
           onClick={openYearMonthPicker}
+          aria-haspopup="dialog"
           title="Click to choose other months and activities"
           style={{ cursor: 'pointer' }}
         >
@@ -852,7 +879,7 @@ export default function Dashboard() {
               <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
           </div>
-        </div>
+        </button>
 
         {renderCalendar()}
       </div>
@@ -860,7 +887,7 @@ export default function Dashboard() {
       {/* Right Column: Goals and Reminders */}
       <div className="right-column">
         {/* Goals Component */}
-        <div 
+        <section 
           className="goals-component"
           onClick={(e) => {
             if (e.target.closest('.show-all-btn, .goal-item, button')) return;
@@ -869,7 +896,7 @@ export default function Dashboard() {
           style={{ cursor: 'pointer' }}
         >
           <div className="section-header">
-            <h2>Goals</h2>
+            <h2><button type="button" className="section-title-link" onClick={(e) => { e.stopPropagation(); navigate('/goals'); }}>Goals</button></h2>
             {showGoalsBtn && (
               <button 
                 className={`show-all-btn ${goalsExpanded ? 'expanded' : ''}`}
@@ -900,23 +927,29 @@ export default function Dashboard() {
                   key={goal.id} 
                   className={`goal-item ${goal.completed ? 'completed' : 'pending'}`}
                   data-id={goal.id}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleGoal(goal.id);
-                  }}
-                  title={goal.completed ? "Click to mark as pending" : "Click to mark as completed"}
                 >
-                  <span style={{ textDecoration: goal.completed ? 'line-through' : 'none' }}>
-                    {goal.name || goal.title}
-                  </span>
+                  <button
+                    type="button"
+                    className="goal-item-toggle"
+                    aria-pressed={Boolean(goal.completed)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleGoal(goal.id);
+                    }}
+                    title={goal.completed ? "Click to mark as pending" : "Click to mark as completed"}
+                  >
+                    <span style={{ textDecoration: goal.completed ? 'line-through' : 'none' }}>
+                      {goal.name || goal.title}
+                    </span>
+                  </button>
                 </li>
               ))
             )}
           </ul>
-        </div>
+        </section>
 
         {/* Reminders Component */}
-        <div 
+        <section 
           className="reminders-component"
           onClick={(e) => {
             if (e.target.closest('.show-all-btn, .reminder-preview-item, button')) return;
@@ -925,7 +958,7 @@ export default function Dashboard() {
           style={{ cursor: 'pointer' }}
         >
           <div className="section-header">
-            <h2>Reminders</h2>
+            <h2><button type="button" className="section-title-link" onClick={(e) => { e.stopPropagation(); navigate('/reminders'); }}>Reminders</button></h2>
             {showRemindersBtn && (
               <button 
                 className={`show-all-btn ${remindersExpanded ? 'expanded' : ''}`}
@@ -952,19 +985,20 @@ export default function Dashboard() {
               remindersToShow.map(reminder => {
                 const expired = isReminderExpired(reminder.date, reminder.time);
                 return (
-                  <div 
-                    key={reminder.id} 
+                  <button
+                    type="button"
+                    key={reminder.id}
                     className={`reminder-preview-item ${expired ? 'expired' : ''}`}
                     onClick={() => navigate('/reminders')}
                   >
                     <div className="reminder-preview-title">{reminder.text}</div>
                     <div className="reminder-preview-time">{formatReminderTime(reminder.date, reminder.time)}</div>
-                  </div>
+                  </button>
                 );
               })
             )}
           </div>
-        </div>
+        </section>
       </div>
 
       {/* Year/Month/Activity Picker Modal */}

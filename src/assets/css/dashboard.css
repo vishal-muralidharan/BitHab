@@ -1,3 +1,49 @@
+/* Keyboard access: elements that used to be clickable divs are now native buttons.
+   :where() keeps this reset at the lowest specificity, so each class below still wins. */
+:where(button).calendar-day,
+:where(button).pill,
+:where(button).date-display,
+:where(button).reminder-preview-item,
+:where(button).activity-main,
+:where(button).goal-item-toggle,
+:where(button).activity-group-title-btn,
+:where(button).section-title-link {
+    background: none;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    font: inherit;
+    color: inherit;
+    text-align: inherit;
+    cursor: pointer;
+}
+
+:where(button).date-display,
+:where(button).reminder-preview-item,
+:where(button).activity-main,
+:where(button).goal-item-toggle,
+:where(button).activity-group-title-btn {
+    display: block;
+    width: 100%;
+}
+
+:where(button).section-title-link {
+    font-size: inherit;
+    font-weight: inherit;
+}
+
+button.calendar-day:focus-visible,
+button.pill:focus-visible,
+button.date-display:focus-visible,
+button.reminder-preview-item:focus-visible,
+button.activity-main:focus-visible,
+button.goal-item-toggle:focus-visible,
+button.activity-group-title-btn:focus-visible,
+button.section-title-link:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
 /* New 5-Grid Dashboard Layout inspired by FOTMOB - No Blue Colors */
 
 /* Hide scroll navigation arrows - user requested removal */
