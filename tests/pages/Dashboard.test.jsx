@@ -8,6 +8,7 @@ import { GoalProvider } from '../../src/context/GoalContext';
 import { NoteProvider } from '../../src/context/NoteContext';
 import { ReminderProvider } from '../../src/context/ReminderContext';
 import { ScheduleProvider } from '../../src/context/ScheduleContext';
+import userEvent from '@testing-library/user-event';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 function renderDashboard() {
@@ -521,5 +522,82 @@ describe('Dashboard Page', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe('keyboard and screen reader access', () => {
+    it('renders calendar days as buttons with a full-date label and pressed state', async () => {
+      renderDashboard();
+      await act(async () => {});
+
+      const days = document.querySelectorAll('.calendar-day');
+      expect(days.length).toBe(42);
+      days.forEach((day) => {
+        expect(day.tagName).toBe('BUTTON');
+        expect(day).toHaveAttribute('type', 'button');
+        expect(day.getAttribute('aria-label')).toMatch(/\d{4}/);
+      });
+      // Today is selected on load
+      const selected = document.querySelector('.calendar-day.selected');
+      expect(selected).toHaveAttribute('aria-pressed', 'true');
+      expect(selected).toHaveAttribute('aria-current', 'date');
+    });
+
+    it('selects a calendar day with the Enter key', async () => {
+      const user = userEvent.setup();
+      renderDashboard();
+      await act(async () => {});
+
+      await act(async () => {
+        fireEvent.mouseDown(document.body);
+      });
+      const dayCell = document.querySelector('.calendar-day:not(.other-month)');
+      expect(dayCell).toHaveAttribute('aria-pressed', 'false');
+      dayCell.focus();
+      expect(dayCell).toHaveFocus();
+      await user.keyboard('{Enter}');
+
+      expect(document.querySelector('.calendar-day.selected')).toBe(dayCell);
+      expect(dayCell).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('opens the month picker from the date header with the keyboard', async () => {
+      const user = userEvent.setup();
+      renderDashboard();
+      await act(async () => {});
+
+      const header = document.querySelector('.date-display');
+      expect(header.tagName).toBe('BUTTON');
+      expect(header).toHaveAttribute('aria-haspopup', 'dialog');
+      header.focus();
+      await user.keyboard('{Enter}');
+      expect(document.getElementById('year-month-picker-modal')).toBeInTheDocument();
+    });
+
+    it('opens the picker from the calendar title button and closes it with Escape', async () => {
+      const user = userEvent.setup();
+      renderDashboard();
+      await act(async () => {});
+
+      const titleBtn = document.querySelector('#calendar-title button');
+      expect(titleBtn).toHaveAttribute('aria-haspopup', 'dialog');
+      titleBtn.focus();
+      await user.keyboard('{Enter}');
+      const dialog = screen.getByRole('dialog', { name: /choose month/i });
+      expect(dialog).toHaveAttribute('aria-modal', 'true');
+
+      await user.keyboard('{Escape}');
+      expect(document.getElementById('year-month-picker-modal')).not.toBeInTheDocument();
+    });
+
+    it('lets keyboard users open each card through its heading', async () => {
+      const user = userEvent.setup();
+      renderDashboard();
+      await act(async () => {});
+
+      const goals = screen.getByRole('button', { name: 'Goals' });
+      goals.focus();
+      await user.keyboard('{Enter}');
+      expect(screen.getByTestId('goals-page')).toBeInTheDocument();
+    });
   });
 });
