@@ -96,7 +96,9 @@ describe('NoteContext', () => {
       type: 'daily'
     };
 
-    vi.spyOn(firestore, 'getDoc').mockResolvedValueOnce({
+    vi.spyOn(firestore, 'getDoc')
+      .mockResolvedValueOnce({ exists: () => false, data: () => ({ agreed_to_terms: true }) })
+      .mockResolvedValueOnce({
       exists: () => true,
       data: () => ({
         notes: [legacyNote]

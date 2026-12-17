@@ -102,7 +102,9 @@ describe('DeepFocus Page', () => {
 
   it('renders subjects and incomplete tasks when focusData exists', async () => {
     const { getDoc } = await import('firebase/firestore');
-    getDoc.mockResolvedValueOnce({
+    getDoc
+      .mockResolvedValueOnce({ exists: () => false, data: () => ({ agreed_to_terms: true }) })
+      .mockResolvedValueOnce({
       exists: () => true,
       data: () => ({
         focusData: {

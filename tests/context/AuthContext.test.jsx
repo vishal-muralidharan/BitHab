@@ -2,13 +2,15 @@ import { render, screen, act } from '@testing-library/react';
 import { AuthProvider, useAuth } from '../../src/context/AuthContext';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import * as auth from 'firebase/auth';
+import * as firestore from 'firebase/firestore';
 
 function AuthConsumer() {
-  const { currentUser, login, signup, logout, signInWithGoogle } = useAuth();
+  const { currentUser, agreedToTerms, login, signup, logout, signInWithGoogle } = useAuth();
 
   return (
     <div>
       <div data-testid="user-email">{currentUser ? currentUser.email : 'logged-out'}</div>
+      <div data-testid="consent">{String(agreedToTerms)}</div>
       <button onClick={() => login('user@test.com', 'password123')}>Login</button>
       <button onClick={() => signup('new@test.com', 'password123')}>Signup</button>
       <button onClick={() => logout()}>Logout</button>
@@ -78,5 +80,48 @@ describe('AuthContext', () => {
     );
 
     expect(screen.getByTestId('user-email')).toHaveTextContent('logged-out');
+  });
+
+  it("reads consent from the user's profile document", async () => {
+    await act(async () => {
+      render(
+        <AuthProvider>
+          <AuthConsumer />
+        </AuthProvider>
+      );
+    });
+
+    // The default getDoc mock in tests/setup.js returns agreed_to_terms: true
+    expect(screen.getByTestId('consent')).toHaveTextContent('true');
+  });
+
+  it('does not grant consent to the test address when the profile has none', async () => {
+    // Regression for the removed test@bithab.local bypass: consent comes only from Firestore.
+    vi.spyOn(firestore, 'getDoc').mockResolvedValueOnce({ exists: () => true, data: () => ({}) });
+
+    await act(async () => {
+      render(
+        <AuthProvider>
+          <AuthConsumer />
+        </AuthProvider>
+      );
+    });
+
+    expect(screen.getByTestId('user-email')).toHaveTextContent('test@bithab.local');
+    expect(screen.getByTestId('consent')).toHaveTextContent('false');
+  });
+
+  it('does not grant consent when the profile document does not exist', async () => {
+    vi.spyOn(firestore, 'getDoc').mockResolvedValueOnce({ exists: () => false, data: () => undefined });
+
+    await act(async () => {
+      render(
+        <AuthProvider>
+          <AuthConsumer />
+        </AuthProvider>
+      );
+    });
+
+    expect(screen.getByTestId('consent')).toHaveTextContent('false');
   });
 });

@@ -230,7 +230,9 @@ describe('ScheduleContext', () => {
   });
 
   it('loads schedules, logs, skipped, and patterns from Firestore user document', async () => {
-    vi.spyOn(firestore, 'getDoc').mockResolvedValueOnce({
+    vi.spyOn(firestore, 'getDoc')
+      .mockResolvedValueOnce({ exists: () => false, data: () => ({ agreed_to_terms: true }) })
+      .mockResolvedValueOnce({
       exists: () => true,
       data: () => ({
         schedules: {

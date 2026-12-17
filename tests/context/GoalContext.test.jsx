@@ -125,7 +125,9 @@ describe('GoalContext', () => {
       subgoals: [{ id: 'sub_legacy', name: 'Morning run' }]
     };
 
-    vi.spyOn(firestore, 'getDoc').mockResolvedValueOnce({
+    vi.spyOn(firestore, 'getDoc')
+      .mockResolvedValueOnce({ exists: () => false, data: () => ({ agreed_to_terms: true }) })
+      .mockResolvedValueOnce({
       exists: () => true,
       data: () => ({
         goals: [legacyGoal]

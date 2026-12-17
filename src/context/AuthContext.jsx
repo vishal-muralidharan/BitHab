@@ -67,36 +67,32 @@ export function AuthProvider({ children }) {
       setLoading(false);
 
       if (user) {
-        // For test-user-123 mock in general tests, default to true to allow other suites to run without modal blockage
-        if (user.email === 'test@bithab.local' && !user.checkConsent) {
-          setAgreedToTerms(true);
-        } else {
-          // Real users and explicit consent test users hydrate from Firestore
-          const userRef = doc(db, 'users', user.uid);
-          getDoc(userRef)
-            .then((snapshot) => {
-              if (!isMounted) return;
-              if (snapshot && typeof snapshot.exists === 'function' && snapshot.exists()) {
-                const data = snapshot.data() || {};
-                setUserProfile(data);
-                setAgreedToTerms(Boolean(data.agreed_to_terms));
-                setAgreedToTermsAt(data.agreed_to_terms_at || null);
-                setTermsVersion(data.terms_version || null);
-              } else {
-                setUserProfile(null);
-                setAgreedToTerms(false);
-                setAgreedToTermsAt(null);
-                setTermsVersion(null);
-              }
-            })
-            .catch((err) => {
-              console.error('Profile fetch error:', err);
-              if (isMounted) {
-                setUserProfile(null);
-                setAgreedToTerms(false);
-              }
-            });
-        }
+        // Every user hydrates consent from Firestore
+        const userRef = doc(db, 'users', user.uid);
+        getDoc(userRef)
+          .then((snapshot) => {
+            if (!isMounted) return;
+            // data() is undefined when the document does not exist
+            const data = snapshot && typeof snapshot.data === 'function' ? snapshot.data() : undefined;
+            if (data) {
+              setUserProfile(data);
+              setAgreedToTerms(Boolean(data.agreed_to_terms));
+              setAgreedToTermsAt(data.agreed_to_terms_at || null);
+              setTermsVersion(data.terms_version || null);
+            } else {
+              setUserProfile(null);
+              setAgreedToTerms(false);
+              setAgreedToTermsAt(null);
+              setTermsVersion(null);
+            }
+          })
+          .catch((err) => {
+            console.error('Profile fetch error:', err);
+            if (isMounted) {
+              setUserProfile(null);
+              setAgreedToTerms(false);
+            }
+          });
       } else {
         if (isMounted) {
           setUserProfile(null);
