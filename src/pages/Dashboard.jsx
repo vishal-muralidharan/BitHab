@@ -123,6 +123,16 @@ export default function Dashboard() {
   const effectiveNoteDateRef = useRef(effectiveNoteDate);
   const isEditingNoteRef = useRef(isEditingNote);
 
+  // Escape closes the month picker
+  useEffect(() => {
+    if (!showYearMonthPicker) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setShowYearMonthPicker(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showYearMonthPicker]);
+
   useEffect(() => {
     noteDraftRef.current = noteDraft;
     currentDailyNoteRef.current = currentDailyNote;
@@ -469,11 +479,14 @@ export default function Dashboard() {
           </button>
           <div 
             className="calendar-title-container clickable" 
-            onClick={openYearMonthPicker}
             title="Click to choose other months and activities"
-            style={{ cursor: 'pointer' }}
+            style={{ cursor: 'pointer', position: 'relative' }}
           >
-            <h2 className="calendar-title" id="calendar-title">{currentActivityTitle}</h2>
+            <h2 className="calendar-title" id="calendar-title">
+              <button type="button" className="calendar-title-btn" onClick={openYearMonthPicker} aria-haspopup="dialog">
+                {currentActivityTitle}
+              </button>
+            </h2>
             <span className="calendar-subtitle" style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: '500' }}>
               {monthName} {year}
             </span>
@@ -1003,9 +1016,12 @@ export default function Dashboard() {
 
       {/* Year/Month/Activity Picker Modal */}
       {showYearMonthPicker && (
-        <div 
+        <section 
           id="year-month-picker-modal" 
           className="modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Choose month, year and activity"
           style={{
             position: 'fixed',
             top: 0,
@@ -1120,7 +1136,7 @@ export default function Dashboard() {
               </button>
             </div>
           </div>
-        </div>
+        </section>
       )}
     </div>
   );

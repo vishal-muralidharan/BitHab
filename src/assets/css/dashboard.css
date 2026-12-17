@@ -27,6 +27,29 @@
     width: 100%;
 }
 
+:where(button).calendar-title-btn {
+    background: none;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    font: inherit;
+    color: inherit;
+    text-align: inherit;
+    cursor: pointer;
+}
+
+/* Stretched link: the whole title block opens the picker, as before. */
+button.calendar-title-btn::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+button.calendar-title-btn:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
 :where(button).section-title-link {
     font-size: inherit;
     font-weight: inherit;

@@ -573,6 +573,22 @@ describe('Dashboard Page', () => {
       expect(document.getElementById('year-month-picker-modal')).toBeInTheDocument();
     });
 
+    it('opens the picker from the calendar title button and closes it with Escape', async () => {
+      const user = userEvent.setup();
+      renderDashboard();
+      await act(async () => {});
+
+      const titleBtn = document.querySelector('#calendar-title button');
+      expect(titleBtn).toHaveAttribute('aria-haspopup', 'dialog');
+      titleBtn.focus();
+      await user.keyboard('{Enter}');
+      const dialog = screen.getByRole('dialog', { name: /choose month/i });
+      expect(dialog).toHaveAttribute('aria-modal', 'true');
+
+      await user.keyboard('{Escape}');
+      expect(document.getElementById('year-month-picker-modal')).not.toBeInTheDocument();
+    });
+
     it('lets keyboard users open each card through its heading', async () => {
       const user = userEvent.setup();
       renderDashboard();
