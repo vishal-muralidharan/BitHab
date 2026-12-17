@@ -1,4 +1,6 @@
 {
+  "model": "sonnet",
+  "advisorModel": "opus",
   "permissions": {
     "deny": [
       "Read(./.env)",
@@ -11,5 +13,8 @@
       "Read(./dist/**)",
       "Read(./.agents/vendor/**)"
     ]
+  },
+  "env": {
+    "CLAUDE_CODE_SUBAGENT_MODEL": "haiku"
   }
 }
