@@ -28,6 +28,8 @@ function getFirebaseAdmin() {
   return admin.initializeApp();
 }
 
+const MAX_SIGN_IN_AGE_SECONDS = 300;
+
 /**
  * Netlify Serverless Function: delete-account
  * Deletes user's Firestore data and Auth record using Firebase Admin SDK
@@ -58,16 +60,29 @@ export const handler = async (event) => {
   const idToken = authHeader.split('Bearer ')[1].trim();
 
   let uid;
+  let authTime;
   try {
     getFirebaseAdmin();
-    const decodedToken = await admin.auth().verifyIdToken(idToken);
+    // checkRevoked = true: a token of a signed-out or revoked session is rejected
+    const decodedToken = await admin.auth().verifyIdToken(idToken, true);
     uid = decodedToken.uid;
+    authTime = decodedToken.auth_time;
   } catch (err) {
     console.error('Token verification error:', err);
     return {
       statusCode: 401,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ error: 'Unauthorized: Failed to verify authentication token.' })
+    };
+  }
+
+  // Deleting an account needs a recent sign-in: auth_time is when the user last authenticated, not when the token was issued
+  const secondsSinceSignIn = Date.now() / 1000 - authTime;
+  if (typeof authTime !== 'number' || !(secondsSinceSignIn <= MAX_SIGN_IN_AGE_SECONDS)) {
+    return {
+      statusCode: 401,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ error: 'reauth-required' })
     };
   }
 
