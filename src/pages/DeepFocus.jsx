@@ -72,6 +72,9 @@ export default function DeepFocus() {
   const [timerState, setTimerState] = useState('idle');
   const [elapsedMs, setElapsedMs] = useState(0);
   const [showCompleteDialog, setShowCompleteDialog] = useState(false);
+  // Sessions whose save failed; kept so the user can retry instead of losing the time
+  const [failedSessions, setFailedSessions] = useState([]);
+  const [isRetrying, setIsRetrying] = useState(false);
 
   const sessionStartRef = useRef(null);
   const pausedAtRef = useRef(null);
@@ -118,33 +121,62 @@ export default function DeepFocus() {
     loadFocusData();
   }, [currentUser]);
 
-  // Record session to Firestore
+  // Write one session document. Throws when the write fails. endedAtMs keeps the original end time on a retry.
+  const saveSession = useCallback(async (durationMs, endedAtMs) => {
+    const minutes = Math.max(1, Math.round(durationMs / 60000));
+    const endedAt = new Date(endedAtMs);
+    const primarySubject = subjects[0] || null;
+    const incomplete = tasks.filter(t => !completedTasks?.[t]);
+    const primaryTask = incomplete[0] || tasks[0] || null;
+
+    await addDoc(collection(db, 'users', currentUser.uid, 'focusSessions'), {
+      userId: currentUser.uid,
+      startTime: new Date(endedAtMs - durationMs).toISOString(),
+      endTime: endedAt.toISOString(),
+      duration: minutes,
+      subject: primarySubject,
+      goalId: primaryTask,
+      deep: true,
+      targetDuration: targetDurationRef.current || 25,
+      completed: durationMs >= (targetDurationRef.current * 60 * 1000),
+      date: endedAt.toISOString().split('T')[0],
+      createdAt: new Date().toISOString()
+    });
+  }, [currentUser, subjects, tasks, completedTasks]);
+
+  // Record session to Firestore; a failed save is kept in state for a retry
   const recordSession = useCallback(async (durationMs) => {
     if (!currentUser || durationMs < 5000) return; // Ignore less than 5 seconds
+    const endedAt = Date.now();
     try {
-      const minutes = Math.max(1, Math.round(durationMs / 60000));
-      const todayStr = new Date().toISOString().split('T')[0];
-      const primarySubject = subjects[0] || null;
-      const incomplete = tasks.filter(t => !completedTasks?.[t]);
-      const primaryTask = incomplete[0] || tasks[0] || null;
-
-      await addDoc(collection(db, 'users', currentUser.uid, 'focusSessions'), {
-        userId: currentUser.uid,
-        startTime: new Date(Date.now() - durationMs).toISOString(),
-        endTime: new Date().toISOString(),
-        duration: minutes,
-        subject: primarySubject,
-        goalId: primaryTask,
-        deep: true,
-        targetDuration: targetDurationRef.current || 25,
-        completed: durationMs >= (targetDurationRef.current * 60 * 1000),
-        date: todayStr,
-        createdAt: new Date().toISOString()
-      });
+      await saveSession(durationMs, endedAt);
     } catch (err) {
       console.error('Failed to record deep focus session:', err);
+      setFailedSessions(prev => [...prev, { durationMs, endedAt }]);
     }
-  }, [currentUser, subjects, tasks, completedTasks]);
+  }, [currentUser, saveSession]);
+
+  const retryFailedSessions = useCallback(async () => {
+    if (isRetrying) return;
+    setIsRetrying(true);
+    const stillFailed = [];
+    for (const session of failedSessions) {
+      try {
+        await saveSession(session.durationMs, session.endedAt);
+      } catch (err) {
+        console.error('Retry of deep focus session failed:', err);
+        stillFailed.push(session);
+      }
+    }
+    setFailedSessions(stillFailed);
+    setIsRetrying(false);
+  }, [failedSessions, isRetrying, saveSession]);
+
+  // The unmount cleanup below must call the latest recordSession, not the one from the first render
+  const recordSessionRef = useRef(recordSession);
+  useEffect(() => {
+    recordSessionRef.current = recordSession;
+  }, [recordSession]);
 
   const stopTimer = useCallback((isAutoCompleted = false) => {
     if (!sessionStartRef.current) return;
@@ -229,12 +261,29 @@ export default function DeepFocus() {
     setTimerState('idle');
   }, []);
 
-  // Cleanup on unmount
+  // Cleanup on unmount: a running or paused session is recorded once (recordSession ignores less than 5 seconds)
   useEffect(() => {
     return () => {
       if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+      if (sessionStartRef.current) {
+        const duration = (pausedAtRef.current || Date.now()) - sessionStartRef.current;
+        sessionStartRef.current = null;
+        pausedAtRef.current = null;
+        recordSessionRef.current(duration);
+      }
     };
   }, []);
+
+  // Ask the browser to confirm before the tab is closed or reloaded while the timer runs
+  useEffect(() => {
+    if (timerState !== 'running') return undefined;
+    const handleBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [timerState]);
 
   // Keyboard shortcut (Spacebar start/pause, Esc exit)
   useEffect(() => {
@@ -424,6 +473,37 @@ export default function DeepFocus() {
           </Link>
         </div>
       </div>
+
+      {failedSessions.length > 0 && (
+        <div
+          role="alert"
+          style={{
+            position: 'fixed', top: '1rem', left: '50%', transform: 'translateX(-50%)',
+            zIndex: 4500, display: 'flex', alignItems: 'center', gap: '1rem',
+            padding: '0.75rem 1rem', maxWidth: '90%',
+            background: 'var(--surface-color)', color: 'var(--text-primary)',
+            border: '1px solid var(--error-color)', borderRadius: 'var(--radius)'
+          }}
+        >
+          <span>
+            {failedSessions.length === 1
+              ? 'Your last focus session could not be saved.'
+              : `${failedSessions.length} focus sessions could not be saved.`}
+          </span>
+          <button
+            type="button"
+            id="retry-save-session"
+            onClick={retryFailedSessions}
+            disabled={isRetrying}
+            style={{
+              padding: '0.4rem 0.9rem', border: 'none', borderRadius: 'var(--radius)',
+              background: 'var(--accent-primary)', color: 'var(--bg-primary)', cursor: 'pointer', fontWeight: 600
+            }}
+          >
+            {isRetrying ? 'Retrying...' : 'Retry'}
+          </button>
+        </div>
+      )}
 
       {/* Main content area */}
       <div className="deep-work-content">
