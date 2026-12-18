@@ -4,6 +4,7 @@ import Activities from '../../src/pages/Activities';
 import { ActivityProvider } from '../../src/context/ActivityContext';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { setDoc } from 'firebase/firestore';
 
 describe('Activities Page', () => {
   beforeEach(() => {
@@ -135,5 +136,29 @@ describe('Activities Page', () => {
     });
 
     expect(screen.queryByText('Meditation')).not.toBeInTheDocument();
+  });
+
+  it('shows an error and keeps the typed name when the save fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <MemoryRouter initialEntries={['/activities']}>
+        <AuthProvider>
+          <ActivityProvider>
+            <Activities />
+          </ActivityProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    await act(async () => {});
+
+    setDoc.mockRejectedValueOnce(new Error('write failed'));
+    const input = screen.getByPlaceholderText('Add new activity');
+    fireEvent.change(input, { target: { value: 'Swimming' } });
+    await act(async () => {
+      screen.getByRole('button', { name: 'Add activity' }).click();
+    });
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not add activity. Please try again.');
+    expect(input.value).toBe('Swimming');
   });
 });
