@@ -122,6 +122,9 @@ export default function Dashboard() {
   const currentDailyNoteRef = useRef(currentDailyNote);
   const effectiveNoteDateRef = useRef(effectiveNoteDate);
   const isEditingNoteRef = useRef(isEditingNote);
+  // The note functions change on every NoteProvider render, so the unmount effect reads them from refs
+  const addNoteRef = useRef(addNote);
+  const updateNoteRef = useRef(updateNote);
 
   // Escape closes the month picker
   useEffect(() => {
@@ -138,7 +141,9 @@ export default function Dashboard() {
     currentDailyNoteRef.current = currentDailyNote;
     effectiveNoteDateRef.current = effectiveNoteDate;
     isEditingNoteRef.current = isEditingNote;
-  }, [noteDraft, currentDailyNote, effectiveNoteDate, isEditingNote]);
+    addNoteRef.current = addNote;
+    updateNoteRef.current = updateNote;
+  }, [noteDraft, currentDailyNote, effectiveNoteDate, isEditingNote, addNote, updateNote]);
 
   // Unselect date and undo logging state when clicking outside calendar
   useEffect(() => {
@@ -195,14 +200,14 @@ export default function Dashboard() {
       if (wasEditing && draft) {
         if (existing) {
           if (draft !== existing.content) {
-            updateNote(existing.id, { content: draft });
+            updateNoteRef.current(existing.id, { content: draft });
           }
         } else if (draft.trim()) {
-          addNote(dateStr, draft.trim(), 'daily');
+          addNoteRef.current(dateStr, draft.trim(), 'daily');
         }
       }
     };
-  }, [addNote, updateNote]);
+  }, []);
 
   // Format date display
   const formatDateHeader = (ds) => {
