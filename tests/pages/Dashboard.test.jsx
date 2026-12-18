@@ -1,6 +1,6 @@
 import { render, screen, act, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
-import { getDoc, onSnapshot } from 'firebase/firestore';
+import { getDoc, onSnapshot, setDoc } from 'firebase/firestore';
 import Dashboard from '../../src/pages/Dashboard';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { ActivityProvider } from '../../src/context/ActivityContext';
@@ -501,6 +501,71 @@ describe('Dashboard Page', () => {
     fireEvent.focus(textarea);
     fireEvent.change(textarea, { target: { value: 'Saved earlier and more' } });
     expect(textarea.value).toBe('Saved earlier and more');
+  });
+
+  describe('saving the note of the day', () => {
+    const todayStr = () => {
+      const t = new Date();
+      return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+    };
+    const noteWrites = () => setDoc.mock.calls.filter(([, data]) => data && Array.isArray(data.notes));
+
+    function seedNote(snapshotCallbacks) {
+      const saved = { id: 'n1', type: 'daily', date: todayStr(), content: 'Saved earlier' };
+      onSnapshot.mockImplementation((_ref, callback) => {
+        snapshotCallbacks.push(callback);
+        callback({ exists: () => true, data: () => ({ notes: [saved] }) });
+        return vi.fn();
+      });
+      getDoc.mockResolvedValue({ exists: () => true, data: () => ({ notes: [saved] }) });
+      return saved;
+    }
+
+    it('does not save while editing when the note provider re-renders', async () => {
+      const callbacks = [];
+      const saved = seedNote(callbacks);
+      renderDashboard();
+      await act(async () => {});
+
+      const textarea = screen.getByPlaceholderText('Write your note for this day');
+      fireEvent.focus(textarea);
+      fireEvent.change(textarea, { target: { value: 'Saved earlier and more' } });
+      setDoc.mockClear();
+
+      // A snapshot with another note re-renders NoteProvider, which gives it new addNote/updateNote functions
+      const other = { id: 'n2', type: 'general', title: 'Other', content: 'x' };
+      await act(async () => {
+        callbacks.forEach(cb => cb({ exists: () => true, data: () => ({ notes: [saved, other] }) }));
+      });
+
+      expect(screen.getByPlaceholderText('Write your note for this day').value).toBe('Saved earlier and more');
+      expect(noteWrites()).toHaveLength(0);
+
+      await act(async () => {
+        fireEvent.blur(textarea);
+      });
+      expect(noteWrites()).toHaveLength(1);
+      expect(noteWrites()[0][1].notes.find(n => n.id === 'n1').content).toBe('Saved earlier and more');
+    });
+
+    it('still saves the draft once when the page unmounts while editing', async () => {
+      const callbacks = [];
+      seedNote(callbacks);
+      const { unmount } = renderDashboard();
+      await act(async () => {});
+
+      const textarea = screen.getByPlaceholderText('Write your note for this day');
+      fireEvent.focus(textarea);
+      fireEvent.change(textarea, { target: { value: 'Draft before leaving' } });
+      setDoc.mockClear();
+
+      await act(async () => {
+        unmount();
+      });
+
+      expect(noteWrites()).toHaveLength(1);
+      expect(noteWrites()[0][1].notes.find(n => n.id === 'n1').content).toBe('Draft before leaving');
+    });
   });
 
   it('follows the clock: a reminder moves from upcoming to past without a reload', async () => {
