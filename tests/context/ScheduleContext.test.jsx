@@ -320,4 +320,35 @@ describe('ScheduleContext', () => {
     expect(screen.getByTestId('logged-count')).toHaveTextContent('1');
     expect(screen.getByText('act_meditation')).toBeInTheDocument();
   });
+
+  it('rejects a 950000-byte write before setDoc is called and rolls the schedule back', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let ctx;
+    function Capture() {
+      ctx = useSchedule();
+      return null;
+    }
+    render(
+      <AuthProvider>
+        <ScheduleProvider>
+          <Capture />
+        </ScheduleProvider>
+      </AuthProvider>
+    );
+    await act(async () => {});
+    firestore.setDoc.mockClear();
+
+    let caught;
+    await act(async () => {
+      try {
+        await ctx.scheduleActivity('x'.repeat(950000), '2026-10-23');
+      } catch (err) {
+        caught = err;
+      }
+    });
+
+    expect(caught?.code).toBe('storage-limit');
+    expect(firestore.setDoc).not.toHaveBeenCalled();
+    expect(ctx.schedules['2026-10-23'] || []).toHaveLength(0);
+  });
 });
