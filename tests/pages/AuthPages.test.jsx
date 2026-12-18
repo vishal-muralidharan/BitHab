@@ -6,6 +6,27 @@ import { AuthProvider } from '../../src/context/AuthContext';
 import { ThemeProvider } from '../../src/context/ThemeContext';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import * as auth from 'firebase/auth';
+import { friendlyAuthError } from '../../src/utils/authErrors';
+
+describe('friendlyAuthError', () => {
+  it.each([
+    ['auth/invalid-credential', 'Incorrect email or password.'],
+    ['auth/user-not-found', 'Incorrect email or password.'],
+    ['auth/wrong-password', 'Incorrect email or password.'],
+    ['auth/email-already-in-use', 'An account with this email already exists. Try logging in instead.'],
+    ['auth/weak-password', 'That password is too weak. Use at least 6 characters.'],
+    ['auth/too-many-requests', 'Too many attempts. Please wait a moment and try again.'],
+    ['auth/popup-closed-by-user', 'The sign-in window was closed before it finished. Please try again.'],
+    ['auth/network-request-failed', 'Network error. Check your connection and try again.']
+  ])('maps %s to a friendly message', (code, message) => {
+    expect(friendlyAuthError(code)).toBe(message);
+  });
+
+  it('falls back to a generic message for unknown or missing codes', () => {
+    expect(friendlyAuthError('auth/something-new')).toBe('Something went wrong. Please try again.');
+    expect(friendlyAuthError(undefined)).toBe('Something went wrong. Please try again.');
+  });
+});
 
 describe('Auth Pages (Login and Register)', () => {
   beforeEach(() => {
@@ -50,6 +71,38 @@ describe('Auth Pages (Login and Register)', () => {
         'user@example.com',
         'secret123'
       );
+    });
+
+    it('shows a friendly alert, not the raw Firebase message, when login fails', async () => {
+      vi.spyOn(auth, 'onAuthStateChanged').mockImplementation((_auth, cb) => {
+        cb(null);
+        return vi.fn();
+      });
+      auth.signInWithEmailAndPassword.mockRejectedValueOnce(
+        Object.assign(new Error('Firebase: Error (auth/invalid-credential).'), { code: 'auth/invalid-credential' })
+      );
+
+      render(
+        <MemoryRouter initialEntries={['/login']}>
+          <AuthProvider>
+            <ThemeProvider>
+              <Routes>
+                <Route path="/login" element={<Login />} />
+              </Routes>
+            </ThemeProvider>
+          </AuthProvider>
+        </MemoryRouter>
+      );
+
+      fireEvent.change(screen.getByPlaceholderText('Email'), { target: { value: 'user@example.com' } });
+      fireEvent.change(screen.getByPlaceholderText('Password'), { target: { value: 'wrong' } });
+      await act(async () => {
+        screen.getByRole('button', { name: /Login/i }).click();
+      });
+
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent('Incorrect email or password.');
+      expect(alert).not.toHaveTextContent('Firebase');
     });
 
     it('handles Google sign in on login page', async () => {
@@ -143,6 +196,38 @@ describe('Auth Pages (Login and Register)', () => {
         'newuser@example.com',
         'matchingPass'
       );
+    });
+
+    it('shows a friendly alert when the email is already registered', async () => {
+      vi.spyOn(auth, 'onAuthStateChanged').mockImplementation((_auth, cb) => {
+        cb(null);
+        return vi.fn();
+      });
+      auth.createUserWithEmailAndPassword.mockRejectedValueOnce(
+        Object.assign(new Error('Firebase: Error (auth/email-already-in-use).'), { code: 'auth/email-already-in-use' })
+      );
+
+      render(
+        <MemoryRouter initialEntries={['/register']}>
+          <AuthProvider>
+            <ThemeProvider>
+              <Routes>
+                <Route path="/register" element={<Register />} />
+              </Routes>
+            </ThemeProvider>
+          </AuthProvider>
+        </MemoryRouter>
+      );
+
+      fireEvent.change(screen.getByPlaceholderText('Email'), { target: { value: 'taken@example.com' } });
+      fireEvent.change(screen.getByPlaceholderText('Password'), { target: { value: 'matchingPass' } });
+      fireEvent.change(screen.getByPlaceholderText('Confirm Password'), { target: { value: 'matchingPass' } });
+      fireEvent.click(screen.getByRole('checkbox'));
+      await act(async () => {
+        screen.getByRole('button', { name: /Register/i }).click();
+      });
+
+      expect(screen.getByRole('alert')).toHaveTextContent('An account with this email already exists. Try logging in instead.');
     });
 
     it('requires agreement to terms before submitting registration', async () => {
