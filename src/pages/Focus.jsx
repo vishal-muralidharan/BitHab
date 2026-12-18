@@ -31,6 +31,8 @@ export default function Focus() {
   const [tasks, setTasks] = useState([]);
   const [taskInput, setTaskInput] = useState('');
   const [completedTasks, setCompletedTasks] = useState({});
+  // Set on the Deep Focus page; kept here so saving the lists does not drop it
+  const [targetDuration, setTargetDuration] = useState(null);
 
   // Quote
   const [quote] = useState(() => 
@@ -59,6 +61,9 @@ export default function Focus() {
           if (fd.completedTasks && typeof fd.completedTasks === 'object') {
             setCompletedTasks(fd.completedTasks);
           }
+          if (Number.isFinite(fd.targetDuration) && fd.targetDuration > 0) {
+            setTargetDuration(fd.targetDuration);
+          }
         }
       } catch (err) {
         console.error("Failed to load focus data", err);
@@ -72,18 +77,20 @@ export default function Focus() {
     if (!currentUser) return;
     try {
       const userRef = doc(db, 'users', currentUser.uid);
-      await setDoc(userRef, {
-        focusData: {
-          subjects: newSubjects,
-          tasks: newTasks,
-          completedTasks: newCompleted,
-          lastUpdated: Date.now()
-        }
-      }, { merge: true });
+      const focusData = {
+        subjects: newSubjects,
+        tasks: newTasks,
+        completedTasks: newCompleted,
+        lastUpdated: Date.now()
+      };
+      // Never write undefined to Firestore
+      if (targetDuration !== null) focusData.targetDuration = targetDuration;
+      // mergeFields replaces the whole focusData map, so a deleted task's key does not survive in Firestore
+      await setDoc(userRef, { focusData }, { mergeFields: ['focusData'] });
     } catch (err) {
       console.error("Failed to save focus data", err);
     }
-  }, [currentUser]);
+  }, [currentUser, targetDuration]);
 
   const handleAddSubject = () => {
     const trimmed = subjectInput.trim();
