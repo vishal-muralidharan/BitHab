@@ -4,6 +4,7 @@ import Goals from '../../src/pages/Goals';
 import { GoalProvider } from '../../src/context/GoalContext';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { setDoc } from 'firebase/firestore';
 
 describe('Goals Page', () => {
   beforeEach(() => {
@@ -119,5 +120,32 @@ describe('Goals Page', () => {
     });
 
     expect(screen.queryByText('Read Books')).not.toBeInTheDocument();
+  });
+
+  it('shows an error and keeps the typed goal when the save fails, and the error can be dismissed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <MemoryRouter initialEntries={['/goals']}>
+        <AuthProvider>
+          <GoalProvider>
+            <Goals />
+          </GoalProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    await act(async () => {});
+
+    setDoc.mockRejectedValueOnce(new Error('write failed'));
+    const input = screen.getByPlaceholderText('Add new goal');
+    fireEvent.change(input, { target: { value: 'Run a marathon' } });
+    await act(async () => {
+      screen.getByRole('button', { name: 'Add goal' }).click();
+    });
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not add goal. Please try again.');
+    expect(input.value).toBe('Run a marathon');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss error' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
