@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useActivities } from '../context/ActivityContext';
 import { useSchedule } from '../context/ScheduleContext';
+import { useAsyncAction } from '../hooks/useAsyncAction';
 
 export default function Activities() {
   const [newActivityName, setNewActivityName] = useState('');
@@ -16,6 +17,7 @@ export default function Activities() {
     deleteSubActivity
   } = useActivities();
   const schedule = useSchedule();
+  const { run, error: actionError, clearError } = useAsyncAction();
   const navigate = useNavigate();
 
   // Remove the deleted ids from schedules, logs, skipped days and patterns. A cleanup failure must not undo the delete.
@@ -56,12 +58,8 @@ export default function Activities() {
 
   const handleAddActivity = async () => {
     if (!newActivityName.trim()) return;
-    try {
-      await addActivity(newActivityName.trim());
-      setNewActivityName('');
-    } catch (error) {
-      console.error("Failed to add activity:", error);
-    }
+    const saved = await run(() => addActivity(newActivityName.trim()), 'Could not add activity. Please try again.');
+    if (saved) setNewActivityName('');
   };
 
   const handleKeyDown = (e) => {
@@ -74,12 +72,8 @@ export default function Activities() {
     const text = (subActivityInputs[activityId] || '').trim();
     if (!text) return;
     const color = subActivityColors[activityId] || '#3B82F6';
-    try {
-      await addSubActivity(activityId, text, color);
-      setSubActivityInputs(prev => ({ ...prev, [activityId]: '' }));
-    } catch (error) {
-      console.error("Failed to add sub-activity:", error);
-    }
+    const saved = await run(() => addSubActivity(activityId, text, color), 'Could not add sub-activity. Please try again.');
+    if (saved) setSubActivityInputs(prev => ({ ...prev, [activityId]: '' }));
   };
 
   const openEditActivityModal = (activity) => {
@@ -89,12 +83,11 @@ export default function Activities() {
 
   const saveEditedActivity = async () => {
     if (!editingActivity || !editActivityNameVal.trim()) return;
-    try {
-      await editActivity(editingActivity.id, editActivityNameVal.trim());
-      setEditingActivity(null);
-    } catch (error) {
-      console.error("Failed to edit activity:", error);
-    }
+    const saved = await run(
+      () => editActivity(editingActivity.id, editActivityNameVal.trim()),
+      'Could not save the activity. Please try again.'
+    );
+    if (saved) setEditingActivity(null);
   };
 
   const openEditSubActivityModal = (activityId, subActivity) => {
@@ -105,25 +98,24 @@ export default function Activities() {
 
   const saveEditedSubActivity = async () => {
     if (!editingSubActivity || !editSubActivityNameVal.trim()) return;
-    try {
-      await editSubActivity(
-        editingSubActivity.activityId, 
-        editingSubActivity.sub.id, 
-        editSubActivityNameVal.trim(), 
+    const saved = await run(
+      () => editSubActivity(
+        editingSubActivity.activityId,
+        editingSubActivity.sub.id,
+        editSubActivityNameVal.trim(),
         editSubActivityColorVal
-      );
-      setEditingSubActivity(null);
-    } catch (error) {
-      console.error("Failed to edit sub-activity:", error);
-    }
+      ),
+      'Could not save the sub-activity. Please try again.'
+    );
+    if (saved) setEditingSubActivity(null);
   };
 
   const requestDeleteActivity = (activity) => {
     setConfirmDialog({
       message: `Are you sure you want to delete "${activity.name}"?`,
       onConfirm: async () => {
-        await deleteActivity(activity.id);
-        await purgeSchedule([activity.id, ...(activity.subActivities || []).map(sub => sub.id)]);
+        const deleted = await run(() => deleteActivity(activity.id), 'Could not delete activity. Please try again.');
+        if (deleted) await purgeSchedule([activity.id, ...(activity.subActivities || []).map(sub => sub.id)]);
         setConfirmDialog(null);
       }
     });
@@ -133,8 +125,8 @@ export default function Activities() {
     setConfirmDialog({
       message: `Are you sure you want to delete "${subActivity.name}"?`,
       onConfirm: async () => {
-        await deleteSubActivity(activityId, subActivity.id);
-        await purgeSchedule([subActivity.id]);
+        const deleted = await run(() => deleteSubActivity(activityId, subActivity.id), 'Could not delete sub-activity. Please try again.');
+        if (deleted) await purgeSchedule([subActivity.id]);
         setConfirmDialog(null);
       }
     });
@@ -149,6 +141,21 @@ export default function Activities() {
             <i className="fas fa-calendar-check"></i> Schedule Activities
           </button>
         </div>
+
+        {actionError && (
+          <div className="lists-error-alert" role="alert">
+            <i className="fas fa-exclamation-circle" aria-hidden="true"></i>
+            <span>{actionError}</span>
+            <button
+              type="button"
+              className="lists-error-dismiss"
+              aria-label="Dismiss error"
+              onClick={clearError}
+            >
+              <i className="fas fa-times" aria-hidden="true"></i>
+            </button>
+          </div>
+        )}
 
         <div className="add-item-form">
           <input 

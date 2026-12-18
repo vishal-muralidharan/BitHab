@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useGoals } from '../context/GoalContext';
+import { useAsyncAction } from '../hooks/useAsyncAction';
 
 export default function Goals() {
   const [newGoalName, setNewGoalName] = useState('');
@@ -27,17 +28,15 @@ export default function Goals() {
     deleteSubgoal 
   } = useGoals();
 
+  const { run, error: actionError, clearError } = useAsyncAction();
+
   const activeGoals = goals.filter(g => !g.completed);
   const completedGoals = goals.filter(g => g.completed);
 
   const handleAddGoal = async () => {
     if (!newGoalName.trim()) return;
-    try {
-      await addGoal(newGoalName.trim());
-      setNewGoalName('');
-    } catch (error) {
-      console.error("Failed to add goal:", error);
-    }
+    const saved = await run(() => addGoal(newGoalName.trim()), 'Could not add goal. Please try again.');
+    if (saved) setNewGoalName('');
   };
 
   const handleKeyDown = (e) => {
@@ -61,12 +60,8 @@ export default function Goals() {
   const handleAddSubgoal = async (goalId) => {
     const text = (subgoalInputs[goalId] || '').trim();
     if (!text) return;
-    try {
-      await addSubgoal(goalId, text);
-      setSubgoalInputs(prev => ({ ...prev, [goalId]: '' }));
-    } catch (error) {
-      console.error("Failed to add subgoal:", error);
-    }
+    const saved = await run(() => addSubgoal(goalId, text), 'Could not add subgoal. Please try again.');
+    if (saved) setSubgoalInputs(prev => ({ ...prev, [goalId]: '' }));
   };
 
   const openEditModal = (goal) => {
@@ -78,12 +73,11 @@ export default function Goals() {
 
   const handleSaveGoalEdit = async () => {
     if (!editingGoal || !editGoalNameVal.trim()) return;
-    try {
-      await editGoal(editingGoal.id, editGoalNameVal.trim(), editSubgoalsVal);
-      setEditingGoal(null);
-    } catch (error) {
-      console.error("Failed to save goal edit:", error);
-    }
+    const saved = await run(
+      () => editGoal(editingGoal.id, editGoalNameVal.trim(), editSubgoalsVal),
+      'Could not save the goal. Please try again.'
+    );
+    if (saved) setEditingGoal(null);
   };
 
   const addSubgoalInModal = () => {
@@ -106,7 +100,7 @@ export default function Goals() {
     setConfirmDialog({
       message: `Are you sure you want to delete "${goal.name || goal.title}"?`,
       onConfirm: async () => {
-        await deleteGoal(goal.id);
+        await run(() => deleteGoal(goal.id), 'Could not delete goal. Please try again.');
         setConfirmDialog(null);
       }
     });
@@ -116,7 +110,7 @@ export default function Goals() {
     setConfirmDialog({
       message: `Are you sure you want to delete "${subgoal.name}"?`,
       onConfirm: async () => {
-        await deleteSubgoal(goalId, subgoal.id);
+        await run(() => deleteSubgoal(goalId, subgoal.id), 'Could not delete subgoal. Please try again.');
         setConfirmDialog(null);
       }
     });
@@ -145,7 +139,7 @@ export default function Goals() {
             <input 
               type="checkbox"
               checked={goal.completed}
-              onChange={() => toggleGoal(goal.id)}
+              onChange={() => run(() => toggleGoal(goal.id), 'Could not update goal. Please try again.')}
               style={{ cursor: 'pointer', width: '16px', height: '16px' }}
               aria-label="Toggle goal complete"
             />
@@ -188,7 +182,7 @@ export default function Goals() {
                   <input 
                     type="checkbox"
                     checked={sg.completed}
-                    onChange={() => toggleSubgoal(goal.id, sg.id)}
+                    onChange={() => run(() => toggleSubgoal(goal.id, sg.id), 'Could not update subgoal. Please try again.')}
                     style={{ cursor: 'pointer' }}
                   />
                   <span className={sg.completed ? 'completed-text' : ''} style={{ textDecoration: sg.completed ? 'line-through' : 'none' }}>
@@ -241,6 +235,21 @@ export default function Goals() {
           <h1>Goals</h1>
           <p className="page-subtitle">Set, track, and complete your goals</p>
         </div>
+
+        {actionError && (
+          <div className="lists-error-alert" role="alert">
+            <i className="fas fa-exclamation-circle" aria-hidden="true"></i>
+            <span>{actionError}</span>
+            <button
+              type="button"
+              className="lists-error-dismiss"
+              aria-label="Dismiss error"
+              onClick={clearError}
+            >
+              <i className="fas fa-times" aria-hidden="true"></i>
+            </button>
+          </div>
+        )}
 
         <div className="add-item-form">
           <input 
