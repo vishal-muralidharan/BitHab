@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { friendlyAuthError } from '../utils/authErrors';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -33,7 +34,7 @@ export default function Login() {
       await login(email, password);
       navigate('/');
     } catch (err) {
-      setError('Failed to log in: ' + err.message);
+      setError(friendlyAuthError(err?.code));
     }
     setLoading(false);
   }
@@ -45,7 +46,7 @@ export default function Login() {
       await signInWithGoogle();
       navigate('/');
     } catch (err) {
-      setError('Failed to log in with Google: ' + err.message);
+      setError(friendlyAuthError(err?.code));
     }
     setLoading(false);
   }
@@ -67,7 +68,7 @@ export default function Login() {
             <i id="auth-title-icon" className="fas fa-lock icon-prefix" aria-hidden="true"></i>
             <span id="auth-title-text">Login</span>
           </h2>
-          {error && <div className="error-message" style={{ display: 'block' }}>{error}</div>}
+          {error && <div className="error-message" role="alert" style={{ display: 'block' }}>{error}</div>}
 
           <div id="login-view">
             <button id="google-signin-btn" className="google-signin-btn" onClick={handleGoogleLogin} disabled={loading}>

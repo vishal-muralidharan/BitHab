@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { friendlyAuthError } from '../utils/authErrors';
 
 export default function Register() {
   const [email, setEmail] = useState('');
@@ -41,7 +42,7 @@ export default function Register() {
       await signup(email, password, { agreedToTerms: true, termsVersion: '2026-10-24' });
       navigate('/');
     } catch (err) {
-      setError('Failed to create an account: ' + err.message);
+      setError(friendlyAuthError(err?.code));
     }
     setLoading(false);
   }
@@ -56,7 +57,7 @@ export default function Register() {
       }
       navigate('/');
     } catch (err) {
-      setError('Failed to sign up with Google: ' + err.message);
+      setError(friendlyAuthError(err?.code));
     }
     setLoading(false);
   }
@@ -78,7 +79,7 @@ export default function Register() {
             <i className="fas fa-user icon-prefix" aria-hidden="true"></i>
             <span>Register</span>
           </h2>
-          {error && <div className="error-message" style={{ display: 'block' }}>{error}</div>}
+          {error && <div className="error-message" role="alert" style={{ display: 'block' }}>{error}</div>}
 
           <button id="google-signin-btn" className="google-signin-btn" onClick={handleGoogleSignup} disabled={loading}>
               <img src="/assets/images/google-logo.svg" alt="Google" className="google-logo" />
