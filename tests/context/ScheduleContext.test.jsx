@@ -66,6 +66,35 @@ function ScheduleConsumer() {
   );
 }
 
+function PurgeConsumer() {
+  const {
+    schedules, logs, skipped, patterns,
+    scheduleActivity, toggleActivityLog, setDateStatus, applySchedulePattern, purgeTargets
+  } = useSchedule();
+
+  return (
+    <div>
+      <div data-testid="state">{JSON.stringify({ schedules, logs, skipped, patterns: Object.keys(patterns) })}</div>
+      <button
+        onClick={async () => {
+          for (const id of ['act_cardio', 'sub_run', 'act_yoga']) {
+            await scheduleActivity(id, '2026-10-23');
+            await scheduleActivity(id, '2026-10-24');
+            await toggleActivityLog(id, '2026-10-23');
+            await setDateStatus(id, '2026-10-24', 'skipped');
+            await applySchedulePattern(id, {
+              type: 'weekly', weekdays: [1], startDate: '2026-11-02', endDate: '2026-11-08'
+            });
+          }
+        }}
+      >
+        Fill
+      </button>
+      <button onClick={() => purgeTargets(['act_cardio', 'sub_run'])}>Purge</button>
+    </div>
+  );
+}
+
 describe('ScheduleContext', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -128,6 +157,37 @@ describe('ScheduleContext', () => {
       screen.getByText('Unschedule').click();
     });
     expect(screen.getByTestId('scheduled-count')).toHaveTextContent('0');
+  });
+
+  it('purges the ids of a deleted activity from schedules, logs, skipped days and patterns', async () => {
+    render(
+      <AuthProvider>
+        <ScheduleProvider>
+          <PurgeConsumer />
+        </ScheduleProvider>
+      </AuthProvider>
+    );
+    await act(async () => {});
+
+    await act(async () => {
+      screen.getByText('Fill').click();
+    });
+    const before = screen.getByTestId('state').textContent;
+    ['act_cardio', 'sub_run', 'act_yoga'].forEach(id => expect(before).toContain(id));
+
+    await act(async () => {
+      screen.getByText('Purge').click();
+    });
+
+    const after = JSON.parse(screen.getByTestId('state').textContent);
+    const serialized = JSON.stringify(after);
+    expect(serialized).not.toContain('act_cardio');
+    expect(serialized).not.toContain('sub_run');
+    // Other activities keep all of their entries
+    expect(after.schedules['2026-10-23']).toEqual(['act_yoga']);
+    expect(after.logs['2026-10-23']).toEqual(['act_yoga']);
+    expect(after.skipped['2026-10-24']).toEqual(['act_yoga']);
+    expect(after.patterns).toEqual(['act_yoga']);
   });
 
   it('serializes rapid consecutive schedule writes and rolls back on failure', async () => {
