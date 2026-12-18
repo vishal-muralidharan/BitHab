@@ -72,23 +72,23 @@ export const handler = async (event) => {
   }
 
   // 3. Delete all Firestore data for user (root profile and subcollections)
-  // A failure here is logged but non-fatal
+  // This step is fatal: if the data cannot be erased, the Auth user is kept so the user can retry
   try {
     const firestore = admin.firestore();
     const userDocRef = firestore.doc(`users/${uid}`);
-
-    if (typeof firestore.recursiveDelete === 'function') {
-      await firestore.recursiveDelete(userDocRef);
-    } else {
-      await userDocRef.delete();
-    }
+    await firestore.recursiveDelete(userDocRef);
     console.log(`Successfully deleted Firestore data for user: ${uid}`);
   } catch (err) {
-    console.warn(`Non-fatal warning: Error deleting Firestore documents for user ${uid}:`, err);
+    console.error(`Fatal error: Failed to delete Firestore data for user ${uid}:`, err);
+    return {
+      statusCode: 500,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ error: 'Could not erase your data. Your account was not deleted. Please try again.' })
+    };
   }
 
   // 4. Delete Auth user record
-  // This step is fatal: return 500 if it fails
+  // Only runs after the data was erased. A failure here is fatal: return 500 so the user retries
   try {
     await admin.auth().deleteUser(uid);
     console.log(`Successfully deleted Auth user record for: ${uid}`);
@@ -97,7 +97,7 @@ export const handler = async (event) => {
     return {
       statusCode: 500,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ error: 'Failed to delete user authentication record. Please try again or contact support.' })
+      body: JSON.stringify({ error: 'Your data was erased, but your sign-in record could not be deleted. Please try again.' })
     };
   }
 

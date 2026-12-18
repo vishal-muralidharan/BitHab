@@ -102,26 +102,26 @@ describe('delete-account function', () => {
     expect(state.deleteUser).toHaveBeenCalledWith('user-1');
   });
 
-  it('falls back to deleting only the root document when recursiveDelete is missing', async () => {
-    state.hasRecursiveDelete = false;
-    const res = await handler(post());
-    expect(res.statusCode).toBe(200);
-    expect(calls).toEqual(['docDelete', 'deleteUser']);
-  });
-
-  it('current behaviour: Firestore failure is non-fatal', async () => {
-    // Pins today's behaviour so the next change (audit task DATA-001) flips it on purpose.
+  it('returns 500 and keeps the Auth user when the Firestore data cannot be erased', async () => {
     state.recursiveDelete.mockRejectedValue(new Error('firestore down'));
     const res = await handler(post());
-    expect(res.statusCode).toBe(200);
-    expect(state.deleteUser).toHaveBeenCalledWith('user-1');
+    expect(res.statusCode).toBe(500);
+    expect(parse(res).error).toBe('Could not erase your data. Your account was not deleted. Please try again.');
+    expect(state.deleteUser).not.toHaveBeenCalled();
   });
 
-  it('returns 500 when the Auth user cannot be deleted', async () => {
+  it('returns 200 when the data and the Auth user are both deleted', async () => {
+    const res = await handler(post());
+    expect(res.statusCode).toBe(200);
+    expect(parse(res).success).toBe(true);
+    expect(calls).toEqual(['recursiveDelete', 'deleteUser']);
+  });
+
+  it('returns 500 when the Auth user cannot be deleted after the data was erased', async () => {
     state.deleteUser.mockRejectedValue(new Error('auth down'));
     const res = await handler(post());
     expect(res.statusCode).toBe(500);
-    expect(parse(res).error).toMatch(/Failed to delete user/);
+    expect(parse(res).error).toMatch(/data was erased/);
     expect(calls).toContain('recursiveDelete');
   });
 });
