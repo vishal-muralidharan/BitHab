@@ -47,6 +47,9 @@ export async function exportUserData() {
   const userSnap = await getDoc(userRef);
   const rootData = userSnap.exists() ? (userSnap.data() || {}) : {};
 
+  // Sub-collection reads that fail are collected so the export never claims to be complete when it is not.
+  const failedReads = [];
+
   // 2. Fetch Daily Notes Subcollection (/users/{uid}/notes)
   const dailyNotes = [];
   try {
@@ -54,6 +57,7 @@ export async function exportUserData() {
     dailyNotesSnap.forEach(d => dailyNotes.push({ id: d.id, ...d.data() }));
   } catch (err) {
     console.warn('Export: daily notes subcollection query failed', err);
+    failedReads.push('notes');
   }
 
   // 3. Fetch General Notes Subcollection (/users/{uid}/generalNotes)
@@ -63,6 +67,7 @@ export async function exportUserData() {
     generalNotesSnap.forEach(d => generalNotes.push({ id: d.id, ...d.data() }));
   } catch (err) {
     console.warn('Export: general notes subcollection query failed', err);
+    failedReads.push('general notes');
   }
 
   // 4. Fetch Activity Logs Subcollection (/users/{uid}/logs)
@@ -72,6 +77,7 @@ export async function exportUserData() {
     logsSnap.forEach(d => logsSubcollection.push({ id: d.id, ...d.data() }));
   } catch (err) {
     console.warn('Export: activity logs subcollection query failed', err);
+    failedReads.push('logs');
   }
 
   // 5. Fetch Focus Sessions Subcollection (/users/{uid}/focusSessions)
@@ -81,6 +87,11 @@ export async function exportUserData() {
     sessionsSnap.forEach(d => focusSessions.push({ id: d.id, ...d.data() }));
   } catch (err) {
     console.warn('Export: focus sessions subcollection query failed', err);
+    failedReads.push('focus sessions');
+  }
+
+  if (failedReads.length > 0) {
+    throw new Error(`Could not read: ${failedReads.join(', ')}`);
   }
 
   // Theme lives in themePreferences (ThemeContext); older documents kept it at the root.
