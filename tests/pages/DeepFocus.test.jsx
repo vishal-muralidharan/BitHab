@@ -240,6 +240,27 @@ describe('DeepFocus Page', () => {
       expect(addDoc.mock.calls[0][1]).toMatchObject({ deep: true, duration: 1, userId: 'test-user-123' });
     });
 
+    it('writes exactly one session when the exit link navigates to /focus during a running session', async () => {
+      render(
+        <MemoryRouter initialEntries={['/deep-focus']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/deep-focus" element={<DeepFocus />} />
+              <Route path="/focus" element={<div data-testid="focus-page">Focus</div>} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      );
+      await startAndWait(60000);
+
+      await act(async () => {
+        screen.getByRole('link', { name: 'Exit deep focus' }).click();
+      });
+
+      expect(screen.getByTestId('focus-page')).toBeInTheDocument();
+      expect(addDoc).toHaveBeenCalledTimes(1);
+    });
+
     it('records a paused session on unmount too', async () => {
       const { unmount } = renderDeepFocus();
       await startAndWait(120000);
