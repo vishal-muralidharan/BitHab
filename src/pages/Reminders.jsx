@@ -149,11 +149,15 @@ export default function Reminders() {
       return;
     }
 
-    const reminderDateTime = new Date(`${editDate}T${editTime}`);
-    const now = new Date();
-    if (isNaN(reminderDateTime.getTime()) || reminderDateTime <= now) {
-      setEditValidationError('Please select a future date and time');
-      return;
+    // A future time is only required when the date or time changed, so the text of an expired reminder can still be edited
+    const dateTimeChanged = editDate !== editingReminder.date || editTime !== (editingReminder.time || '09:00');
+    if (dateTimeChanged) {
+      const reminderDateTime = new Date(`${editDate}T${editTime}`);
+      const now = new Date();
+      if (isNaN(reminderDateTime.getTime()) || reminderDateTime <= now) {
+        setEditValidationError('Please select a future date and time');
+        return;
+      }
     }
 
     try {
