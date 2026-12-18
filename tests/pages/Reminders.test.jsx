@@ -3,7 +3,8 @@ import { MemoryRouter } from 'react-router-dom';
 import Reminders from '../../src/pages/Reminders';
 import { ReminderProvider } from '../../src/context/ReminderContext';
 import { AuthProvider } from '../../src/context/AuthContext';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { getDoc, onSnapshot } from 'firebase/firestore';
 
 describe('Reminders Page', () => {
   beforeEach(() => {
@@ -88,6 +89,63 @@ describe('Reminders Page', () => {
     });
 
     expect(screen.getByText('Buy Organic Groceries')).toBeInTheDocument();
+  });
+
+  describe('editing an expired reminder', () => {
+    // Put back the defaults from tests/setup.js after this group seeds its own snapshot
+    afterEach(() => {
+      onSnapshot.mockImplementation((_ref, callback) => {
+        callback({ exists: () => true, data: () => ({}) });
+        return vi.fn();
+      });
+      getDoc.mockResolvedValue({ exists: () => false, data: () => ({ agreed_to_terms: true }) });
+    });
+
+    const expired = { id: 'r1', text: 'Pay rent', date: '2020-01-01', time: '08:00', completed: false, createdAt: 1 };
+
+    async function openExpiredEditor() {
+      onSnapshot.mockImplementation((_ref, callback) => {
+        callback({ exists: () => true, data: () => ({ reminders: [expired] }) });
+        return vi.fn();
+      });
+      getDoc.mockResolvedValue({ exists: () => true, data: () => ({ reminders: [expired] }) });
+      render(
+        <MemoryRouter initialEntries={['/reminders']}>
+          <AuthProvider>
+            <ReminderProvider>
+              <Reminders />
+            </ReminderProvider>
+          </AuthProvider>
+        </MemoryRouter>
+      );
+      await act(async () => {});
+      await act(async () => {
+        screen.getByRole('button', { name: 'Edit reminder' }).click();
+      });
+    }
+
+    it('saves a text-only edit of an expired reminder without asking for a future date', async () => {
+      await openExpiredEditor();
+
+      fireEvent.change(screen.getByDisplayValue('Pay rent'), { target: { value: 'Pay rent and bills' } });
+      await act(async () => {
+        screen.getByRole('button', { name: 'Save Changes' }).click();
+      });
+
+      expect(screen.queryByText('Please select a future date and time')).not.toBeInTheDocument();
+      expect(screen.getByText('Pay rent and bills')).toBeInTheDocument();
+    });
+
+    it('still requires a future date and time when the date is changed to a past one', async () => {
+      await openExpiredEditor();
+
+      fireEvent.change(screen.getByLabelText('Date:'), { target: { value: '2020-02-02' } });
+      await act(async () => {
+        screen.getByRole('button', { name: 'Save Changes' }).click();
+      });
+
+      expect(screen.getByText('Please select a future date and time')).toBeInTheDocument();
+    });
   });
 
   it('prompts confirmation and deletes reminder on Yes', async () => {
