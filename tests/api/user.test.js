@@ -69,6 +69,16 @@ describe('exportUserData', () => {
     expect(empty.focus_logs).toEqual([]);
   });
 
+  it('throws and names every sub-collection that could not be read', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    firestore.getDocs.mockImplementation(async (ref) => {
+      if (ref.path.endsWith('/notes') || ref.path.endsWith('/focusSessions')) throw new Error('permission-denied');
+      return { forEach: vi.fn() };
+    });
+
+    await expect(exportUserData()).rejects.toThrow('Could not read: notes, focus sessions');
+  });
+
   it('does not export internal metadata', async () => {
     const payload = await exportUserData();
 

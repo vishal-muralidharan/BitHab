@@ -40,6 +40,19 @@ describe('DPDP Page', () => {
     });
   });
 
+  it('shows the error and downloads nothing when the export fails', async () => {
+    window.URL.createObjectURL = vi.fn(() => 'blob:mock-url');
+    window.URL.revokeObjectURL = vi.fn();
+    userApi.exportUserData.mockRejectedValueOnce(new Error('Could not read: notes, focus sessions'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    render(<DPDPPage />, { route: '/dpdp' });
+    fireEvent.click(screen.getByRole('button', { name: /Download My Data/i }));
+
+    expect(await screen.findByText('Could not read: notes, focus sessions')).toBeInTheDocument();
+    expect(window.URL.createObjectURL).not.toHaveBeenCalled();
+  });
+
   it('verifies required [TODO] and [CONFIRM] markers are present in the DOM', () => {
     render(<DPDPPage />, { route: '/dpdp' });
 
