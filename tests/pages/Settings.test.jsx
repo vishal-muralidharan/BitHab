@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '../utils/test-utils';
 import SettingsPage from '../../src/pages/Settings';
 import * as userApi from '../../src/api/user';
+import * as firebaseAuth from 'firebase/auth';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('../../src/api/user', () => ({
@@ -72,5 +73,61 @@ describe('Settings Page', () => {
     fireEvent.click(deleteConfirmBtn);
 
     expect(userApi.deleteUserAccount).toHaveBeenCalled();
+  });
+
+  describe('recent sign-in required to delete the account', () => {
+    const reauthRequired = () => Object.assign(new Error('Please sign in again to delete your account.'), { code: 'reauth-required' });
+
+    function confirmDeletion() {
+      render(<SettingsPage />, { route: '/settings' });
+      fireEvent.click(screen.getByRole('button', { name: /Delete Account/i }));
+      fireEvent.change(screen.getByPlaceholderText('Type DELETE to confirm'), { target: { value: 'DELETE' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Delete My Account' }));
+    }
+
+    it('asks an email user for the password, re-authenticates and retries once', async () => {
+      userApi.deleteUserAccount.mockRejectedValueOnce(reauthRequired());
+      const reauth = vi.spyOn(firebaseAuth, 'reauthenticateWithCredential').mockResolvedValue({});
+
+      confirmDeletion();
+
+      const passwordInput = await screen.findByLabelText('Password');
+      expect(reauth).not.toHaveBeenCalled();
+      fireEvent.change(passwordInput, { target: { value: 'correct horse' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Delete My Account' }));
+
+      await waitFor(() => expect(userApi.deleteUserAccount).toHaveBeenCalledTimes(2));
+      expect(reauth).toHaveBeenCalledTimes(1);
+    });
+
+    it('re-authenticates a Google user with a popup and retries once', async () => {
+      vi.spyOn(firebaseAuth, 'onAuthStateChanged').mockImplementationOnce((_auth, cb) => {
+        cb({ uid: 'test-user-123', email: 'g@test.local', providerData: [{ providerId: 'google.com' }] });
+        return vi.fn();
+      });
+      userApi.deleteUserAccount.mockRejectedValueOnce(reauthRequired());
+      const popup = vi.spyOn(firebaseAuth, 'reauthenticateWithPopup').mockResolvedValue({});
+
+      confirmDeletion();
+
+      await waitFor(() => expect(userApi.deleteUserAccount).toHaveBeenCalledTimes(2));
+      expect(popup).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows an error and does not delete when the password is wrong', async () => {
+      userApi.deleteUserAccount.mockRejectedValueOnce(reauthRequired());
+      vi.spyOn(firebaseAuth, 'reauthenticateWithCredential').mockRejectedValue(
+        Object.assign(new Error('wrong'), { code: 'auth/wrong-password' })
+      );
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      confirmDeletion();
+
+      fireEvent.change(await screen.findByLabelText('Password'), { target: { value: 'nope' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Delete My Account' }));
+
+      expect(await screen.findByText('That password is not correct.')).toBeInTheDocument();
+      expect(userApi.deleteUserAccount).toHaveBeenCalledTimes(1);
+    });
   });
 });

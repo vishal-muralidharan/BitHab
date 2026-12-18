@@ -46,7 +46,7 @@ describe('delete-account function', () => {
     calls.length = 0;
     state.apps = [];
     state.hasRecursiveDelete = true;
-    state.verifyIdToken.mockReset().mockResolvedValue({ uid: 'user-1' });
+    state.verifyIdToken.mockReset().mockResolvedValue({ uid: 'user-1', auth_time: Math.floor(Date.now() / 1000) });
     state.deleteUser.mockReset().mockImplementation(async () => { calls.push('deleteUser'); });
     state.recursiveDelete.mockReset().mockImplementation(async () => { calls.push('recursiveDelete'); });
     state.docDelete.mockReset().mockImplementation(async () => { calls.push('docDelete'); });
@@ -90,7 +90,7 @@ describe('delete-account function', () => {
   it('accepts a capitalised Authorization header', async () => {
     const res = await handler(post({ Authorization: 'Bearer good-token' }));
     expect(res.statusCode).toBe(200);
-    expect(state.verifyIdToken).toHaveBeenCalledWith('good-token');
+    expect(state.verifyIdToken).toHaveBeenCalledWith('good-token', true);
   });
 
   it('deletes the user data first, then the Auth user, and returns 200', async () => {
@@ -100,6 +100,35 @@ describe('delete-account function', () => {
     expect(calls).toEqual(['recursiveDelete', 'deleteUser']);
     expect(state.recursiveDelete.mock.calls[0][0].path).toBe('users/user-1');
     expect(state.deleteUser).toHaveBeenCalledWith('user-1');
+  });
+
+  it('checks for a revoked token and accepts a fresh sign-in', async () => {
+    const res = await handler(post());
+    expect(res.statusCode).toBe(200);
+    expect(state.verifyIdToken).toHaveBeenCalledWith('good-token', true);
+  });
+
+  it('returns 401 reauth-required when the last sign-in is 10 minutes old, and deletes nothing', async () => {
+    state.verifyIdToken.mockResolvedValue({ uid: 'user-1', auth_time: Math.floor(Date.now() / 1000) - 600 });
+    const res = await handler(post());
+    expect(res.statusCode).toBe(401);
+    expect(parse(res).error).toBe('reauth-required');
+    expect(calls).toEqual([]);
+  });
+
+  it('returns 401 reauth-required when the token has no auth_time', async () => {
+    state.verifyIdToken.mockResolvedValue({ uid: 'user-1' });
+    const res = await handler(post());
+    expect(res.statusCode).toBe(401);
+    expect(parse(res).error).toBe('reauth-required');
+    expect(calls).toEqual([]);
+  });
+
+  it('returns 401 for a revoked token and deletes nothing', async () => {
+    state.verifyIdToken.mockRejectedValue(Object.assign(new Error('revoked'), { code: 'auth/id-token-revoked' }));
+    const res = await handler(post());
+    expect(res.statusCode).toBe(401);
+    expect(calls).toEqual([]);
   });
 
   it('returns 500 and keeps the Auth user when the Firestore data cannot be erased', async () => {
