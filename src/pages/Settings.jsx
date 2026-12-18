@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { GoogleAuthProvider, EmailAuthProvider, reauthenticateWithPopup, reauthenticateWithCredential } from 'firebase/auth';
 import { deleteUserAccount } from '../api/user';
 import ConfirmModal from '../components/common/ConfirmModal';
 
@@ -16,6 +17,9 @@ export default function SettingsPage() {
   const [isDeleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isReauthModalOpen, setReauthModalOpen] = useState(false);
+  const [reauthPassword, setReauthPassword] = useState('');
+  const [reauthError, setReauthError] = useState('');
   const [toast, setToast] = useState(null);
 
   // Auto-dismiss transient toast alerts
@@ -49,30 +53,72 @@ export default function SettingsPage() {
     }
   }
 
+  async function finishDeletion() {
+    setToast({ message: 'Account deleted successfully.', type: 'success' });
+
+    // Clear client state and redirect
+    try {
+      window.localStorage.removeItem('bithab_theme_prefs');
+    } catch (e) {
+      console.warn('Could not clear local theme preferences', e);
+    }
+
+    setDeleteModalOpen(false);
+    setReauthModalOpen(false);
+    await logout();
+    navigate('/login');
+  }
+
   async function handleDeleteAccount() {
     if (deleteConfirmText !== 'DELETE' || isDeleting) return;
 
     try {
       setIsDeleting(true);
-      await deleteUserAccount();
-      setToast({ message: 'Account deleted successfully.', type: 'success' });
-      
-      // Clear client state and redirect
       try {
-        window.localStorage.removeItem('bithab_theme_prefs');
-      } catch (e) {
-        console.warn('Could not clear local theme preferences', e);
-      }
+        await deleteUserAccount();
+      } catch (err) {
+        if (err?.code !== 'reauth-required') throw err;
 
-      setDeleteModalOpen(false);
-      await logout();
-      navigate('/login');
+        if (providerId === 'google.com') {
+          // Sign in with Google again, then retry once
+          await reauthenticateWithPopup(currentUser, new GoogleAuthProvider());
+          await deleteUserAccount();
+        } else {
+          // Email accounts confirm the password in a second dialog
+          setReauthPassword('');
+          setReauthError('');
+          setDeleteModalOpen(false);
+          setReauthModalOpen(true);
+          setIsDeleting(false);
+          return;
+        }
+      }
+      await finishDeletion();
     } catch (err) {
       console.error('Account deletion error:', err);
       setToast({
         message: err.message || 'Failed to delete account. Please try again.',
         type: 'error'
       });
+      setIsDeleting(false);
+    }
+  }
+
+  async function handleReauthConfirm() {
+    if (!reauthPassword || isDeleting) return;
+
+    try {
+      setIsDeleting(true);
+      setReauthError('');
+      const credential = EmailAuthProvider.credential(currentUser.email, reauthPassword);
+      await reauthenticateWithCredential(currentUser, credential);
+      // Retry once with the fresh sign-in
+      await deleteUserAccount();
+      await finishDeletion();
+    } catch (err) {
+      console.error('Re-authentication or account deletion error:', err);
+      const wrongPassword = ['auth/wrong-password', 'auth/invalid-credential'].includes(err?.code);
+      setReauthError(wrongPassword ? 'That password is not correct.' : (err?.message || 'Failed to delete account. Please try again.'));
       setIsDeleting(false);
     }
   }
@@ -294,6 +340,47 @@ export default function SettingsPage() {
             autoComplete="off"
             style={{ width: '100%', marginBottom: '0.5rem' }}
           />
+        </div>
+      </ConfirmModal>
+
+      {/* Confirm password before deleting an email account (recent sign-in required) */}
+      <ConfirmModal
+        isOpen={isReauthModalOpen}
+        title="Confirm your password"
+        confirmLabel={isDeleting ? 'Deleting...' : 'Delete My Account'}
+        cancelLabel="Keep Account"
+        onConfirm={handleReauthConfirm}
+        onCancel={() => {
+          if (!isDeleting) {
+            setReauthModalOpen(false);
+          }
+        }}
+        isDanger={true}
+        confirmDisabled={!reauthPassword || isDeleting}
+      >
+        <div style={{ marginTop: '0.5rem' }}>
+          <p style={{ color: 'var(--text-primary)', fontSize: '0.95rem', lineHeight: '1.6', marginBottom: '1rem' }}>
+            For your security, sign in again to delete your account.
+          </p>
+          <label
+            htmlFor="reauth-password-input"
+            style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', color: 'var(--text-primary)' }}
+          >
+            Password
+          </label>
+          <input
+            type="password"
+            id="reauth-password-input"
+            className="danger-confirm-input"
+            value={reauthPassword}
+            onChange={e => setReauthPassword(e.target.value)}
+            disabled={isDeleting}
+            autoComplete="current-password"
+            style={{ width: '100%', marginBottom: '0.5rem' }}
+          />
+          {reauthError && (
+            <p role="alert" style={{ color: 'var(--error-color)', fontSize: '0.9rem' }}>{reauthError}</p>
+          )}
         </div>
       </ConfirmModal>
 

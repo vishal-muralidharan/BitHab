@@ -1,6 +1,8 @@
 import { doc, getDoc, getDocs, collection, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../config/firebase';
 
+const DELETE_REQUEST_TIMEOUT_MS = 15000;
+
 /**
  * Delete current user account and all personal data via Netlify Serverless Function
  * @returns {Promise<{ success: boolean }>}
@@ -14,16 +16,35 @@ export async function deleteUserAccount() {
   // Request fresh ID token to ensure user was recently authenticated
   const idToken = await currentUser.getIdToken(true);
 
-  const response = await fetch('/.netlify/functions/delete-account', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${idToken}`
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), DELETE_REQUEST_TIMEOUT_MS);
+
+  let response;
+  try {
+    response = await fetch('/.netlify/functions/delete-account', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${idToken}`
+      },
+      signal: controller.signal
+    });
+  } catch (err) {
+    if (err && err.name === 'AbortError') {
+      throw new Error('The request timed out. Please check your connection and try again.');
     }
-  });
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
+  }
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
+    if (errorData.error === 'reauth-required') {
+      const reauthError = new Error('Please sign in again to delete your account.');
+      reauthError.code = 'reauth-required';
+      throw reauthError;
+    }
     throw new Error(errorData.error || `Server error (${response.status}): Failed to delete account.`);
   }
 
