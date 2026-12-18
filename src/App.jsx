@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Layout from './components/layout/Layout';
+import ErrorBoundary from './components/common/ErrorBoundary';
 
 // Page imports
 import Dashboard from './pages/Dashboard';
@@ -17,6 +18,7 @@ import DeepFocus from './pages/DeepFocus';
 import ScheduleActivities from './pages/ScheduleActivities';
 import SettingsPage from './pages/Settings';
 import DPDPPage from './pages/DPDP';
+import NotFound from './pages/NotFound';
 import PrivacyPage from './pages/Privacy';
 import TermsPage from './pages/Terms';
 import TermsAndConditionsPage from './pages/TermsAndConditions';
@@ -60,6 +62,7 @@ function PrivateRoute({ children }) {
 
 function App() {
   return (
+    <ErrorBoundary>
     <AuthProvider>
       <ActivityProvider>
         <GoalProvider>
@@ -97,6 +100,7 @@ function App() {
                   <Route path="/schedule-activities" element={<ScheduleActivities />} />
                   <Route path="/settings" element={<SettingsPage />} />
                   <Route path="/dpdp" element={<DPDPPage />} />
+                  <Route path="*" element={<NotFound />} />
                 </Routes>
               </Layout>
             </PrivateRoute>
@@ -111,6 +115,7 @@ function App() {
         </GoalProvider>
       </ActivityProvider>
     </AuthProvider>
+    </ErrorBoundary>
   );
 }
 
