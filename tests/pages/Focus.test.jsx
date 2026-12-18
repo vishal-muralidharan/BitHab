@@ -3,6 +3,7 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import Focus from '../../src/pages/Focus';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { getDoc, setDoc } from 'firebase/firestore';
 
 describe('Focus Page', () => {
   beforeEach(() => {
@@ -81,6 +82,50 @@ describe('Focus Page', () => {
       deleteBtn.click();
     });
     expect(screen.queryByText('Solve 10 problems')).not.toBeInTheDocument();
+  });
+
+  it('replaces the whole focusData map on save, so a deleted task leaves no stale key, and keeps targetDuration', async () => {
+    getDoc.mockResolvedValue({
+      exists: () => true,
+      data: () => ({ focusData: { subjects: [], tasks: [], completedTasks: {}, targetDuration: 40 } })
+    });
+    render(
+      <MemoryRouter initialEntries={['/focus']}>
+        <AuthProvider>
+          <Focus />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    await act(async () => {});
+
+    const addTask = async () => {
+      fireEvent.change(screen.getByPlaceholderText('Enter your task'), { target: { value: 'Read chapter' } });
+      await act(async () => {
+        screen.getByRole('button', { name: 'Add task' }).click();
+      });
+    };
+
+    await addTask();
+    await act(async () => {
+      screen.getByRole('checkbox').click();
+    });
+    await act(async () => {
+      screen.getByRole('button', { name: 'Delete task' }).click();
+    });
+    await addTask();
+
+    const saves = setDoc.mock.calls.filter(([, data]) => data && data.focusData);
+    expect(saves.length).toBe(4);
+    // Every save replaces the whole field, not a deep merge that would keep removed keys
+    saves.forEach(([, , options]) => expect(options).toEqual({ mergeFields: ['focusData'] }));
+    saves.forEach(([, data]) => expect(data.focusData.targetDuration).toBe(40));
+
+    const afterDelete = saves[2][1].focusData;
+    expect(afterDelete.tasks).toEqual([]);
+    expect(afterDelete.completedTasks).toEqual({});
+    const afterReAdd = saves[3][1].focusData;
+    expect(afterReAdd.tasks).toEqual(['Read chapter']);
+    expect(afterReAdd.completedTasks).toEqual({});
   });
 
   it('navigates to Deep Focus and Analytics routes via header controls', async () => {
