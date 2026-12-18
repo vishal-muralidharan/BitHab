@@ -3,6 +3,7 @@ import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
 import { useOnSignOut } from '../hooks/useOnSignOut';
+import { assertWithinLimit } from '../utils/docSize';
 
 const ActivityContext = createContext();
 
@@ -78,10 +79,12 @@ export function ActivityProvider({ children }) {
     
     try {
       const userDocRef = doc(db, 'users', currentUser.uid);
-      await setDoc(userDocRef, {
+      const payload = {
         activities: newActivities,
         lastUpdated: Date.now()
-      }, { merge: true });
+      };
+      assertWithinLimit(payload);
+      await setDoc(userDocRef, payload, { merge: true });
       
       setActivities(newActivities);
     } catch (error) {
@@ -105,10 +108,12 @@ export function ActivityProvider({ children }) {
     
     try {
       const userDocRef = doc(db, 'users', currentUser.uid);
-      await setDoc(userDocRef, {
+      const payload = {
         focusLogs: newFocusLogs,
         lastUpdated: Date.now()
-      }, { merge: true });
+      };
+      assertWithinLimit(payload);
+      await setDoc(userDocRef, payload, { merge: true });
       
       setFocusLogs(newFocusLogs);
     } catch (error) {
