@@ -582,12 +582,54 @@ export function ScheduleProvider({ children }) {
     }), [dateStr]);
   }
 
+  // Remove deleted activity and sub-activity ids from all four maps in one write
+  function purgeTargets(ids) {
+    const targets = new Set((ids || []).filter(Boolean));
+    if (targets.size === 0) return Promise.resolve();
+
+    const touchedLogDates = [];
+    const stripDateMap = (map, trackDates) => {
+      let changed = false;
+      const next = {};
+      Object.entries(map).forEach(([dateStr, dayIds]) => {
+        const remaining = dayIds.filter(id => !targets.has(id));
+        if (remaining.length !== dayIds.length) {
+          changed = true;
+          if (trackDates) touchedLogDates.push(dateStr);
+        }
+        if (remaining.length > 0) next[dateStr] = remaining;
+      });
+      return changed ? next : map;
+    };
+
+    const hasPattern = Object.keys(patternsRef.current).some(id => targets.has(id));
+    const nextSchedules = stripDateMap(schedulesRef.current, false);
+    const nextLogs = stripDateMap(logsRef.current, true);
+    const nextSkipped = stripDateMap(skippedRef.current, false);
+    if (
+      !hasPattern &&
+      nextSchedules === schedulesRef.current &&
+      nextLogs === logsRef.current &&
+      nextSkipped === skippedRef.current
+    ) {
+      return Promise.resolve();
+    }
+
+    return commitScheduleUpdate(prev => ({
+      schedules: nextSchedules,
+      logs: nextLogs,
+      skipped: nextSkipped,
+      patterns: Object.fromEntries(Object.entries(prev.patterns).filter(([id]) => !targets.has(id)))
+    }), touchedLogDates);
+  }
+
   const value = {
     schedules,
     logs,
     skipped,
     patterns,
     loading,
+    purgeTargets,
     scheduleActivity,
     unscheduleActivity,
     setDateStatus,

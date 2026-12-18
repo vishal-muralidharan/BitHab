@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useActivities } from '../context/ActivityContext';
+import { useSchedule } from '../context/ScheduleContext';
 
 export default function Activities() {
   const [newActivityName, setNewActivityName] = useState('');
@@ -14,7 +15,18 @@ export default function Activities() {
     editSubActivity,
     deleteSubActivity
   } = useActivities();
+  const schedule = useSchedule();
   const navigate = useNavigate();
+
+  // Remove the deleted ids from schedules, logs, skipped days and patterns. A cleanup failure must not undo the delete.
+  const purgeSchedule = async (ids) => {
+    if (!schedule || typeof schedule.purgeTargets !== 'function') return;
+    try {
+      await schedule.purgeTargets(ids);
+    } catch (error) {
+      console.error('Failed to clean up schedule data:', error);
+    }
+  };
 
   const [expandedActivities, setExpandedActivities] = useState(new Set());
   const [subActivityInputs, setSubActivityInputs] = useState({});
@@ -111,6 +123,7 @@ export default function Activities() {
       message: `Are you sure you want to delete "${activity.name}"?`,
       onConfirm: async () => {
         await deleteActivity(activity.id);
+        await purgeSchedule([activity.id, ...(activity.subActivities || []).map(sub => sub.id)]);
         setConfirmDialog(null);
       }
     });
@@ -121,6 +134,7 @@ export default function Activities() {
       message: `Are you sure you want to delete "${subActivity.name}"?`,
       onConfirm: async () => {
         await deleteSubActivity(activityId, subActivity.id);
+        await purgeSchedule([subActivity.id]);
         setConfirmDialog(null);
       }
     });
