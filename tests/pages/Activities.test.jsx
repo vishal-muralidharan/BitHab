@@ -161,4 +161,30 @@ describe('Activities Page', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Could not add activity. Please try again.');
     expect(input.value).toBe('Swimming');
   });
+
+  it('shows the storage-limit message, not the generic one, when the data is too big to save', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <MemoryRouter initialEntries={['/activities']}>
+        <AuthProvider>
+          <ActivityProvider>
+            <Activities />
+          </ActivityProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    await act(async () => {});
+    setDoc.mockClear();
+
+    const input = screen.getByPlaceholderText('Add new activity');
+    fireEvent.change(input, { target: { value: 'x'.repeat(950000) } });
+    await act(async () => {
+      screen.getByRole('button', { name: 'Add activity' }).click();
+    });
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('almost at the storage limit');
+    expect(alert).not.toHaveTextContent('Could not add activity');
+    expect(setDoc).not.toHaveBeenCalled();
+  });
 });

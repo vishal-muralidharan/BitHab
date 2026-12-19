@@ -3,6 +3,7 @@ import { doc, getDoc, setDoc, deleteDoc, onSnapshot, collection, getDocs } from 
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
 import { useOnSignOut } from '../hooks/useOnSignOut';
+import { assertWithinLimit, userMessageFor } from '../utils/docSize';
 
 const NoteContext = createContext();
 
@@ -283,11 +284,13 @@ export function NoteProvider({ children }) {
 
     try {
       const userDocRef = doc(db, 'users', currentUser.uid);
-      await setDoc(userDocRef, {
+      const payload = {
         notes: sanitizedNotes,
         lastUpdated: Date.now(),
         lastUpdatedBy: 'react_notes_page'
-      }, { merge: true });
+      };
+      assertWithinLimit(payload);
+      await setDoc(userDocRef, payload, { merge: true });
 
       // Best-effort dual-write to subcollections for full backward compatibility
       for (const note of changedNotes) {
@@ -326,7 +329,7 @@ export function NoteProvider({ children }) {
         notesRef.current = prevNotes;
         setNotes(prevNotes);
       }
-      setError('Failed to save note. Please try again.');
+      setError(userMessageFor(saveError, 'Failed to save note. Please try again.'));
       console.error("Error saving notes:", saveError);
       throw saveError;
     }

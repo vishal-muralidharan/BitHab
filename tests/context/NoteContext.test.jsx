@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { render, screen, act } from '@testing-library/react';
 import { NoteProvider, useNotes } from '../../src/context/NoteContext';
 import { AuthProvider } from '../../src/context/AuthContext';
@@ -255,5 +256,40 @@ describe('NoteContext', () => {
     unchanged.forEach(n => {
       expect(n.updatedAt).toBe(stored.find(o => o.id === n.id).updatedAt);
     });
+  });
+
+  it('rejects a 950000-byte write before setDoc is called, rolls back and reports the storage message', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let ctx;
+    function Capture() {
+      const value = useNotes();
+      useEffect(() => {
+        ctx = value;
+      });
+      return null;
+    }
+    render(
+      <AuthProvider>
+        <NoteProvider>
+          <Capture />
+        </NoteProvider>
+      </AuthProvider>
+    );
+    await act(async () => {});
+    firestore.setDoc.mockClear();
+
+    let caught;
+    await act(async () => {
+      try {
+        await ctx.addNote('Big note', 'x'.repeat(950000), 'general');
+      } catch (err) {
+        caught = err;
+      }
+    });
+
+    expect(caught?.code).toBe('storage-limit');
+    expect(firestore.setDoc).not.toHaveBeenCalled();
+    expect(ctx.notes).toHaveLength(0);
+    expect(ctx.error).toContain('almost at the storage limit');
   });
 });

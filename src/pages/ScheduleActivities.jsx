@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useActivities } from '../context/ActivityContext';
+import { userMessageFor } from '../utils/docSize';
 import {
   useSchedule,
   formatLocalDateStr,
@@ -130,8 +131,8 @@ export default function ScheduleActivities() {
     try {
       await fn();
       if (successToast) showToast(successToast);
-    } catch {
-      setErrorMsg(fallbackError);
+    } catch (err) {
+      setErrorMsg(userMessageFor(err, fallbackError));
     }
   };
 

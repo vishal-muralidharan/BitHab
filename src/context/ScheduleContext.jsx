@@ -3,6 +3,7 @@ import { doc, getDoc, setDoc, onSnapshot, collection, getDocs } from 'firebase/f
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
 import { useOnSignOut } from '../hooks/useOnSignOut';
+import { assertWithinLimit } from '../utils/docSize';
 
 const ScheduleContext = createContext();
 
@@ -372,13 +373,15 @@ export function ScheduleProvider({ children }) {
       .catch(() => undefined)
       .then(async () => {
         const userDocRef = doc(db, 'users', currentUser.uid);
-        await setDoc(userDocRef, {
+        const payload = {
           schedules: nextState.schedules,
           logs: nextState.logs,
           scheduleSkipped: nextState.skipped,
           schedulePatterns: nextState.patterns,
           lastUpdated: Date.now()
-        }, {
+        };
+        assertWithinLimit(payload);
+        await setDoc(userDocRef, payload, {
           mergeFields: ['schedules', 'logs', 'scheduleSkipped', 'schedulePatterns', 'lastUpdated']
         });
 

@@ -1,7 +1,9 @@
+import { useEffect } from 'react';
 import { render, screen, act } from '@testing-library/react';
 import { ActivityProvider, useActivities } from '../../src/context/ActivityContext';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import * as firestore from 'firebase/firestore';
 
 function ActivityConsumer() {
   const { 
@@ -93,5 +95,39 @@ describe('ActivityContext', () => {
       screen.getByText('Delete Act').click();
     });
     expect(screen.getByTestId('count')).toHaveTextContent('0');
+  });
+
+  it('rejects a 950000-byte write before setDoc is called and keeps the state', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let ctx;
+    function Capture() {
+      const value = useActivities();
+      useEffect(() => {
+        ctx = value;
+      });
+      return null;
+    }
+    render(
+      <AuthProvider>
+        <ActivityProvider>
+          <Capture />
+        </ActivityProvider>
+      </AuthProvider>
+    );
+    await act(async () => {});
+    firestore.setDoc.mockClear();
+
+    let caught;
+    await act(async () => {
+      try {
+        await ctx.addActivity('x'.repeat(950000));
+      } catch (err) {
+        caught = err;
+      }
+    });
+
+    expect(caught?.code).toBe('storage-limit');
+    expect(firestore.setDoc).not.toHaveBeenCalled();
+    expect(ctx.activities).toHaveLength(0);
   });
 });
