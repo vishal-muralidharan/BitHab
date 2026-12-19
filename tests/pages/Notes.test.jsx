@@ -316,4 +316,32 @@ describe('Notes Page', () => {
     expect(textarea.value).toBe('Saved content');
     consoleErrSpy.mockRestore();
   });
+
+  it('closes the dialog and shows an alert when deleting a note fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <MemoryRouter initialEntries={['/notes']}>
+        <AuthProvider>
+          <NoteProvider>
+            <Notes />
+          </NoteProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    await act(async () => {});
+
+    await act(async () => {
+      screen.getByRole('button', { name: /New Note/i }).click();
+    });
+    await act(async () => {
+      screen.getByTitle('Delete note').click();
+    });
+    firestore.setDoc.mockRejectedValueOnce(new Error('write failed'));
+    await act(async () => {
+      screen.getByRole('button', { name: 'Yes' }).click();
+    });
+
+    expect(screen.queryByText(/Are you sure you want to delete/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Failed to delete note. Please try again.');
+  });
 });

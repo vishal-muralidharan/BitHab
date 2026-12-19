@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { useReminders } from '../context/ReminderContext';
+import { useAsyncAction } from '../hooks/useAsyncAction';
 
 export default function Reminders() {
   const { reminders, loading, addReminder, editReminder, deleteReminder } = useReminders();
+  const { run, error: actionError, clearError } = useAsyncAction();
 
   // Add Modal State
   const [showAddModal, setShowAddModal] = useState(false);
@@ -174,7 +176,7 @@ export default function Reminders() {
     setConfirmDialog({
       message: 'Are you sure you want to delete this reminder?',
       onConfirm: async () => {
-        await deleteReminder(reminder.id);
+        await run(() => deleteReminder(reminder.id), 'Could not delete reminder. Please try again.');
         setConfirmDialog(null);
       }
     });
@@ -194,6 +196,21 @@ export default function Reminders() {
           <h1>Reminders</h1>
           <p className="page-subtitle">Set reminders for future events</p>
         </div>
+
+        {actionError && (
+          <div className="lists-error-alert" role="alert">
+            <i className="fas fa-exclamation-circle" aria-hidden="true"></i>
+            <span>{actionError}</span>
+            <button
+              type="button"
+              className="lists-error-dismiss"
+              aria-label="Dismiss error"
+              onClick={clearError}
+            >
+              <i className="fas fa-times" aria-hidden="true"></i>
+            </button>
+          </div>
+        )}
 
         <div className="add-item-form reminder-form">
           <button 

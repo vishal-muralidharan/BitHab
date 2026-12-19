@@ -4,7 +4,7 @@ import Reminders from '../../src/pages/Reminders';
 import { ReminderProvider } from '../../src/context/ReminderContext';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { getDoc, onSnapshot } from 'firebase/firestore';
+import { getDoc, onSnapshot, setDoc } from 'firebase/firestore';
 
 describe('Reminders Page', () => {
   beforeEach(() => {
@@ -186,5 +186,39 @@ describe('Reminders Page', () => {
     });
 
     expect(screen.queryByText('Water Fern')).not.toBeInTheDocument();
+  });
+
+  it('closes the dialog and shows an alert when deleting a reminder fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <MemoryRouter initialEntries={['/reminders']}>
+        <AuthProvider>
+          <ReminderProvider>
+            <Reminders />
+          </ReminderProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    await act(async () => {});
+
+    await act(async () => {
+      screen.getByRole('button', { name: /Add New Reminder/i }).click();
+    });
+    fireEvent.change(screen.getByPlaceholderText('What would you like to be reminded about?'), { target: { value: 'Water Fern' } });
+    await act(async () => {
+      screen.getByRole('button', { name: 'Add Reminder' }).click();
+    });
+
+    await act(async () => {
+      screen.getByRole('button', { name: 'Delete reminder' }).click();
+    });
+    setDoc.mockRejectedValueOnce(new Error('write failed'));
+    await act(async () => {
+      screen.getByRole('button', { name: 'Yes' }).click();
+    });
+
+    expect(screen.queryByText(/Are you sure you want to delete this reminder?/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not delete reminder. Please try again.');
+    expect(screen.getByText('Water Fern')).toBeInTheDocument();
   });
 });
