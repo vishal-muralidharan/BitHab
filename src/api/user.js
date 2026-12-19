@@ -1,4 +1,4 @@
-import { doc, getDoc, getDocs, collection, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, getDocs, collection } from 'firebase/firestore';
 import { auth, db } from '../config/firebase';
 
 const DELETE_REQUEST_TIMEOUT_MS = 15000;
@@ -154,25 +154,4 @@ export async function exportUserData() {
   };
 
   return exportPayload;
-}
-
-/**
- * Record user affirmative consent to terms of service and privacy policies
- * @param {string} version Terms version string
- * @returns {Promise<{ success: boolean, version: string }>}
- */
-export async function acceptTerms(version = '2026-10-24') {
-  const currentUser = auth.currentUser;
-  if (!currentUser) {
-    throw new Error('No authenticated user found. Please sign in again.');
-  }
-
-  const userRef = doc(db, 'users', currentUser.uid);
-  await setDoc(userRef, {
-    agreed_to_terms: true,
-    agreed_to_terms_at: serverTimestamp(),
-    terms_version: version
-  }, { merge: true });
-
-  return { success: true, version };
 }

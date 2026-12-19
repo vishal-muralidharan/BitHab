@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback } fr
 import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, GoogleAuthProvider, signInWithPopup, sendPasswordResetEmail } from 'firebase/auth';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../config/firebase';
+import { CURRENT_TERMS_VERSION } from '../config/legal';
 
 const AuthContext = createContext();
 
@@ -29,7 +30,7 @@ export function AuthProvider({ children }) {
         await setDoc(userRef, {
           agreed_to_terms: true,
           agreed_to_terms_at: serverTimestamp(),
-          terms_version: options.termsVersion || '2026-10-24'
+          terms_version: options.termsVersion || CURRENT_TERMS_VERSION
         }, { merge: true });
       } catch (err) {
         console.error('Failed to set initial terms consent on signup:', err);
@@ -51,7 +52,7 @@ export function AuthProvider({ children }) {
     return signInWithPopup(auth, provider);
   }
 
-  const acceptTerms = useCallback(async (version = '2026-10-24') => {
+  const acceptTerms = useCallback(async (version = CURRENT_TERMS_VERSION) => {
     if (!currentUser) return;
     const userRef = doc(db, 'users', currentUser.uid);
     await setDoc(userRef, {

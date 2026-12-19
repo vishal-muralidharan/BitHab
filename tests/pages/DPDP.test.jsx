@@ -5,8 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('../../src/api/user', () => ({
   deleteUserAccount: vi.fn(() => Promise.resolve({ success: true })),
-  exportUserData: vi.fn(() => Promise.resolve({ user_id: 'test-user-123', profile: {} })),
-  acceptTerms: vi.fn(() => Promise.resolve({ success: true }))
+  exportUserData: vi.fn(() => Promise.resolve({ user_id: 'test-user-123', profile: {} }))
 }));
 
 describe('DPDP Page', () => {
