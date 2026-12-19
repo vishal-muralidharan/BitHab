@@ -1,7 +1,8 @@
 import admin from 'firebase-admin';
 
 /**
- * Initialize Firebase Admin SDK using Netlify environment credentials
+ * Initialize Firebase Admin SDK using Netlify environment credentials.
+ * Throws when the credentials are missing or invalid: there is no fallback to default credentials.
  */
 function getFirebaseAdmin() {
   if (admin.apps.length > 0) {
@@ -10,22 +11,17 @@ function getFirebaseAdmin() {
 
   const serviceAccountRaw = process.env.FIREBASE_SERVICE_ACCOUNT || process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
 
-  if (serviceAccountRaw) {
-    try {
-      const serviceAccount = typeof serviceAccountRaw === 'string'
-        ? JSON.parse(serviceAccountRaw)
-        : serviceAccountRaw;
-
-      return admin.initializeApp({
-        credential: admin.credential.cert(serviceAccount)
-      });
-    } catch (err) {
-      console.error('Failed to parse FIREBASE_SERVICE_ACCOUNT environment variable:', err);
-    }
+  if (!serviceAccountRaw) {
+    throw new Error('FIREBASE_SERVICE_ACCOUNT is not set');
   }
 
-  // Fallback to default application credentials if configured in environment
-  return admin.initializeApp();
+  const serviceAccount = typeof serviceAccountRaw === 'string'
+    ? JSON.parse(serviceAccountRaw)
+    : serviceAccountRaw;
+
+  return admin.initializeApp({
+    credential: admin.credential.cert(serviceAccount)
+  });
 }
 
 const MAX_SIGN_IN_AGE_SECONDS = 300;
@@ -59,10 +55,22 @@ export const handler = async (event) => {
 
   const idToken = authHeader.split('Bearer ')[1].trim();
 
+  // A missing or broken service account is a server problem (500), not a failed login (401)
+  try {
+    getFirebaseAdmin();
+  } catch (err) {
+    // Log only the error type: a JSON parse message can quote part of the credential text
+    console.error('Firebase Admin is not configured or its credentials are invalid:', err?.name);
+    return {
+      statusCode: 500,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ error: 'Server is not configured' })
+    };
+  }
+
   let uid;
   let authTime;
   try {
-    getFirebaseAdmin();
     // checkRevoked = true: a token of a signed-out or revoked session is rejected
     const decodedToken = await admin.auth().verifyIdToken(idToken, true);
     uid = decodedToken.uid;

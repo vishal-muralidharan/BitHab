@@ -36,13 +36,23 @@ vi.mock('firebase-admin', () => {
   return { default: admin };
 });
 
+const { default: adminMock } = await import('firebase-admin');
 const { handler } = await import('../../netlify/functions/delete-account.js');
+
+const ENV_KEYS = ['FIREBASE_SERVICE_ACCOUNT', 'FIREBASE_SERVICE_ACCOUNT_KEY'];
+const savedEnv = {};
 
 const post = (headers = { authorization: 'Bearer good-token' }) => ({ httpMethod: 'POST', headers });
 const parse = (res) => JSON.parse(res.body);
 
 describe('delete-account function', () => {
   beforeEach(() => {
+    for (const key of ENV_KEYS) savedEnv[key] = process.env[key];
+    // A fake, test-only service account: the admin SDK is mocked, so it is never used for real
+    process.env.FIREBASE_SERVICE_ACCOUNT = JSON.stringify({ project_id: 'test-project' });
+    delete process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
+    adminMock.initializeApp.mockClear();
+    adminMock.credential.cert.mockClear();
     calls.length = 0;
     state.apps = [];
     state.hasRecursiveDelete = true;
@@ -57,6 +67,62 @@ describe('delete-account function', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    for (const key of ENV_KEYS) {
+      if (savedEnv[key] === undefined) delete process.env[key];
+      else process.env[key] = savedEnv[key];
+    }
+  });
+
+  it('returns 500 "Server is not configured" when no service account is set, without calling Firebase', async () => {
+    delete process.env.FIREBASE_SERVICE_ACCOUNT;
+
+    const res = await handler(post());
+
+    expect(res.statusCode).toBe(500);
+    expect(parse(res).error).toBe('Server is not configured');
+    expect(adminMock.initializeApp).not.toHaveBeenCalled();
+    expect(state.verifyIdToken).not.toHaveBeenCalled();
+    expect(calls).toEqual([]);
+  });
+
+  it('returns 500 "Server is not configured" when the service account is not valid JSON, and does not log it', async () => {
+    process.env.FIREBASE_SERVICE_ACCOUNT = '{not valid json SECRET-VALUE';
+
+    const res = await handler(post());
+
+    expect(res.statusCode).toBe(500);
+    expect(parse(res).error).toBe('Server is not configured');
+    expect(adminMock.initializeApp).not.toHaveBeenCalled();
+    expect(JSON.stringify(console.error.mock.calls)).not.toContain('SECRET-VALUE');
+    expect(calls).toEqual([]);
+  });
+
+  it('returns 500 when the credential is rejected by the SDK', async () => {
+    adminMock.credential.cert.mockImplementationOnce(() => {
+      throw new Error('Invalid service account');
+    });
+
+    const res = await handler(post());
+
+    expect(res.statusCode).toBe(500);
+    expect(parse(res).error).toBe('Server is not configured');
+    expect(state.verifyIdToken).not.toHaveBeenCalled();
+  });
+
+  it('initialises the admin app with the configured credential and no default-credentials fallback', async () => {
+    const res = await handler(post());
+
+    expect(res.statusCode).toBe(200);
+    expect(adminMock.initializeApp).toHaveBeenCalledTimes(1);
+    expect(adminMock.initializeApp.mock.calls[0][0]).toHaveProperty('credential');
+  });
+
+  it('keeps 401 for a token that fails verification when the server is configured', async () => {
+    state.verifyIdToken.mockRejectedValue(new Error('bad token'));
+
+    const res = await handler(post());
+
+    expect(res.statusCode).toBe(401);
   });
 
   it('rejects non-POST requests with 405 and an Allow header', async () => {
