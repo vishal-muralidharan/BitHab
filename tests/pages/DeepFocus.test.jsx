@@ -2,7 +2,8 @@ import { render, screen, act, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import DeepFocus from '../../src/pages/DeepFocus';
 import { AuthProvider } from '../../src/context/AuthContext';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { addDoc } from 'firebase/firestore';
 
 describe('DeepFocus Page', () => {
   beforeEach(() => {
@@ -196,5 +197,166 @@ describe('DeepFocus Page', () => {
 
     expect(primaryBtn).toHaveTextContent('RESUME');
     expect(document.getElementById('fullscreen-prompt')).toBeInTheDocument();
+  });
+
+  describe('recording a session that is still running', () => {
+    const T0 = new Date('2026-12-18T10:00:00Z').getTime();
+
+    function renderDeepFocus() {
+      return render(
+        <MemoryRouter initialEntries={['/deep-focus']}>
+          <AuthProvider>
+            <DeepFocus />
+          </AuthProvider>
+        </MemoryRouter>
+      );
+    }
+
+    async function startAndWait(ms) {
+      await act(async () => {});
+      await act(async () => {
+        document.getElementById('deep-primary-btn').click();
+      });
+      vi.setSystemTime(T0 + ms);
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(T0);
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('records exactly one session when the page is left during a running session', async () => {
+      const { unmount } = renderDeepFocus();
+      await startAndWait(60000);
+
+      unmount();
+
+      expect(addDoc).toHaveBeenCalledTimes(1);
+      expect(addDoc.mock.calls[0][1]).toMatchObject({ deep: true, duration: 1, userId: 'test-user-123' });
+    });
+
+    it('writes exactly one session when the exit link navigates to /focus during a running session', async () => {
+      render(
+        <MemoryRouter initialEntries={['/deep-focus']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/deep-focus" element={<DeepFocus />} />
+              <Route path="/focus" element={<div data-testid="focus-page">Focus</div>} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      );
+      await startAndWait(60000);
+
+      await act(async () => {
+        screen.getByRole('link', { name: 'Exit deep focus' }).click();
+      });
+
+      expect(screen.getByTestId('focus-page')).toBeInTheDocument();
+      expect(addDoc).toHaveBeenCalledTimes(1);
+    });
+
+    it('records a paused session on unmount too', async () => {
+      const { unmount } = renderDeepFocus();
+      await startAndWait(120000);
+      await act(async () => {
+        document.getElementById('deep-primary-btn').click();
+      });
+      vi.setSystemTime(T0 + 600000);
+
+      unmount();
+
+      expect(addDoc).toHaveBeenCalledTimes(1);
+      expect(addDoc.mock.calls[0][1]).toMatchObject({ duration: 2 });
+    });
+
+    it('does not record a session shorter than 5 seconds on unmount', async () => {
+      const { unmount } = renderDeepFocus();
+      await startAndWait(3000);
+
+      unmount();
+
+      expect(addDoc).not.toHaveBeenCalled();
+    });
+
+    it('does not record again on unmount after the session was stopped', async () => {
+      const { unmount } = renderDeepFocus();
+      await startAndWait(60000);
+      await act(async () => {
+        document.getElementById('deep-secondary-btn').click();
+      });
+      expect(addDoc).toHaveBeenCalledTimes(1);
+
+      unmount();
+
+      expect(addDoc).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks for confirmation before the tab closes only while the timer runs', async () => {
+      renderDeepFocus();
+      await act(async () => {});
+
+      const idleEvent = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(idleEvent);
+      expect(idleEvent.defaultPrevented).toBe(false);
+
+      await act(async () => {
+        document.getElementById('deep-primary-btn').click();
+      });
+      const runningEvent = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(runningEvent);
+      expect(runningEvent.defaultPrevented).toBe(true);
+
+      await act(async () => {
+        document.getElementById('deep-primary-btn').click();
+      });
+      const pausedEvent = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(pausedEvent);
+      expect(pausedEvent.defaultPrevented).toBe(false);
+    });
+
+    it('shows a retry banner when saving fails and saves the same session on retry', async () => {
+      addDoc.mockRejectedValueOnce(new Error('write failed'));
+      renderDeepFocus();
+      await startAndWait(60000);
+
+      await act(async () => {
+        document.getElementById('deep-secondary-btn').click();
+      });
+
+      expect(screen.getByRole('alert')).toHaveTextContent('Your last focus session could not be saved.');
+      expect(addDoc).toHaveBeenCalledTimes(1);
+      const firstEnd = addDoc.mock.calls[0][1].endTime;
+
+      vi.setSystemTime(T0 + 90000);
+      await act(async () => {
+        screen.getByRole('button', { name: 'Retry' }).click();
+      });
+
+      expect(addDoc).toHaveBeenCalledTimes(2);
+      expect(addDoc.mock.calls[1][1].endTime).toBe(firstEnd);
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('keeps the banner when the retry fails too', async () => {
+      addDoc.mockRejectedValueOnce(new Error('write failed')).mockRejectedValueOnce(new Error('still failing'));
+      renderDeepFocus();
+      await startAndWait(60000);
+      await act(async () => {
+        document.getElementById('deep-secondary-btn').click();
+      });
+
+      await act(async () => {
+        screen.getByRole('button', { name: 'Retry' }).click();
+      });
+
+      expect(addDoc).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+    });
   });
 });
