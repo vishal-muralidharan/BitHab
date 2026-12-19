@@ -72,6 +72,8 @@ export default function DeepFocus() {
   const [timerState, setTimerState] = useState('idle');
   const [elapsedMs, setElapsedMs] = useState(0);
   const [showCompleteDialog, setShowCompleteDialog] = useState(false);
+  // 'loading' | 'ready' | 'error': a failed read must not look like an empty list of subjects and tasks
+  const [loadStatus, setLoadStatus] = useState('loading');
   // Sessions whose save failed; kept so the user can retry instead of losing the time
   const [failedSessions, setFailedSessions] = useState([]);
   const [isRetrying, setIsRetrying] = useState(false);
@@ -94,6 +96,9 @@ export default function DeepFocus() {
     return () => clearInterval(clockTimer);
   }, []);
 
+  // Bumped by the Retry button to read the data again
+  const [reloadKey, setReloadKey] = useState(0);
+
   // Load Focus Data from Firestore
   useEffect(() => {
     async function loadFocusData() {
@@ -114,12 +119,19 @@ export default function DeepFocus() {
             setTargetMinutes(fd.targetDuration % 60);
           }
         }
+        setLoadStatus('ready');
       } catch (err) {
         console.error('Failed to load focus data in deep focus:', err);
+        setLoadStatus('error');
       }
     }
     loadFocusData();
-  }, [currentUser]);
+  }, [currentUser, reloadKey]);
+
+  const retryLoad = () => {
+    setLoadStatus('loading');
+    setReloadKey(key => key + 1);
+  };
 
   // Write one session document. Throws when the write fails. endedAtMs keeps the original end time on a retry.
   const saveSession = useCallback(async (durationMs, endedAtMs) => {
@@ -473,6 +485,14 @@ export default function DeepFocus() {
           </Link>
         </div>
       </div>
+
+      {loadStatus === 'error' && (
+        <div className="lists-error-alert" role="alert" style={{ position: 'fixed', top: '4.5rem', left: '50%', transform: 'translateX(-50%)', zIndex: 4400, maxWidth: '90%' }}>
+          <i className="fas fa-exclamation-circle" aria-hidden="true"></i>
+          <span>Could not load your subjects and tasks.</span>
+          <button type="button" className="lists-error-dismiss" onClick={retryLoad}>Retry</button>
+        </div>
+      )}
 
       {failedSessions.length > 0 && (
         <div

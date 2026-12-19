@@ -33,6 +33,8 @@ export default function Focus() {
   const [completedTasks, setCompletedTasks] = useState({});
   // Set on the Deep Focus page; kept here so saving the lists does not drop it
   const [targetDuration, setTargetDuration] = useState(null);
+  // 'loading' | 'ready' | 'error': a failed read must not look like an empty list
+  const [loadStatus, setLoadStatus] = useState('loading');
 
   // Quote
   const [quote] = useState(() => 
@@ -48,6 +50,9 @@ export default function Focus() {
   }, []);
 
   // Load focusData from Firestore
+  // Bumped by the Retry button to read the data again
+  const [reloadKey, setReloadKey] = useState(0);
+
   useEffect(() => {
     async function loadFocusData() {
       if (!currentUser) return;
@@ -65,16 +70,24 @@ export default function Focus() {
             setTargetDuration(fd.targetDuration);
           }
         }
+        setLoadStatus('ready');
       } catch (err) {
         console.error("Failed to load focus data", err);
+        setLoadStatus('error');
       }
     }
     loadFocusData();
-  }, [currentUser]);
+  }, [currentUser, reloadKey]);
+
+  const retryLoad = () => {
+    setLoadStatus('loading');
+    setReloadKey(key => key + 1);
+  };
 
   // Persist focus data
   const saveFocusData = useCallback(async (newSubjects, newTasks, newCompleted) => {
-    if (!currentUser) return;
+    // After a failed read the lists on screen are empty, and saving them would replace the stored ones
+    if (!currentUser || loadStatus === 'error') return;
     try {
       const userRef = doc(db, 'users', currentUser.uid);
       const focusData = {
@@ -90,7 +103,7 @@ export default function Focus() {
     } catch (err) {
       console.error("Failed to save focus data", err);
     }
-  }, [currentUser, targetDuration]);
+  }, [currentUser, targetDuration, loadStatus]);
 
   const handleAddSubject = () => {
     const trimmed = subjectInput.trim();
@@ -152,6 +165,16 @@ export default function Focus() {
 
       {/* Main Focus Container */}
       <div className="focus-container" id="focus-container" style={{ flex: 1 }}>
+        {loadStatus === 'loading' && (
+          <div className="no-data" role="status">Loading...</div>
+        )}
+        {loadStatus === 'error' && (
+          <div className="lists-error-alert" role="alert">
+            <i className="fas fa-exclamation-circle" aria-hidden="true"></i>
+            <span>Could not load your focus data. Changes are not saved until it loads.</span>
+            <button type="button" className="lists-error-dismiss" onClick={retryLoad}>Retry</button>
+          </div>
+        )}
         <div className="three-column-layout">
           {/* Subject Column (Left) */}
           <div className="subject-column">
