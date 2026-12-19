@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { render, screen, act } from '@testing-library/react';
 import { ReminderProvider, useReminders } from '../../src/context/ReminderContext';
 import { AuthProvider } from '../../src/context/AuthContext';
@@ -110,5 +111,72 @@ describe('ReminderContext', () => {
     expect(screen.getByTestId('reminders-count')).toHaveTextContent('1');
     expect(screen.getByText('Water Plants')).toBeInTheDocument();
     expect(screen.getByText('09:00')).toBeInTheDocument();
+  });
+
+  describe('serialized writes', () => {
+    async function renderCapture() {
+      let ctx;
+      function Capture() {
+        const value = useReminders();
+        useEffect(() => {
+          ctx = value;
+        });
+        return null;
+      }
+      render(
+        <AuthProvider>
+          <ReminderProvider>
+            <Capture />
+          </ReminderProvider>
+        </AuthProvider>
+      );
+      await act(async () => {});
+      firestore.setDoc.mockClear();
+      return () => ctx;
+    }
+
+    it('keeps both changes when two are made in the same tick, in the last written payload', async () => {
+      const get = await renderCapture();
+
+      await act(async () => {
+        get().addReminder('First');
+        get().addReminder('Second');
+      });
+
+      const calls = firestore.setDoc.mock.calls;
+      expect(calls).toHaveLength(2);
+      const last = calls[calls.length - 1][1].reminders;
+      expect(last.map(item => item.text)).toEqual(['First', 'Second']);
+      expect(get().reminders.map(item => item.text)).toEqual(['First', 'Second']);
+    });
+
+    it('updates the screen before setDoc resolves', async () => {
+      const get = await renderCapture();
+      firestore.setDoc.mockImplementationOnce(() => new Promise(() => {}));
+
+      await act(async () => {
+        get().addReminder('Offline');
+      });
+
+      expect(get().reminders.map(item => item.text)).toEqual(['Offline']);
+    });
+
+    it('rolls the change back and rejects when the write fails', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const get = await renderCapture();
+      firestore.setDoc.mockRejectedValueOnce(new Error('write failed'));
+
+      let caught;
+      await act(async () => {
+        try {
+          await get().addReminder('Doomed');
+        } catch (err) {
+          caught = err;
+        }
+      });
+
+      expect(caught?.message).toBe('write failed');
+      expect(get().reminders).toHaveLength(0);
+    });
   });
 });
