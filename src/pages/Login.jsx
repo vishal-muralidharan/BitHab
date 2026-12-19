@@ -4,12 +4,15 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { friendlyAuthError } from '../utils/authErrors';
 
+const RESET_NOTICE = 'If an account exists for that email, a password reset email was sent.';
+
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [resetNotice, setResetNotice] = useState('');
   const [loading, setLoading] = useState(false);
-  const { currentUser, login, signInWithGoogle } = useAuth();
+  const { currentUser, login, signInWithGoogle, resetPassword } = useAuth();
   const { isDarkMode, toggleDarkMode } = useTheme();
   const navigate = useNavigate();
 
@@ -35,6 +38,30 @@ export default function Login() {
       navigate('/');
     } catch (err) {
       setError(friendlyAuthError(err?.code));
+    }
+    setLoading(false);
+  }
+
+  async function handleResetPassword() {
+    setError('');
+    setResetNotice('');
+    if (!email.trim()) {
+      setError('Enter your email address above, then choose "Forgot your password?".');
+      return;
+    }
+    try {
+      setLoading(true);
+      await resetPassword(email.trim());
+      setResetNotice(RESET_NOTICE);
+    } catch (err) {
+      if (err?.code === 'auth/user-not-found') {
+        // Same message as a success, so the form does not reveal which emails have an account
+        setResetNotice(RESET_NOTICE);
+      } else if (err?.code === 'auth/invalid-email') {
+        setError('Enter a valid email address.');
+      } else {
+        setError(friendlyAuthError(err?.code));
+      }
     }
     setLoading(false);
   }
@@ -69,6 +96,7 @@ export default function Login() {
             <span id="auth-title-text">Login</span>
           </h2>
           {error && <div className="error-message" role="alert" style={{ display: 'block' }}>{error}</div>}
+          {resetNotice && <div role="status" style={{ color: 'var(--success-color)', marginBottom: '1rem' }}>{resetNotice}</div>}
 
           <div id="login-view">
             <button id="google-signin-btn" className="google-signin-btn" onClick={handleGoogleLogin} disabled={loading}>
@@ -102,7 +130,16 @@ export default function Login() {
                   <span>Login</span>
                 </button>
             </form>
-            <p className="auth-helper"><a href="#">Forgot your password?</a></p>
+            <p className="auth-helper">
+              <button
+                type="button"
+                onClick={handleResetPassword}
+                disabled={loading}
+                style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', fontWeight: 500, color: 'var(--accent-primary)', cursor: 'pointer' }}
+              >
+                Forgot your password?
+              </button>
+            </p>
             <p className="auth-switch">Don't have an account? <Link to="/register">Register</Link></p>
           </div>
         </div>
