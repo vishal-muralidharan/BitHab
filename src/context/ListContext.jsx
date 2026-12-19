@@ -1,8 +1,9 @@
-import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
 import { useOnSignOut } from '../hooks/useOnSignOut';
+import { useSerializedDocField } from '../hooks/useSerializedDocField';
 
 const ListContext = createContext();
 
@@ -37,29 +38,35 @@ function sanitizeLists(rawLists) {
 
 export function ListProvider({ children }) {
   const { currentUser } = useAuth();
-  const [lists, setLists] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const listsRef = useRef([]);
-  const writeChainRef = useRef(Promise.resolve());
-  const mutationSeqRef = useRef(0);
-  const pendingWritesRef = useRef(0);
-
-  const normalizeLists = useCallback((rawLists) => {
-    return sanitizeLists(rawLists);
-  }, []);
+  // Writes are serialized and roll back on failure inside the hook; null while nobody is signed in
+  const { value: lists, mutate: commitListsUpdate, applyRemote, reset, getValue } = useSerializedDocField({
+    initialValue: [],
+    sanitize: sanitizeLists,
+    persist: currentUser
+      ? async (nextLists) => {
+          try {
+            await setDoc(doc(db, 'users', currentUser.uid), {
+              lists: nextLists,
+              lastUpdated: Date.now()
+            }, { merge: true });
+          } catch (error) {
+            console.error('Error saving lists:', error);
+            throw error;
+          }
+        }
+      : null
+  });
 
   // Nobody signed in: clear the state while rendering, not in an effect.
   useOnSignOut(currentUser, () => {
-    setLists([]);
+    reset();
     setLoading(false);
   });
 
   useEffect(() => {
-    if (!currentUser) {
-      listsRef.current = [];
-      return;
-    }
+    if (!currentUser) return;
 
     const userDocRef = doc(db, 'users', currentUser.uid);
     let isMounted = true;
@@ -67,10 +74,8 @@ export function ListProvider({ children }) {
     async function initialFetch() {
       try {
         const docSnap = await getDoc(userDocRef);
-        if (isMounted && pendingWritesRef.current === 0 && docSnap && docSnap.exists() && docSnap.data().lists) {
-          const normalized = normalizeLists(docSnap.data().lists);
-          listsRef.current = normalized;
-          setLists(normalized);
+        if (isMounted && docSnap && docSnap.exists() && docSnap.data().lists) {
+          applyRemote(docSnap.data().lists);
         }
       } catch (error) {
         console.error('Error loading lists initial fetch:', error);
@@ -81,10 +86,8 @@ export function ListProvider({ children }) {
     initialFetch();
 
     const unsubscribe = onSnapshot(userDocRef, (docSnap) => {
-      if (isMounted && pendingWritesRef.current === 0 && docSnap && docSnap.exists() && docSnap.data().lists) {
-        const normalized = normalizeLists(docSnap.data().lists);
-        listsRef.current = normalized;
-        setLists(prev => JSON.stringify(prev) === JSON.stringify(normalized) ? prev : normalized);
+      if (isMounted && docSnap && docSnap.exists() && docSnap.data().lists) {
+        applyRemote(docSnap.data().lists);
       }
       if (isMounted) setLoading(false);
     }, (error) => {
@@ -96,44 +99,7 @@ export function ListProvider({ children }) {
       isMounted = false;
       if (typeof unsubscribe === 'function') unsubscribe();
     };
-  }, [currentUser, normalizeLists]);
-
-  function commitListsUpdate(updater) {
-    const prevLists = listsRef.current;
-    const nextLists = sanitizeLists(updater(prevLists));
-    const seq = ++mutationSeqRef.current;
-
-    listsRef.current = nextLists;
-    setLists(nextLists);
-
-    if (!currentUser) return Promise.resolve();
-
-    const userDocRef = doc(db, 'users', currentUser.uid);
-    pendingWritesRef.current += 1;
-
-    const writePromise = writeChainRef.current
-      .catch(() => {})
-      .then(async () => {
-        await setDoc(userDocRef, {
-          lists: nextLists,
-          lastUpdated: Date.now()
-        }, { merge: true });
-      })
-      .catch((error) => {
-        if (mutationSeqRef.current === seq) {
-          listsRef.current = prevLists;
-          setLists(prevLists);
-        }
-        console.error('Error saving lists:', error);
-        throw error;
-      })
-      .finally(() => {
-        pendingWritesRef.current = Math.max(0, pendingWritesRef.current - 1);
-      });
-
-    writeChainRef.current = writePromise;
-    return writePromise;
-  }
+  }, [currentUser, applyRemote]);
 
   function saveLists(newLists) {
     return commitListsUpdate(() => newLists);
@@ -162,7 +128,7 @@ export function ListProvider({ children }) {
   }
 
   function addListItem(listId, text) {
-    const listExists = listsRef.current.some(l => l.id === listId);
+    const listExists = getValue().some(l => l.id === listId);
     if (!listExists) return Promise.reject(new Error('List not found'));
 
     const newItem = {
@@ -177,7 +143,7 @@ export function ListProvider({ children }) {
   }
 
   function updateListItem(listId, itemId, updates) {
-    const listExists = listsRef.current.some(l => l.id === listId);
+    const listExists = getValue().some(l => l.id === listId);
     if (!listExists) return Promise.reject(new Error('List not found'));
 
     return commitListsUpdate(prev =>
@@ -192,7 +158,7 @@ export function ListProvider({ children }) {
   }
 
   function toggleListItem(listId, itemId) {
-    const listExists = listsRef.current.some(l => l.id === listId);
+    const listExists = getValue().some(l => l.id === listId);
     if (!listExists) return Promise.reject(new Error('List not found'));
 
     return commitListsUpdate(prev =>
@@ -209,7 +175,7 @@ export function ListProvider({ children }) {
   }
 
   function deleteListItem(listId, itemId) {
-    const listExists = listsRef.current.some(l => l.id === listId);
+    const listExists = getValue().some(l => l.id === listId);
     if (!listExists) return Promise.reject(new Error('List not found'));
 
     return commitListsUpdate(prev =>

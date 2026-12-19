@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { render, screen, act } from '@testing-library/react';
 import { ListProvider, useLists } from '../../src/context/ListContext';
 import { AuthProvider } from '../../src/context/AuthContext';
@@ -177,5 +178,38 @@ describe('ListContext', () => {
     });
 
     expect(screen.getByText('Bread Updated')).toBeInTheDocument();
+  });
+
+  it('rolls the lists back and rejects when saving fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let ctx;
+    function Capture() {
+      const value = useLists();
+      useEffect(() => {
+        ctx = value;
+      });
+      return null;
+    }
+    render(
+      <AuthProvider>
+        <ListProvider>
+          <Capture />
+        </ListProvider>
+      </AuthProvider>
+    );
+    await act(async () => {});
+
+    firestore.setDoc.mockRejectedValueOnce(new Error('write failed'));
+    let caught;
+    await act(async () => {
+      try {
+        await ctx.addList('Groceries', 'checklist');
+      } catch (err) {
+        caught = err;
+      }
+    });
+
+    expect(caught?.message).toBe('write failed');
+    expect(ctx.lists).toHaveLength(0);
   });
 });
