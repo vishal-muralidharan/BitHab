@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { render, screen, act } from '@testing-library/react';
 import { GoalProvider, useGoals } from '../../src/context/GoalContext';
 import { AuthProvider } from '../../src/context/AuthContext';
@@ -149,5 +150,72 @@ describe('GoalContext', () => {
     expect(screen.getByText('Legacy Fitness Goal')).toBeInTheDocument();
     expect(screen.getByText('completed')).toBeInTheDocument();
     expect(screen.getByText('Morning run')).toBeInTheDocument();
+  });
+
+  describe('serialized writes', () => {
+    async function renderCapture() {
+      let ctx;
+      function Capture() {
+        const value = useGoals();
+        useEffect(() => {
+          ctx = value;
+        });
+        return null;
+      }
+      render(
+        <AuthProvider>
+          <GoalProvider>
+            <Capture />
+          </GoalProvider>
+        </AuthProvider>
+      );
+      await act(async () => {});
+      firestore.setDoc.mockClear();
+      return () => ctx;
+    }
+
+    it('keeps both changes when two are made in the same tick, in the last written payload', async () => {
+      const get = await renderCapture();
+
+      await act(async () => {
+        get().addGoal('First');
+        get().addGoal('Second');
+      });
+
+      const calls = firestore.setDoc.mock.calls;
+      expect(calls).toHaveLength(2);
+      const last = calls[calls.length - 1][1].goals;
+      expect(last.map(item => item.name)).toEqual(['First', 'Second']);
+      expect(get().goals.map(item => item.name)).toEqual(['First', 'Second']);
+    });
+
+    it('updates the screen before setDoc resolves', async () => {
+      const get = await renderCapture();
+      firestore.setDoc.mockImplementationOnce(() => new Promise(() => {}));
+
+      await act(async () => {
+        get().addGoal('Offline');
+      });
+
+      expect(get().goals.map(item => item.name)).toEqual(['Offline']);
+    });
+
+    it('rolls the change back and rejects when the write fails', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const get = await renderCapture();
+      firestore.setDoc.mockRejectedValueOnce(new Error('write failed'));
+
+      let caught;
+      await act(async () => {
+        try {
+          await get().addGoal('Doomed');
+        } catch (err) {
+          caught = err;
+        }
+      });
+
+      expect(caught?.message).toBe('write failed');
+      expect(get().goals).toHaveLength(0);
+    });
   });
 });

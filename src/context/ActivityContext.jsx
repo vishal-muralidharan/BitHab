@@ -4,6 +4,7 @@ import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
 import { useOnSignOut } from '../hooks/useOnSignOut';
 import { assertWithinLimit } from '../utils/docSize';
+import { useSerializedDocField } from '../hooks/useSerializedDocField';
 
 const ActivityContext = createContext();
 
@@ -13,15 +14,40 @@ export function useActivities() {
 
 export function ActivityProvider({ children }) {
   const { currentUser } = useAuth();
-  const [activities, setActivities] = useState([]);
-  const [focusLogs, setFocusLogs] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  // Writes one field of the user document; the size guard measures this one payload
+  const writeField = async (field, nextValue, errorLabel) => {
+    try {
+      const payload = {
+        [field]: nextValue,
+        lastUpdated: Date.now()
+      };
+      assertWithinLimit(payload);
+      await setDoc(doc(db, 'users', currentUser.uid), payload, { merge: true });
+    } catch (error) {
+      console.error(errorLabel, error);
+      throw error;
+    }
+  };
+
+  // Every change starts from the latest value, shows at once, and is written in order; a failed write rolls back
+  const { value: activities, mutate: commitActivitiesUpdate, applyRemote: applyRemoteActivities, reset: resetActivities } = useSerializedDocField({
+    initialValue: [],
+    sanitize: (raw) => (Array.isArray(raw) ? raw : []),
+    persist: currentUser ? (next) => writeField('activities', next, "Error saving activities:") : null
+  });
+  const { value: focusLogs, mutate: commitFocusLogsUpdate, applyRemote: applyRemoteFocusLogs, reset: resetFocusLogs } = useSerializedDocField({
+    initialValue: [],
+    sanitize: (raw) => (Array.isArray(raw) ? raw : []),
+    persist: currentUser ? (next) => writeField('focusLogs', next, "Error saving focus log:") : null
+  });
 
   // Load activities from Firebase with real-time onSnapshot listener
   // Nobody signed in: clear the state while rendering, not in an effect.
   useOnSignOut(currentUser, () => {
-    setActivities([]);
-    setFocusLogs([]);
+    resetActivities();
+    resetFocusLogs();
     setLoading(false);
   });
 
@@ -37,8 +63,8 @@ export function ActivityProvider({ children }) {
         const docSnap = await getDoc(userDocRef);
         if (isMounted && docSnap && docSnap.exists()) {
           const data = docSnap.data();
-          if (data.activities) setActivities(Array.isArray(data.activities) ? data.activities : []);
-          if (data.focusLogs) setFocusLogs(Array.isArray(data.focusLogs) ? data.focusLogs : []);
+          if (data.activities) applyRemoteActivities(data.activities);
+          if (data.focusLogs) applyRemoteFocusLogs(data.focusLogs);
         }
       } catch (error) {
         console.error("Error loading activities initial fetch:", error);
@@ -52,14 +78,8 @@ export function ActivityProvider({ children }) {
     const unsubscribe = onSnapshot(userDocRef, (docSnap) => {
       if (isMounted && docSnap && docSnap.exists()) {
         const data = docSnap.data();
-        if (data.activities) {
-          const nextActs = Array.isArray(data.activities) ? data.activities : [];
-          setActivities(prev => JSON.stringify(prev) === JSON.stringify(nextActs) ? prev : nextActs);
-        }
-        if (data.focusLogs) {
-          const nextLogs = Array.isArray(data.focusLogs) ? data.focusLogs : [];
-          setFocusLogs(prev => JSON.stringify(prev) === JSON.stringify(nextLogs) ? prev : nextLogs);
-        }
+        if (data.activities) applyRemoteActivities(data.activities);
+        if (data.focusLogs) applyRemoteFocusLogs(data.focusLogs);
       }
       if (isMounted) setLoading(false);
     }, (error) => {
@@ -71,31 +91,16 @@ export function ActivityProvider({ children }) {
       isMounted = false;
       if (typeof unsubscribe === 'function') unsubscribe();
     };
-  }, [currentUser]);
+  }, [currentUser, applyRemoteActivities, applyRemoteFocusLogs]);
 
   // Save activities to Firebase
-  async function saveActivities(newActivities) {
-    if (!currentUser) return;
-    
-    try {
-      const userDocRef = doc(db, 'users', currentUser.uid);
-      const payload = {
-        activities: newActivities,
-        lastUpdated: Date.now()
-      };
-      assertWithinLimit(payload);
-      await setDoc(userDocRef, payload, { merge: true });
-      
-      setActivities(newActivities);
-    } catch (error) {
-      console.error("Error saving activities:", error);
-      throw error;
-    }
+  function saveActivities(newActivities) {
+    return commitActivitiesUpdate(() => newActivities);
   }
 
   // Save focus logs to Firebase
-  async function logFocusSession(activityId, durationInSeconds) {
-    if (!currentUser) return;
+  function logFocusSession(activityId, durationInSeconds) {
+    if (!currentUser) return Promise.resolve();
     
     const newLog = {
       id: `focus-${Date.now()}`,
@@ -104,22 +109,7 @@ export function ActivityProvider({ children }) {
       timestamp: Date.now()
     };
     
-    const newFocusLogs = [...focusLogs, newLog];
-    
-    try {
-      const userDocRef = doc(db, 'users', currentUser.uid);
-      const payload = {
-        focusLogs: newFocusLogs,
-        lastUpdated: Date.now()
-      };
-      assertWithinLimit(payload);
-      await setDoc(userDocRef, payload, { merge: true });
-      
-      setFocusLogs(newFocusLogs);
-    } catch (error) {
-      console.error("Error saving focus log:", error);
-      throw error;
-    }
+    return commitFocusLogsUpdate(prev => [...prev, newLog]);
   }
 
   function addActivity(name) {
@@ -130,19 +120,17 @@ export function ActivityProvider({ children }) {
       createdAt: Date.now()
     };
     
-    return saveActivities([...activities, newActivity]);
+    return commitActivitiesUpdate(prev => [...prev, newActivity]);
   }
 
   function editActivity(activityId, newName) {
-    const updatedActivities = activities.map(a => 
+    return commitActivitiesUpdate(prev => prev.map(a => 
       a.id === activityId ? { ...a, name: newName } : a
-    );
-    return saveActivities(updatedActivities);
+    ));
   }
 
   function deleteActivity(activityId) {
-    const updatedActivities = activities.filter(a => a.id !== activityId);
-    return saveActivities(updatedActivities);
+    return commitActivitiesUpdate(prev => prev.filter(a => a.id !== activityId));
   }
 
   function addSubActivity(activityId, name, color = '#3B82F6') {
@@ -151,7 +139,7 @@ export function ActivityProvider({ children }) {
       name,
       color: color || '#3B82F6'
     };
-    const updatedActivities = activities.map(a => {
+    return commitActivitiesUpdate(prev => prev.map(a => {
       if (a.id === activityId) {
         return {
           ...a,
@@ -159,12 +147,11 @@ export function ActivityProvider({ children }) {
         };
       }
       return a;
-    });
-    return saveActivities(updatedActivities);
+    }));
   }
 
   function editSubActivity(activityId, subId, newName, newColor) {
-    const updatedActivities = activities.map(a => {
+    return commitActivitiesUpdate(prev => prev.map(a => {
       if (a.id === activityId) {
         return {
           ...a,
@@ -174,12 +161,11 @@ export function ActivityProvider({ children }) {
         };
       }
       return a;
-    });
-    return saveActivities(updatedActivities);
+    }));
   }
 
   function deleteSubActivity(activityId, subId) {
-    const updatedActivities = activities.map(a => {
+    return commitActivitiesUpdate(prev => prev.map(a => {
       if (a.id === activityId) {
         return {
           ...a,
@@ -187,8 +173,7 @@ export function ActivityProvider({ children }) {
         };
       }
       return a;
-    });
-    return saveActivities(updatedActivities);
+    }));
   }
 
   const value = {

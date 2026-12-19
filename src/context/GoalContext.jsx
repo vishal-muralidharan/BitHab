@@ -1,8 +1,9 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
 import { useOnSignOut } from '../hooks/useOnSignOut';
+import { useSerializedDocField } from '../hooks/useSerializedDocField';
 
 const GoalContext = createContext();
 
@@ -10,27 +11,46 @@ export function useGoals() {
   return useContext(GoalContext);
 }
 
+function normalizeGoals(rawGoals) {
+  if (!Array.isArray(rawGoals)) return [];
+  return rawGoals.map(g => ({
+    ...g,
+    name: g.name || g.title || 'Unnamed Goal',
+    title: g.title || g.name || 'Unnamed Goal',
+    completed: typeof g.completed === 'boolean' 
+      ? g.completed 
+      : (g.current !== undefined && g.target !== undefined && g.current >= g.target),
+    subgoals: Array.isArray(g.subgoals) ? g.subgoals : []
+  }));
+}
+
 export function GoalProvider({ children }) {
   const { currentUser } = useAuth();
-  const [goals, setGoals] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const normalizeGoals = useCallback((rawGoals) => {
-    if (!Array.isArray(rawGoals)) return [];
-    return rawGoals.map(g => ({
-      ...g,
-      name: g.name || g.title || 'Unnamed Goal',
-      title: g.title || g.name || 'Unnamed Goal',
-      completed: typeof g.completed === 'boolean' 
-        ? g.completed 
-        : (g.current !== undefined && g.target !== undefined && g.current >= g.target),
-      subgoals: Array.isArray(g.subgoals) ? g.subgoals : []
-    }));
-  }, []);
+  // Every change starts from the latest goals, shows at once, and is written in order; a failed write rolls back
+  const { value: goals, mutate: commitGoalsUpdate, applyRemote, reset } = useSerializedDocField({
+    initialValue: [],
+    sanitize: normalizeGoals,
+    persist: currentUser
+      ? async (nextGoals) => {
+          try {
+            await setDoc(doc(db, 'users', currentUser.uid), {
+              goals: nextGoals,
+              lastUpdated: Date.now(),
+              lastUpdatedBy: 'react_goals_page'
+            }, { merge: true });
+          } catch (error) {
+            console.error("Error saving goals:", error);
+            throw error;
+          }
+        }
+      : null
+  });
 
   // Nobody signed in: clear the state while rendering, not in an effect.
   useOnSignOut(currentUser, () => {
-    setGoals([]);
+    reset();
     setLoading(false);
   });
 
@@ -45,7 +65,7 @@ export function GoalProvider({ children }) {
       try {
         const docSnap = await getDoc(userDocRef);
         if (isMounted && docSnap && docSnap.exists() && docSnap.data().goals) {
-          setGoals(normalizeGoals(docSnap.data().goals));
+          applyRemote(docSnap.data().goals);
         }
       } catch (error) {
         console.error("Error loading goals initial fetch:", error);
@@ -58,8 +78,7 @@ export function GoalProvider({ children }) {
     // Real-time onSnapshot subscription for live updates without re-login
     const unsubscribe = onSnapshot(userDocRef, (docSnap) => {
       if (isMounted && docSnap && docSnap.exists() && docSnap.data().goals) {
-        const normalized = normalizeGoals(docSnap.data().goals);
-        setGoals(prev => JSON.stringify(prev) === JSON.stringify(normalized) ? prev : normalized);
+        applyRemote(docSnap.data().goals);
       }
       if (isMounted) setLoading(false);
     }, (error) => {
@@ -71,24 +90,10 @@ export function GoalProvider({ children }) {
       isMounted = false;
       if (typeof unsubscribe === 'function') unsubscribe();
     };
-  }, [currentUser, normalizeGoals]);
+  }, [currentUser, applyRemote]);
 
-  async function saveGoals(newGoals) {
-    if (!currentUser) return;
-    
-    try {
-      const userDocRef = doc(db, 'users', currentUser.uid);
-      await setDoc(userDocRef, {
-        goals: newGoals,
-        lastUpdated: Date.now(),
-        lastUpdatedBy: 'react_goals_page'
-      }, { merge: true });
-      
-      setGoals(newGoals);
-    } catch (error) {
-      console.error("Error saving goals:", error);
-      throw error;
-    }
+  function saveGoals(newGoals) {
+    return commitGoalsUpdate(() => newGoals);
   }
 
   function addGoal(name) {
@@ -101,21 +106,20 @@ export function GoalProvider({ children }) {
       createdAt: Date.now()
     };
     
-    return saveGoals([...goals, newGoal]);
+    return commitGoalsUpdate(prev => [...prev, newGoal]);
   }
 
   function toggleGoal(goalId) {
-    const updatedGoals = goals.map(g => {
+    return commitGoalsUpdate(prev => prev.map(g => {
       if (g.id === goalId) {
         return { ...g, completed: !g.completed };
       }
       return g;
-    });
-    return saveGoals(updatedGoals);
+    }));
   }
 
   function editGoal(goalId, newName, subgoals = null) {
-    const updatedGoals = goals.map(g => {
+    return commitGoalsUpdate(prev => prev.map(g => {
       if (g.id === goalId) {
         return {
           ...g,
@@ -125,13 +129,11 @@ export function GoalProvider({ children }) {
         };
       }
       return g;
-    });
-    return saveGoals(updatedGoals);
+    }));
   }
 
   function deleteGoal(goalId) {
-    const updatedGoals = goals.filter(g => g.id !== goalId);
-    return saveGoals(updatedGoals);
+    return commitGoalsUpdate(prev => prev.filter(g => g.id !== goalId));
   }
 
   function addSubgoal(goalId, subgoalName) {
@@ -141,7 +143,7 @@ export function GoalProvider({ children }) {
       completed: false,
       createdAt: Date.now()
     };
-    const updatedGoals = goals.map(g => {
+    return commitGoalsUpdate(prev => prev.map(g => {
       if (g.id === goalId) {
         return {
           ...g,
@@ -149,12 +151,11 @@ export function GoalProvider({ children }) {
         };
       }
       return g;
-    });
-    return saveGoals(updatedGoals);
+    }));
   }
 
   function toggleSubgoal(goalId, subgoalId) {
-    const updatedGoals = goals.map(g => {
+    return commitGoalsUpdate(prev => prev.map(g => {
       if (g.id === goalId) {
         const updatedSubs = (g.subgoals || []).map(sg => {
           if (sg.id === subgoalId) {
@@ -165,12 +166,11 @@ export function GoalProvider({ children }) {
         return { ...g, subgoals: updatedSubs };
       }
       return g;
-    });
-    return saveGoals(updatedGoals);
+    }));
   }
 
   function editSubgoal(goalId, subgoalId, newName) {
-    const updatedGoals = goals.map(g => {
+    return commitGoalsUpdate(prev => prev.map(g => {
       if (g.id === goalId) {
         const updatedSubs = (g.subgoals || []).map(sg => {
           if (sg.id === subgoalId) {
@@ -181,19 +181,17 @@ export function GoalProvider({ children }) {
         return { ...g, subgoals: updatedSubs };
       }
       return g;
-    });
-    return saveGoals(updatedGoals);
+    }));
   }
 
   function deleteSubgoal(goalId, subgoalId) {
-    const updatedGoals = goals.map(g => {
+    return commitGoalsUpdate(prev => prev.map(g => {
       if (g.id === goalId) {
         const updatedSubs = (g.subgoals || []).filter(sg => sg.id !== subgoalId);
         return { ...g, subgoals: updatedSubs };
       }
       return g;
-    });
-    return saveGoals(updatedGoals);
+    }));
   }
 
   const value = {

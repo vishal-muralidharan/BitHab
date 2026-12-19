@@ -130,4 +130,84 @@ describe('ActivityContext', () => {
     expect(firestore.setDoc).not.toHaveBeenCalled();
     expect(ctx.activities).toHaveLength(0);
   });
+
+  describe('serialized writes', () => {
+    async function renderCapture() {
+      let ctx;
+      function Capture() {
+        const value = useActivities();
+        useEffect(() => {
+          ctx = value;
+        });
+        return null;
+      }
+      render(
+        <AuthProvider>
+          <ActivityProvider>
+            <Capture />
+          </ActivityProvider>
+        </AuthProvider>
+      );
+      await act(async () => {});
+      firestore.setDoc.mockClear();
+      return () => ctx;
+    }
+
+    it('keeps both changes when two are made in the same tick, in the last written payload', async () => {
+      const get = await renderCapture();
+
+      await act(async () => {
+        get().addActivity('First');
+        get().addActivity('Second');
+      });
+
+      const calls = firestore.setDoc.mock.calls;
+      expect(calls).toHaveLength(2);
+      const last = calls[calls.length - 1][1].activities;
+      expect(last.map(item => item.name)).toEqual(['First', 'Second']);
+      expect(get().activities.map(item => item.name)).toEqual(['First', 'Second']);
+    });
+
+    it('updates the screen before setDoc resolves', async () => {
+      const get = await renderCapture();
+      firestore.setDoc.mockImplementationOnce(() => new Promise(() => {}));
+
+      await act(async () => {
+        get().addActivity('Offline');
+      });
+
+      expect(get().activities.map(item => item.name)).toEqual(['Offline']);
+    });
+
+    it('rolls the change back and rejects when the write fails', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const get = await renderCapture();
+      firestore.setDoc.mockRejectedValueOnce(new Error('write failed'));
+
+      let caught;
+      await act(async () => {
+        try {
+          await get().addActivity('Doomed');
+        } catch (err) {
+          caught = err;
+        }
+      });
+
+      expect(caught?.message).toBe('write failed');
+      expect(get().activities).toHaveLength(0);
+    });
+
+    it('keeps focus logs written in the same tick', async () => {
+      const get = await renderCapture();
+
+      await act(async () => {
+        get().logFocusSession('a1', 60);
+        get().logFocusSession('a1', 120);
+      });
+
+      const calls = firestore.setDoc.mock.calls;
+      expect(calls).toHaveLength(2);
+      expect(calls[calls.length - 1][1].focusLogs.map(l => l.duration)).toEqual([60, 120]);
+    });
+  });
 });
