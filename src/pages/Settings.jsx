@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
+import { useTheme, THEME_STORAGE_KEY } from '../context/ThemeContext';
 import { GoogleAuthProvider, EmailAuthProvider, reauthenticateWithPopup, reauthenticateWithCredential } from 'firebase/auth';
 import { deleteUserAccount } from '../api/user';
 import ConfirmModal from '../components/common/ConfirmModal';
@@ -58,7 +58,7 @@ export default function SettingsPage() {
 
     // Clear client state and redirect
     try {
-      window.localStorage.removeItem('bithab_theme_prefs');
+      window.localStorage.removeItem(THEME_STORAGE_KEY);
     } catch (e) {
       console.warn('Could not clear local theme preferences', e);
     }
