@@ -665,4 +665,27 @@ describe('Dashboard Page', () => {
       expect(screen.getByTestId('goals-page')).toBeInTheDocument();
     });
   });
+
+  it('shows an alert when toggling a goal fails to save', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const goals = [{ id: 'g1', name: 'Read a book', completed: false }];
+    getDoc.mockResolvedValue({ exists: () => true, data: () => ({ goals }) });
+    onSnapshot.mockImplementation((_ref, callback) => {
+      callback({ exists: () => true, data: () => ({ goals }) });
+      return vi.fn();
+    });
+
+    renderDashboard();
+    await act(async () => {});
+
+    setDoc.mockRejectedValueOnce(new Error('write failed'));
+    await act(async () => {
+      screen.getByTitle('Click to mark as completed').click();
+    });
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not update the goal. Please try again.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss error' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
 });
