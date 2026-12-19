@@ -6,6 +6,7 @@ import { useNotes } from '../context/NoteContext';
 import { useReminders } from '../context/ReminderContext';
 import { useSchedule } from '../context/ScheduleContext';
 import { useNow } from '../hooks/useNow';
+import { useAsyncAction } from '../hooks/useAsyncAction';
 
 /**
  * Returns true when an element's content vertically overflows its visible box.
@@ -21,6 +22,7 @@ export default function Dashboard() {
   const { notes, addNote, updateNote } = useNotes();
   const { reminders, loading: remindersLoading } = useReminders();
   const { schedules, logs, skipped, toggleActivityLog } = useSchedule();
+  const { run, error: actionError, clearError } = useAsyncAction();
 
   // Today reference
   const today = useNow();
@@ -183,10 +185,10 @@ export default function Dashboard() {
     const existing = currentDailyNote;
     if (existing) {
       if (draft !== existing.content) {
-        await updateNote(existing.id, { content: draft });
+        await run(() => updateNote(existing.id, { content: draft }), 'Could not save the note. Please try again.');
       }
     } else if (draft && draft.trim()) {
-      await addNote(effectiveNoteDate, draft.trim(), 'daily');
+      await run(() => addNote(effectiveNoteDate, draft.trim(), 'daily'), 'Could not save the note. Please try again.');
     }
   };
 
@@ -627,6 +629,22 @@ export default function Dashboard() {
 
   return (
     <div className={`main-layout ${hasExpandedInteraction ? 'expanded-active' : ''}`}>
+      {actionError && (
+        <div style={{ position: 'fixed', top: '4.5rem', left: '50%', transform: 'translateX(-50%)', zIndex: 2000, maxWidth: '90%' }}>
+          <div className="lists-error-alert" role="alert">
+            <i className="fas fa-exclamation-circle" aria-hidden="true"></i>
+            <span>{actionError}</span>
+            <button
+              type="button"
+              className="lists-error-dismiss"
+              aria-label="Dismiss error"
+              onClick={clearError}
+            >
+              <i className="fas fa-times" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+      )}
       {/* Left Column: Activities and Notes */}
       <div className="left-column">
         {/* Activities Component */}
@@ -735,7 +753,7 @@ export default function Dashboard() {
                                       title={isSubScheduled ? 'Scheduled for this date' : undefined}
                                       onClick={(e) => {
                                         e.stopPropagation();
-                                        toggleActivityLog(sub.id, selectedDateStr);
+                                        run(() => toggleActivityLog(sub.id, selectedDateStr), 'Could not update the activity. Please try again.');
                                       }}
                                       style={{
                                         cursor: 'pointer',
@@ -769,7 +787,7 @@ export default function Dashboard() {
                                 title={isParentScheduled ? 'Scheduled for this date' : undefined}
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  toggleActivityLog(activity.id, selectedDateStr);
+                                  run(() => toggleActivityLog(activity.id, selectedDateStr), 'Could not update the activity. Please try again.');
                                 }}
                                 style={{
                                   cursor: 'pointer',
@@ -952,7 +970,7 @@ export default function Dashboard() {
                     aria-pressed={Boolean(goal.completed)}
                     onClick={(e) => {
                       e.stopPropagation();
-                      toggleGoal(goal.id);
+                      run(() => toggleGoal(goal.id), 'Could not update the goal. Please try again.');
                     }}
                     title={goal.completed ? "Click to mark as pending" : "Click to mark as completed"}
                   >
