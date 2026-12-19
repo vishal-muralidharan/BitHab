@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { render, screen, act } from '@testing-library/react';
 import { ListProvider, useLists } from '../../src/context/ListContext';
 import { AuthProvider } from '../../src/context/AuthContext';
@@ -183,7 +184,10 @@ describe('ListContext', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     let ctx;
     function Capture() {
-      ctx = useLists();
+      const value = useLists();
+      useEffect(() => {
+        ctx = value;
+      });
       return null;
     }
     render(
