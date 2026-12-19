@@ -150,7 +150,8 @@ export function useTheme() {
     return useContext(ThemeContext);
 }
 
-const STORAGE_KEY = 'bithab-theme-preferences';
+// The one localStorage key that holds the theme cache; Settings clears it when the account is deleted
+export const THEME_STORAGE_KEY = 'bithab-theme-preferences';
 
 function hexToRgbString(color) {
     if (typeof color !== 'string') return null;
@@ -175,7 +176,7 @@ export function ThemeProvider({ children }) {
     // Default fallback
     const [currentTheme, setCurrentTheme] = useState(() => {
         try {
-            const cached = window.localStorage.getItem(STORAGE_KEY);
+            const cached = window.localStorage.getItem(THEME_STORAGE_KEY);
             if (cached) {
                 const parsed = JSON.parse(cached);
                 if (parsed.currentTheme && THEMES[parsed.currentTheme]) {
@@ -190,7 +191,7 @@ export function ThemeProvider({ children }) {
 
     const [isDarkMode, setIsDarkMode] = useState(() => {
         try {
-            const cached = window.localStorage.getItem(STORAGE_KEY);
+            const cached = window.localStorage.getItem(THEME_STORAGE_KEY);
             if (cached) {
                 const parsed = JSON.parse(cached);
                 if (typeof parsed.isDarkMode === 'boolean') {
@@ -257,6 +258,17 @@ export function ThemeProvider({ children }) {
         };
     }, [currentUser]);
 
+    // Cache the choice locally. Only a change of theme or mode writes it, not a sign-in or sign-out,
+    // so a cache cleared on account deletion stays cleared.
+    useEffect(() => {
+        if (!THEMES[currentTheme]) return;
+        window.localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify({
+            currentTheme,
+            isDarkMode,
+            updatedAt: Date.now()
+        }));
+    }, [currentTheme, isDarkMode]);
+
     // Apply CSS whenever theme changes
     useEffect(() => {
         const theme = THEMES[currentTheme];
@@ -282,13 +294,6 @@ export function ThemeProvider({ children }) {
         
         document.body.classList.remove('dark', 'light-mode');
         document.body.classList.add(isDarkMode ? 'dark' : 'light-mode');
-
-        // Persist locally
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
-            currentTheme,
-            isDarkMode,
-            updatedAt: Date.now()
-        }));
 
         // Sync back to Firebase only when explicitly triggered by user action
         if (currentUser && isUserActionRef.current) {

@@ -1,5 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '../utils/test-utils';
 import SettingsPage from '../../src/pages/Settings';
+import { THEME_STORAGE_KEY } from '../../src/context/ThemeContext';
 import * as userApi from '../../src/api/user';
 import * as firebaseAuth from 'firebase/auth';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -73,6 +74,36 @@ describe('Settings Page', () => {
     fireEvent.click(deleteConfirmBtn);
 
     expect(userApi.deleteUserAccount).toHaveBeenCalled();
+  });
+
+  describe('local theme cache on account deletion', () => {
+    function confirmDeletion() {
+      render(<SettingsPage />, { route: '/settings' });
+      fireEvent.click(screen.getByRole('button', { name: /Delete Account/i }));
+      fireEvent.change(screen.getByPlaceholderText('Type DELETE to confirm'), { target: { value: 'DELETE' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Delete My Account' }));
+    }
+
+    it('removes the theme cache key after a successful delete', async () => {
+      window.localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify({ theme: 'oceanic-depths', isDarkMode: true }));
+
+      confirmDeletion();
+
+      await waitFor(() => expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBeNull());
+    });
+
+    it('keeps the theme cache key when the delete fails', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      window.localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify({ theme: 'oceanic-depths', isDarkMode: true }));
+      userApi.deleteUserAccount.mockRejectedValueOnce(new Error('server down'));
+
+      confirmDeletion();
+
+      await waitFor(() => expect(userApi.deleteUserAccount).toHaveBeenCalled());
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Delete My Account' })).not.toBeDisabled());
+      expect(window.localStorage.getItem(THEME_STORAGE_KEY)).not.toBeNull();
+      window.localStorage.removeItem(THEME_STORAGE_KEY);
+    });
   });
 
   describe('recent sign-in required to delete the account', () => {

@@ -2,6 +2,7 @@ import { render, screen, act } from '@testing-library/react';
 import { ThemeProvider, useTheme } from '../../src/context/ThemeContext';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import * as firebaseAuth from 'firebase/auth';
 
 function ThemeConsumer() {
   const { currentTheme, isDarkMode, toggleDarkMode, setTheme, themes } = useTheme();
@@ -77,5 +78,32 @@ describe('ThemeContext', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('evergreen-forest');
     const stored = JSON.parse(localStorage.getItem('bithab-theme-preferences'));
     expect(stored.currentTheme).toBe('evergreen-forest');
+  });
+
+  it('does not write the theme cache again when the user signs out, so a cleared cache stays cleared', async () => {
+    let authCallback;
+    vi.spyOn(firebaseAuth, 'onAuthStateChanged').mockImplementationOnce((auth, cb) => {
+      authCallback = cb;
+      cb({ uid: 'test-user-123', email: 'test@bithab.local' });
+      return vi.fn();
+    });
+
+    render(
+      <AuthProvider>
+        <ThemeProvider>
+          <ThemeConsumer />
+        </ThemeProvider>
+      </AuthProvider>
+    );
+    await act(async () => {});
+    expect(localStorage.getItem('bithab-theme-preferences')).not.toBeNull();
+
+    // Account deletion clears the cache, then the user is signed out
+    localStorage.removeItem('bithab-theme-preferences');
+    await act(async () => {
+      authCallback(null);
+    });
+
+    expect(localStorage.getItem('bithab-theme-preferences')).toBeNull();
   });
 });
