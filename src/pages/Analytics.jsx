@@ -11,6 +11,11 @@ export default function Analytics() {
   const { goals } = useGoals();
 
   const [sessions, setSessions] = useState([]);
+  // 'loading' | 'ready' | 'error': a failed query must not look like "no data yet"
+  const [status, setStatus] = useState('loading');
+
+  // Bumped by the Retry button to read the sessions again
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     async function loadSessions() {
@@ -27,13 +32,20 @@ export default function Analytics() {
           loaded.push({ id: docSnap.id, ...docSnap.data() });
         });
         setSessions(loaded);
+        setStatus('ready');
       } catch (err) {
         console.error('Failed to load focus sessions for analytics:', err);
+        setStatus('error');
       }
     }
 
     loadSessions();
-  }, [currentUser]);
+  }, [currentUser, reloadKey]);
+
+  const retryLoad = () => {
+    setStatus('loading');
+    setReloadKey(key => key + 1);
+  };
 
   // Calculate current week (Monday to Sunday)
   const now = useNow();
@@ -151,7 +163,18 @@ export default function Analytics() {
             <h3>Focus Analytics</h3>
           </div>
           <div className="analytics-content" style={{ background: 'transparent', border: 'none', padding: 0, maxHeight: 'none' }}>
-            
+            {status === 'loading' && (
+              <div className="no-data" role="status">Loading...</div>
+            )}
+            {status === 'error' && (
+              <div className="lists-error-alert" role="alert">
+                <i className="fas fa-exclamation-circle" aria-hidden="true"></i>
+                <span>Could not load your focus sessions. Your data is not lost.</span>
+                <button type="button" className="lists-error-dismiss" onClick={retryLoad}>Retry</button>
+              </div>
+            )}
+            {status === 'ready' && (
+            <>
             {/* Week Chart */}
             <div className="analytics-section">
               <h4>This Week</h4>
@@ -243,6 +266,8 @@ export default function Analytics() {
                 </div>
               </div>
             </div>
+            </>
+            )}
 
           </div>
         </div>
