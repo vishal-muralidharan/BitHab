@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { render, screen, act } from '@testing-library/react';
 import {
   ScheduleProvider,
@@ -325,7 +326,10 @@ describe('ScheduleContext', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     let ctx;
     function Capture() {
-      ctx = useSchedule();
+      const value = useSchedule();
+      useEffect(() => {
+        ctx = value;
+      });
       return null;
     }
     render(

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { render, screen, act } from '@testing-library/react';
 import { NoteProvider, useNotes } from '../../src/context/NoteContext';
 import { AuthProvider } from '../../src/context/AuthContext';
@@ -261,7 +262,10 @@ describe('NoteContext', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     let ctx;
     function Capture() {
-      ctx = useNotes();
+      const value = useNotes();
+      useEffect(() => {
+        ctx = value;
+      });
       return null;
     }
     render(
