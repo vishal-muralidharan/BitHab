@@ -7,8 +7,11 @@
   --surface-color: #131920;
   --accent-color: #58A6FF;
   --accent-primary-rgb: 88, 166, 255;
+  --primary-color-rgb: var(--accent-primary-rgb);
   --text-primary: #B8D4F1;
   --text-secondary: #7A99B8;
+  --text-muted: var(--text-secondary);
+  --text-tertiary: var(--text-secondary);
   --border-color: #2D3845;
   
   /* Additional theme variables */
@@ -22,6 +25,9 @@
   --bg-secondary: var(--surface-color);
   --accent-primary: var(--accent-color);
   --accent-secondary: var(--secondary-color);
+  --accent-hover: var(--accent-secondary);
+  --primary-hover: var(--accent-secondary);
+  --bg-tertiary: color-mix(in srgb, var(--text-primary) 8%, var(--bg-secondary));
   --header-bg: var(--surface-color);
   --bg-hover: rgba(255, 255, 255, 0.05);
   --danger-color: var(--error-color);
