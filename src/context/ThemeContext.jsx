@@ -258,6 +258,17 @@ export function ThemeProvider({ children }) {
         };
     }, [currentUser]);
 
+    // Cache the choice locally. Only a change of theme or mode writes it, not a sign-in or sign-out,
+    // so a cache cleared on account deletion stays cleared.
+    useEffect(() => {
+        if (!THEMES[currentTheme]) return;
+        window.localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify({
+            currentTheme,
+            isDarkMode,
+            updatedAt: Date.now()
+        }));
+    }, [currentTheme, isDarkMode]);
+
     // Apply CSS whenever theme changes
     useEffect(() => {
         const theme = THEMES[currentTheme];
@@ -283,13 +294,6 @@ export function ThemeProvider({ children }) {
         
         document.body.classList.remove('dark', 'light-mode');
         document.body.classList.add(isDarkMode ? 'dark' : 'light-mode');
-
-        // Persist locally
-        window.localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify({
-            currentTheme,
-            isDarkMode,
-            updatedAt: Date.now()
-        }));
 
         // Sync back to Firebase only when explicitly triggered by user action
         if (currentUser && isUserActionRef.current) {
