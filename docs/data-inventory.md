@@ -9,7 +9,7 @@ This document defines the exhaustive inventory of all personal and application d
 | Category | Storage Path | Field Details | Purpose | Retention |
 | :--- | :--- | :--- | :--- | :--- |
 | **Authentication & Profile** | Firebase Auth & `/users/{userId}` | `uid`, `email`, `displayName`, `photoURL`, `providerId`<br>• `agreed_to_terms` (boolean)<br>• `agreed_to_terms_at` (timestamp)<br>• `terms_version` (string) | Account creation, authentication, session security, affirmative legal consent | Retained until user deletes account |
-| **Preferences & Theme** | `/users/{userId}` & `localStorage` (`bithab_theme_prefs`) | • `theme` (string, e.g. `'oceanic-depths'`)<br>• `isDarkMode` (boolean)<br>• `lastUpdated` (number) | UI appearance, dark/light mode persistence | Retained until user deletes account |
+| **Preferences & Theme** | `/users/{userId}` & `localStorage` (`bithab-theme-preferences`) | • `theme` (string, e.g. `'oceanic-depths'`)<br>• `isDarkMode` (boolean)<br>• `lastUpdated` (number) | UI appearance, dark/light mode persistence | Retained until user deletes account |
 | **Activities & Habits** | `/users/{userId}` (`activities`) | Array of activities:<br>• `id` (string)<br>• `name` (string)<br>• `subActivities` (`id`, `name`, `color` hex) | Habit catalog and custom subcategory tracking | Retained until user deletes account or item |
 | **Goals & Milestones** | `/users/{userId}` (`goals`) | Array of goals:<br>• `id` (string)<br>• `name` / legacy `title` (string)<br>• `completed` (boolean)<br>• `subgoals` (`id`, `name`, `completed`) | Goal management and task breakdown | Retained until user deletes account or item |
 | **Reminders** | `/users/{userId}` (`reminders`) | Array of reminders:<br>• `id` (string)<br>• `text` (string)<br>• `date` ("YYYY-MM-DD")<br>• `time` ("HH:mm")<br>• `completed` (boolean)<br>• `createdAt` (number) | In-app schedule reminders (no external push/email) | Retained until user deletes account or item |
@@ -27,7 +27,7 @@ This document defines the exhaustive inventory of all personal and application d
   2. **Netlify:** Hosts web application static assets and executes serverless API functions (`delete-account`).
 - **No Third-Party Analytics / Tracking:** BitHab does not use Google Analytics, cookies for marketing, tracking pixels, or third-party advertising SDKs.
 - **In-App Reminders:** All reminders operate purely in-app through Firestore listeners; no external push notifications, emails, or SMS messages are dispatched.
-- **Client Storage:** `localStorage` is used solely for the active visual theme (`bithab_theme_prefs`).
+- **Client Storage:** `localStorage` is used solely for the active visual theme (`bithab-theme-preferences`).
 
 ---
 
