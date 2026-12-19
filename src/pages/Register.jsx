@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { friendlyAuthError } from '../utils/authErrors';
+import { CURRENT_TERMS_VERSION } from '../config/legal';
 
 export default function Register() {
   const [email, setEmail] = useState('');
@@ -39,7 +40,7 @@ export default function Register() {
     try {
       setError('');
       setLoading(true);
-      await signup(email, password, { agreedToTerms: true, termsVersion: '2026-10-24' });
+      await signup(email, password, { agreedToTerms: true, termsVersion: CURRENT_TERMS_VERSION });
       navigate('/');
     } catch (err) {
       setError(friendlyAuthError(err?.code));
@@ -53,7 +54,7 @@ export default function Register() {
       setLoading(true);
       const res = await signInWithGoogle();
       if (agreeTerms && res?.user && acceptTerms) {
-        await acceptTerms('2026-10-24');
+        await acceptTerms(CURRENT_TERMS_VERSION);
       }
       navigate('/');
     } catch (err) {
