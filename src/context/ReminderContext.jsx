@@ -1,8 +1,9 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
 import { useOnSignOut } from '../hooks/useOnSignOut';
+import { useSerializedDocField } from '../hooks/useSerializedDocField';
 
 const ReminderContext = createContext();
 
@@ -10,26 +11,45 @@ export function useReminders() {
   return useContext(ReminderContext);
 }
 
+function normalizeReminders(rawReminders) {
+  if (!Array.isArray(rawReminders)) return [];
+  const todayStr = new Date().toISOString().split('T')[0];
+  return rawReminders.map(r => ({
+    ...r,
+    text: r.text || '',
+    date: r.date || todayStr,
+    time: r.time || '09:00',
+    completed: !!r.completed
+  }));
+}
+
 export function ReminderProvider({ children }) {
   const { currentUser } = useAuth();
-  const [reminders, setReminders] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const normalizeReminders = useCallback((rawReminders) => {
-    if (!Array.isArray(rawReminders)) return [];
-    const todayStr = new Date().toISOString().split('T')[0];
-    return rawReminders.map(r => ({
-      ...r,
-      text: r.text || '',
-      date: r.date || todayStr,
-      time: r.time || '09:00',
-      completed: !!r.completed
-    }));
-  }, []);
+  // Every change starts from the latest reminders, shows at once, and is written in order; a failed write rolls back
+  const { value: reminders, mutate: commitRemindersUpdate, applyRemote, reset } = useSerializedDocField({
+    initialValue: [],
+    sanitize: normalizeReminders,
+    persist: currentUser
+      ? async (nextReminders) => {
+          try {
+            await setDoc(doc(db, 'users', currentUser.uid), {
+              reminders: nextReminders,
+              lastUpdated: Date.now(),
+              lastUpdatedBy: 'react_reminders_page'
+            }, { merge: true });
+          } catch (error) {
+            console.error("Error saving reminders:", error);
+            throw error;
+          }
+        }
+      : null
+  });
 
   // Nobody signed in: clear the state while rendering, not in an effect.
   useOnSignOut(currentUser, () => {
-    setReminders([]);
+    reset();
     setLoading(false);
   });
 
@@ -44,7 +64,7 @@ export function ReminderProvider({ children }) {
       try {
         const docSnap = await getDoc(userDocRef);
         if (isMounted && docSnap && docSnap.exists() && docSnap.data().reminders) {
-          setReminders(normalizeReminders(docSnap.data().reminders));
+          applyRemote(docSnap.data().reminders);
         }
       } catch (error) {
         console.error("Error loading reminders initial fetch:", error);
@@ -57,8 +77,7 @@ export function ReminderProvider({ children }) {
     // Real-time onSnapshot subscription
     const unsubscribe = onSnapshot(userDocRef, (docSnap) => {
       if (isMounted && docSnap && docSnap.exists() && docSnap.data().reminders) {
-        const normalized = normalizeReminders(docSnap.data().reminders);
-        setReminders(prev => JSON.stringify(prev) === JSON.stringify(normalized) ? prev : normalized);
+        applyRemote(docSnap.data().reminders);
       }
       if (isMounted) setLoading(false);
     }, (error) => {
@@ -70,24 +89,10 @@ export function ReminderProvider({ children }) {
       isMounted = false;
       if (typeof unsubscribe === 'function') unsubscribe();
     };
-  }, [currentUser, normalizeReminders]);
+  }, [currentUser, applyRemote]);
 
-  async function saveReminders(newReminders) {
-    if (!currentUser) return;
-    
-    try {
-      const userDocRef = doc(db, 'users', currentUser.uid);
-      await setDoc(userDocRef, {
-        reminders: newReminders,
-        lastUpdated: Date.now(),
-        lastUpdatedBy: 'react_reminders_page'
-      }, { merge: true });
-      
-      setReminders(newReminders);
-    } catch (error) {
-      console.error("Error saving reminders:", error);
-      throw error;
-    }
+  function saveReminders(newReminders) {
+    return commitRemindersUpdate(() => newReminders);
   }
 
   function addReminder(text, date, time) {
@@ -104,11 +109,11 @@ export function ReminderProvider({ children }) {
       createdAt: Date.now()
     };
     
-    return saveReminders([...reminders, newReminder]);
+    return commitRemindersUpdate(prev => [...prev, newReminder]);
   }
 
   function editReminder(reminderId, newText, newDate, newTime) {
-    const updatedReminders = reminders.map(r => {
+    return commitRemindersUpdate(prev => prev.map(r => {
       if (r.id === reminderId) {
         return {
           ...r,
@@ -118,23 +123,20 @@ export function ReminderProvider({ children }) {
         };
       }
       return r;
-    });
-    return saveReminders(updatedReminders);
+    }));
   }
 
   function toggleCompleted(reminderId) {
-    const updatedReminders = reminders.map(r => {
+    return commitRemindersUpdate(prev => prev.map(r => {
       if (r.id === reminderId) {
         return { ...r, completed: !r.completed };
       }
       return r;
-    });
-    return saveReminders(updatedReminders);
+    }));
   }
 
   function deleteReminder(reminderId) {
-    const updatedReminders = reminders.filter(r => r.id !== reminderId);
-    return saveReminders(updatedReminders);
+    return commitRemindersUpdate(prev => prev.filter(r => r.id !== reminderId));
   }
 
   const value = {
