@@ -132,6 +132,88 @@ describe('Auth Pages (Login and Register)', () => {
     });
   });
 
+  describe('Login password reset', () => {
+    function renderLogin() {
+      vi.spyOn(auth, 'onAuthStateChanged').mockImplementation((_auth, cb) => {
+        cb(null);
+        return vi.fn();
+      });
+      return render(
+        <MemoryRouter initialEntries={['/login']}>
+          <AuthProvider>
+            <ThemeProvider>
+              <Routes>
+                <Route path="/login" element={<Login />} />
+              </Routes>
+            </ThemeProvider>
+          </AuthProvider>
+        </MemoryRouter>
+      );
+    }
+
+    function typeEmail(value) {
+      fireEvent.change(screen.getByPlaceholderText('Email'), { target: { value } });
+    }
+
+    async function clickForgot() {
+      await act(async () => {
+        screen.getByRole('button', { name: 'Forgot your password?' }).click();
+      });
+    }
+
+    it('has no placeholder link and sends a reset email with a neutral confirmation', async () => {
+      const send = vi.spyOn(auth, 'sendPasswordResetEmail').mockResolvedValueOnce(undefined);
+      renderLogin();
+      expect(document.querySelector('a[href="#"]')).toBeNull();
+
+      typeEmail('user@example.com');
+      await clickForgot();
+
+      expect(send).toHaveBeenCalledWith(expect.anything(), 'user@example.com');
+      expect(screen.getByRole('status')).toHaveTextContent('If an account exists for that email, a password reset email was sent.');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('shows the same confirmation when no account exists for the email', async () => {
+      vi.spyOn(auth, 'sendPasswordResetEmail').mockRejectedValueOnce(
+        Object.assign(new Error('Firebase: Error (auth/user-not-found).'), { code: 'auth/user-not-found' })
+      );
+      renderLogin();
+
+      typeEmail('nobody@example.com');
+      await clickForgot();
+
+      expect(screen.getByRole('status')).toHaveTextContent('If an account exists for that email, a password reset email was sent.');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('asks for an email first and does not call Firebase when the field is empty', async () => {
+      const send = vi.spyOn(auth, 'sendPasswordResetEmail').mockResolvedValue(undefined);
+      send.mockClear();
+      renderLogin();
+
+      await clickForgot();
+
+      expect(screen.getByRole('alert')).toHaveTextContent('Enter your email address above');
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it('shows a friendly alert for an invalid email and for other failures', async () => {
+      const send = vi.spyOn(auth, 'sendPasswordResetEmail');
+      send.mockRejectedValueOnce(Object.assign(new Error('bad'), { code: 'auth/invalid-email' }));
+      renderLogin();
+
+      typeEmail('not-an-email');
+      await clickForgot();
+      expect(screen.getByRole('alert')).toHaveTextContent('Enter a valid email address.');
+
+      send.mockRejectedValueOnce(Object.assign(new Error('slow down'), { code: 'auth/too-many-requests' }));
+      await clickForgot();
+      expect(screen.getByRole('alert')).toHaveTextContent('Too many attempts. Please wait a moment and try again.');
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+  });
+
   describe('Register', () => {
     it('validates matching passwords before calling signup', async () => {
       vi.spyOn(auth, 'onAuthStateChanged').mockImplementation((_auth, cb) => {
