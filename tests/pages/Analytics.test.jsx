@@ -74,4 +74,62 @@ describe('Analytics Page', () => {
     expect(screen.getByText('No active goals')).toBeInTheDocument();
     expect(screen.getByText('0.0h')).toBeInTheDocument();
   });
+
+  describe('loading and error states', () => {
+    function renderAnalytics() {
+      return render(
+        <MemoryRouter initialEntries={['/analytics']}>
+          <AuthProvider>
+            <GoalProvider>
+              <Analytics />
+            </GoalProvider>
+          </AuthProvider>
+        </MemoryRouter>
+      );
+    }
+
+    it('shows a Loading row until the sessions arrive', async () => {
+      let release;
+      vi.spyOn(firestore, 'getDocs').mockReturnValueOnce(new Promise((resolve) => {
+        release = () => resolve({ forEach: () => {} });
+      }));
+
+      renderAnalytics();
+      await act(async () => {});
+
+      expect(screen.getByRole('status')).toHaveTextContent('Loading...');
+      expect(screen.queryByRole('heading', { level: 4, name: 'This Week' })).not.toBeInTheDocument();
+
+      await act(async () => {
+        release();
+      });
+
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 4, name: 'This Week' })).toBeInTheDocument();
+    });
+
+    it('shows an alert with Retry, not "No data available", when the query fails, and recovers on Retry', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const todayStr = new Date().toISOString().split('T')[0];
+      const getDocs = vi.spyOn(firestore, 'getDocs');
+      getDocs.mockRejectedValueOnce(new Error('query failed'));
+
+      renderAnalytics();
+      await act(async () => {});
+
+      expect(screen.getByRole('alert')).toHaveTextContent('Could not load your focus sessions');
+      expect(screen.queryByText('No data available')).not.toBeInTheDocument();
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+      getDocs.mockResolvedValueOnce({
+        forEach: (cb) => cb({ id: 's1', data: () => ({ date: todayStr, duration: 45, subject: 'Math' }) })
+      });
+      await act(async () => {
+        screen.getByRole('button', { name: 'Retry' }).click();
+      });
+
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.getByText('Math')).toBeInTheDocument();
+    });
+  });
 });

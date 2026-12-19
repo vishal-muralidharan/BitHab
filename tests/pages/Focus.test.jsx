@@ -150,4 +150,64 @@ describe('Focus Page', () => {
     });
     expect(screen.getByTestId('deep-focus-page')).toBeInTheDocument();
   });
+
+  describe('loading and error states', () => {
+    const consent = { exists: () => false, data: () => ({ agreed_to_terms: true }) };
+
+    function renderFocus() {
+      return render(
+        <MemoryRouter initialEntries={['/focus']}>
+          <AuthProvider>
+            <Focus />
+          </AuthProvider>
+        </MemoryRouter>
+      );
+    }
+
+    it('shows an alert with Retry when the focus data cannot be read, does not save over it, and recovers on Retry', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      // The first read is the sign-in consent check, the second one is the focus data
+      getDoc.mockResolvedValueOnce(consent).mockRejectedValueOnce(new Error('read failed'));
+
+      renderFocus();
+      await act(async () => {});
+
+      expect(screen.getByRole('alert')).toHaveTextContent('Could not load your focus data');
+
+      // Editing while the read has failed must not replace the stored lists
+      setDoc.mockClear();
+      fireEvent.change(screen.getByPlaceholderText('Enter your subject'), { target: { value: 'Chemistry' } });
+      await act(async () => {
+        screen.getByRole('button', { name: 'Add subject' }).click();
+      });
+      expect(setDoc).not.toHaveBeenCalled();
+
+      getDoc.mockResolvedValueOnce({
+        exists: () => true,
+        data: () => ({ focusData: { subjects: ['Physics'], tasks: [], completedTasks: {} } })
+      });
+      await act(async () => {
+        screen.getByRole('button', { name: 'Retry' }).click();
+      });
+
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.getByText('Physics')).toBeInTheDocument();
+    });
+
+    it('shows a Loading row until the focus data has been read', async () => {
+      let release;
+      getDoc.mockResolvedValueOnce(consent).mockReturnValueOnce(new Promise((resolve) => {
+        release = () => resolve({ exists: () => false, data: () => ({}) });
+      }));
+
+      renderFocus();
+      await act(async () => {});
+      expect(screen.getByRole('status')).toHaveTextContent('Loading...');
+
+      await act(async () => {
+        release();
+      });
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+  });
 });
