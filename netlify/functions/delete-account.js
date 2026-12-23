@@ -1,5 +1,34 @@
 import admin from 'firebase-admin';
 
+const REQUIRED_KEYS = ['project_id', 'client_email', 'private_key'];
+
+/**
+ * Read and check the service account from FIREBASE_SERVICE_ACCOUNT.
+ * The messages name variables and keys only, never any part of the value.
+ */
+function readServiceAccount() {
+  let raw = process.env.FIREBASE_SERVICE_ACCOUNT;
+
+  // The old name still works for one release
+  if (!raw && process.env.FIREBASE_SERVICE_ACCOUNT_KEY) {
+    console.warn('FIREBASE_SERVICE_ACCOUNT_KEY is deprecated and stops working in the next release: rename it to FIREBASE_SERVICE_ACCOUNT');
+    raw = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
+  }
+
+  if (!raw) {
+    throw new Error('FIREBASE_SERVICE_ACCOUNT is not set');
+  }
+
+  const serviceAccount = JSON.parse(raw);
+  const missing = REQUIRED_KEYS.filter(key => typeof serviceAccount?.[key] !== 'string' || !serviceAccount[key]);
+  if (missing.length > 0) {
+    console.error(`FIREBASE_SERVICE_ACCOUNT is missing: ${missing.join(', ')}`);
+    throw new Error('FIREBASE_SERVICE_ACCOUNT is incomplete');
+  }
+
+  return serviceAccount;
+}
+
 /**
  * Initialize Firebase Admin SDK using Netlify environment credentials.
  * Throws when the credentials are missing or invalid: there is no fallback to default credentials.
@@ -9,18 +38,8 @@ function getFirebaseAdmin() {
     return admin.app();
   }
 
-  const serviceAccountRaw = process.env.FIREBASE_SERVICE_ACCOUNT || process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
-
-  if (!serviceAccountRaw) {
-    throw new Error('FIREBASE_SERVICE_ACCOUNT is not set');
-  }
-
-  const serviceAccount = typeof serviceAccountRaw === 'string'
-    ? JSON.parse(serviceAccountRaw)
-    : serviceAccountRaw;
-
   return admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount)
+    credential: admin.credential.cert(readServiceAccount())
   });
 }
 
