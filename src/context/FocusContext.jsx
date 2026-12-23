@@ -102,6 +102,8 @@ export function FocusProvider({ children }) {
 
   // updater gets the current data and returns only the fields it changes
   function saveLists(updater) {
+    // The first read would overwrite a change made now, and it would never be saved
+    if (status === 'loading') return Promise.reject(new Error('Focus data is still loading'));
     return mutate(prev => ({ ...prev, ...updater(prev) }));
   }
 

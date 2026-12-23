@@ -76,6 +76,19 @@ describe('FocusContext', () => {
     expect(focus.subjects).toEqual(stored.subjects);
   });
 
+  it('refuses a list change while the first read is still running', async () => {
+    getDoc
+      .mockImplementationOnce(() => Promise.resolve(snapshot(stored)))
+      .mockImplementationOnce(() => new Promise(() => {}));
+    await renderProvider();
+    expect(focus.status).toBe('loading');
+
+    await expect(focus.saveLists(() => ({ subjects: ['Too early'] }))).rejects.toThrow('still loading');
+
+    expect(focusWrites()).toHaveLength(0);
+    expect(focus.subjects).toEqual([]);
+  });
+
   it('replaces the whole map on save, and keeps a new target in later saves', async () => {
     await renderProvider();
 

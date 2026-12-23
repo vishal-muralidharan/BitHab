@@ -4,7 +4,7 @@ import DeepFocus from '../../src/pages/DeepFocus';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { FocusProvider } from '../../src/context/FocusContext';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { addDoc } from 'firebase/firestore';
+import { addDoc, setDoc } from 'firebase/firestore';
 
 describe('DeepFocus Page', () => {
   beforeEach(() => {
@@ -78,6 +78,33 @@ describe('DeepFocus Page', () => {
     });
 
     expect(screen.getByText('45:00')).toBeInTheDocument();
+  });
+
+  it('shows the stored target, and says so when saving a new one fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { getDoc } = await import('firebase/firestore');
+    getDoc
+      .mockResolvedValueOnce({ exists: () => false, data: () => ({ agreed_to_terms: true }) })
+      .mockResolvedValueOnce({ exists: () => true, data: () => ({ focusData: { targetDuration: 40 } }) });
+
+    render(
+      <MemoryRouter initialEntries={['/deep-focus']}>
+        <AuthProvider><FocusProvider>
+          <DeepFocus />
+        </FocusProvider></AuthProvider>
+      </MemoryRouter>
+    );
+    await act(async () => {});
+    expect(screen.getByText('40:00')).toBeInTheDocument();
+
+    setDoc.mockRejectedValueOnce(new Error('denied'));
+    fireEvent.change(document.getElementById('target-minutes'), { target: { value: '45' } });
+    await act(async () => {
+      document.getElementById('save-target').click();
+    });
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not save your target time');
+    expect(screen.getByText('40:00')).toBeInTheDocument();
   });
 
   it('navigates back to /focus when exit button is clicked', async () => {

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useFocus } from '../context/FocusContext';
+import { useAsyncAction } from '../hooks/useAsyncAction';
 
 const isFullscreenActive = () => {
   if (typeof document === 'undefined') return false;
@@ -62,6 +63,7 @@ export default function DeepFocus() {
     subjects, tasks, completedTasks, targetDuration,
     status: loadStatus, retry: retryLoad, saveTargetDuration, recordSession: writeSession
   } = useFocus();
+  const { run, error: saveError, clearError } = useAsyncAction();
 
   // Duration target (minutes)
   const [targetHours, setTargetHours] = useState(0);
@@ -350,11 +352,7 @@ export default function DeepFocus() {
     setTargetHours(Math.floor(total / 60));
     setTargetMinutes(total % 60);
 
-    try {
-      await saveTargetDuration(total);
-    } catch (err) {
-      console.error('Failed to save target duration:', err);
-    }
+    await run(() => saveTargetDuration(total), 'Could not save your target time. Please try again.');
   };
 
   // Calculations
@@ -436,11 +434,22 @@ export default function DeepFocus() {
         </div>
       </div>
 
-      {loadStatus === 'error' && (
-        <div className="lists-error-alert" role="alert" style={{ position: 'fixed', top: '4.5rem', left: '50%', transform: 'translateX(-50%)', zIndex: 4400, maxWidth: '90%' }}>
-          <i className="fas fa-exclamation-circle" aria-hidden="true"></i>
-          <span>Could not load your subjects and tasks.</span>
-          <button type="button" className="lists-error-dismiss" onClick={retryLoad}>Retry</button>
+      {(loadStatus === 'error' || saveError) && (
+        <div style={{ position: 'fixed', top: '4.5rem', left: '50%', transform: 'translateX(-50%)', zIndex: 4400, maxWidth: '90%' }}>
+          {loadStatus === 'error' && (
+            <div className="lists-error-alert" role="alert">
+              <i className="fas fa-exclamation-circle" aria-hidden="true"></i>
+              <span>Could not load your subjects and tasks.</span>
+              <button type="button" className="lists-error-dismiss" onClick={retryLoad}>Retry</button>
+            </div>
+          )}
+          {saveError && (
+            <div className="lists-error-alert" role="alert">
+              <i className="fas fa-exclamation-circle" aria-hidden="true"></i>
+              <span>{saveError}</span>
+              <button type="button" className="lists-error-dismiss" onClick={clearError}>Dismiss</button>
+            </div>
+          )}
         </div>
       )}
 
