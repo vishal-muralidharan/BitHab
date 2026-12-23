@@ -125,6 +125,9 @@ export async function exportUserData() {
     profile: {
       email: currentUser.email,
       display_name: currentUser.displayName || null,
+      photo_url: currentUser.photoURL || null,
+      // The sign-in methods, for example 'password' or 'google.com'
+      provider_ids: (currentUser.providerData || []).map(provider => provider.providerId),
       agreed_to_terms: rootData.agreed_to_terms ?? false,
       agreed_to_terms_at: rootData.agreed_to_terms_at ?? null,
       terms_version: rootData.terms_version ?? null,
