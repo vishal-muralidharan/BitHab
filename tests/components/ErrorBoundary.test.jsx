@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import ErrorBoundary from '../../src/components/common/ErrorBoundary';
 import NotFound from '../../src/pages/NotFound';
+import { setErrorReporter } from '../../src/utils/reportError';
 import App from '../../src/App';
 
 function Broken() {
@@ -35,6 +36,26 @@ describe('ErrorBoundary', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong');
     expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
     expect(console.error).toHaveBeenCalled();
+  });
+
+  it('passes a caught render error to the error reporter', () => {
+    const send = vi.fn();
+    setErrorReporter(send);
+
+    try {
+      render(
+        <ErrorBoundary>
+          <Broken />
+        </ErrorBoundary>
+      );
+
+      expect(send).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'render failed' }),
+        expect.objectContaining({ source: 'ErrorBoundary' })
+      );
+    } finally {
+      setErrorReporter();
+    }
   });
 
   it('reloads the page when Reload is clicked', () => {

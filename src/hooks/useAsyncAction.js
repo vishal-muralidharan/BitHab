@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { userMessageFor } from '../utils/docSize';
+import { reportError } from '../utils/reportError';
 
 /**
  * Runs an async action and keeps a user-facing error message when it fails.
@@ -16,6 +17,7 @@ export function useAsyncAction() {
       return true;
     } catch (err) {
       console.error('Action failed:', err);
+      reportError(err, { source: 'useAsyncAction' });
       setError(userMessageFor(err, fallbackMessage));
       return false;
     }

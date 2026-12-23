@@ -64,6 +64,7 @@ describe('delete-account function', () => {
     state.recursiveDelete.mockReset().mockImplementation(async () => { calls.push('recursiveDelete'); });
     state.docDelete.mockReset().mockImplementation(async () => { calls.push('docDelete'); });
     vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'info').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
@@ -258,6 +259,29 @@ describe('delete-account function', () => {
     expect(res.statusCode).toBe(200);
     expect(parse(res).success).toBe(true);
     expect(calls).toEqual(['recursiveDelete', 'deleteUser']);
+  });
+
+  const events = (method) => console[method].mock.calls.map(([line]) => JSON.parse(line));
+
+  it('logs a deletion as JSON lines that carry a hash, not the uid', async () => {
+    await handler(post());
+
+    const logged = events('info');
+    expect(logged.map((e) => e.event)).toEqual(['data-deleted', 'auth-user-deleted']);
+    expect(logged[0].user).toMatch(/^[0-9a-f]{16}$/);
+    expect(logged[1].user).toBe(logged[0].user);
+    expect(JSON.stringify(logged)).not.toContain('user-1');
+  });
+
+  it('logs a failure with the error code only, never its message', async () => {
+    state.recursiveDelete.mockRejectedValue(Object.assign(new Error('no access to users/user-1'), { code: 'permission-denied' }));
+
+    await handler(post());
+
+    expect(events('error')).toEqual([
+      { level: 'error', event: 'data-delete-failed', user: expect.stringMatching(/^[0-9a-f]{16}$/), error: 'permission-denied' },
+    ]);
+    expect(JSON.stringify(console.error.mock.calls)).not.toContain('user-1');
   });
 
   it('returns 500 when the Auth user cannot be deleted after the data was erased', async () => {
