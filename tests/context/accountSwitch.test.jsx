@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as firebaseAuth from 'firebase/auth';
 import { getDoc, setDoc, addDoc, onSnapshot } from 'firebase/firestore';
 import App from '../../src/App';
-import { AuthProvider } from '../../src/context/AuthContext';
+import { AuthProvider, useAuth } from '../../src/context/AuthContext';
 import { ActivityProvider, useActivities } from '../../src/context/ActivityContext';
 import { GoalProvider, useGoals } from '../../src/context/GoalContext';
 import { NoteProvider, useNotes } from '../../src/context/NoteContext';
@@ -41,6 +41,13 @@ const writesTo = (uid) => JSON.stringify([
   ...setDoc.mock.calls.filter(([ref]) => ref.id === uid),
   ...addDoc.mock.calls.filter(([ref]) => ref.path.startsWith(`users/${uid}/`))
 ]);
+
+let auth;
+function AuthProbe() {
+  const value = useAuth();
+  useEffect(() => { auth = value; });
+  return null;
+}
 
 let store;
 let mounts;
@@ -188,5 +195,57 @@ describe('changing accounts', () => {
 
     expect(window.location.pathname).toBe('/');
     expect(screen.getByPlaceholderText('Write your note for this day')).toBeInTheDocument();
+  });
+  describe('terms consent', () => {
+    const snapshot = (data) => ({ exists: () => true, data: () => data });
+    const renderAuth = async () => {
+      render(<AuthProvider><AuthProbe /></AuthProvider>);
+      await act(async () => {});
+    };
+
+    it('forgets the first account at once, and ignores its read when it arrives late', async () => {
+      let finishA;
+      let finishB;
+      getDoc.mockReset().mockImplementation((ref) => new Promise((resolve) => {
+        if (ref.id === 'user-a') finishA = resolve; else finishB = resolve;
+      }));
+      await renderAuth();
+
+      await signIn(userB);
+      await act(async () => { finishB(snapshot({ agreed_to_terms: false, terms_version: 'b' })); });
+      await act(async () => { finishA(snapshot({ agreed_to_terms: true, terms_version: 'a' })); });
+
+      expect(auth.agreedToTerms).toBe(false);
+      expect(auth.userProfile.terms_version).toBe('b');
+    });
+
+    it('holds no consent or profile of the first account while the second is being read', async () => {
+      getDoc.mockReset().mockImplementation((ref) => (ref.id === 'user-a'
+        ? Promise.resolve(snapshot({ agreed_to_terms: true, terms_version: 'a' }))
+        : new Promise(() => {})));
+      await renderAuth();
+      expect(auth.agreedToTerms).toBe(true);
+
+      await signIn(userB);
+
+      expect([auth.agreedToTerms, auth.userProfile, auth.termsVersion, auth.agreedToTermsAt]).toEqual([false, null, null, null]);
+    });
+
+    it('does not mark the second account as agreed when the first one\'s accept finishes late', async () => {
+      getDoc.mockReset().mockResolvedValue(snapshot({ agreed_to_terms: false }));
+      let finishAccept;
+      setDoc.mockImplementationOnce(() => new Promise((resolve) => { finishAccept = resolve; }));
+      await renderAuth();
+      let accepted;
+      await act(async () => { accepted = auth.acceptTerms('2'); });
+
+      await signIn(userB);
+      await act(async () => {
+        finishAccept();
+        await accepted;
+      });
+
+      expect(auth.agreedToTerms).toBe(false);
+    });
   });
 });

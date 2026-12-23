@@ -21,6 +21,8 @@ export function AuthProvider({ children }) {
   // and no state, pending write or unsaved text of the previous account is left to save into this one.
   const [accountNumber, setAccountNumber] = useState(0);
   const lastUidRef = useRef(null);
+  // Who is signed in now, so that a late answer about somebody else is ignored
+  const currentUidRef = useRef(null);
 
   function login(email, password) {
     return signInWithEmailAndPassword(auth, email, password);
@@ -64,6 +66,7 @@ export function AuthProvider({ children }) {
       agreed_to_terms_at: serverTimestamp(),
       terms_version: version
     }, { merge: true });
+    if (currentUidRef.current !== currentUser.uid) return;
     setAgreedToTerms(true);
     setTermsVersion(version);
   }, [currentUser]);
@@ -72,9 +75,16 @@ export function AuthProvider({ children }) {
     let isMounted = true;
 
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+      currentUidRef.current = user ? user.uid : null;
       // Signing out keeps the last account, so A to signed out to B counts as a change too
       if (user) {
-        if (lastUidRef.current && lastUidRef.current !== user.uid) setAccountNumber(number => number + 1);
+        if (lastUidRef.current && lastUidRef.current !== user.uid) {
+          setAccountNumber(number => number + 1);
+          setUserProfile(null);
+          setAgreedToTerms(false);
+          setAgreedToTermsAt(null);
+          setTermsVersion(null);
+        }
         lastUidRef.current = user.uid;
       }
       setCurrentUser(user);
@@ -85,7 +95,7 @@ export function AuthProvider({ children }) {
         const userRef = doc(db, 'users', user.uid);
         getDoc(userRef)
           .then((snapshot) => {
-            if (!isMounted) return;
+            if (!isMounted || currentUidRef.current !== user.uid) return;
             // data() is undefined when the document does not exist
             const data = snapshot && typeof snapshot.data === 'function' ? snapshot.data() : undefined;
             if (data) {
@@ -102,7 +112,7 @@ export function AuthProvider({ children }) {
           })
           .catch((err) => {
             console.error('Profile fetch error:', err);
-            if (isMounted) {
+            if (isMounted && currentUidRef.current === user.uid) {
               setUserProfile(null);
               setAgreedToTerms(false);
             }
