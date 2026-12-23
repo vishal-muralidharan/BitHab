@@ -3,6 +3,7 @@ import { doc, getDoc, setDoc, onSnapshot, collection, getDocs } from 'firebase/f
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
 import { useOnSignOut } from '../hooks/useOnSignOut';
+import { useReadStatus } from '../hooks/useReadStatus';
 import { assertWithinLimit } from '../utils/docSize';
 import { formatLocalDateStr, parseLocalDateStr } from '../utils/date';
 
@@ -199,6 +200,8 @@ export function ScheduleProvider({ children }) {
   const writeChainRef = useRef(Promise.resolve());
   const mutationSeqRef = useRef(0);
   const pendingWritesRef = useRef(0);
+  // Changes are refused until the stored data is read, so that they cannot replace it
+  const { status, whenReady, markReady, markFailed } = useReadStatus(currentUser);
 
   const applyLocalState = (next) => {
     schedulesRef.current = next.schedules;
@@ -235,8 +238,8 @@ export function ScheduleProvider({ children }) {
     async function initialFetch() {
       try {
         const docSnap = await getDoc(userDocRef);
-        if (isMounted && docSnap && docSnap.exists() && pendingWritesRef.current === 0) {
-          const data = docSnap.data() || {};
+        if (isMounted && docSnap && pendingWritesRef.current === 0) {
+          const data = (docSnap.exists() && docSnap.data()) || {};
           const nextSchedules = sanitizeDateMap(data.schedules);
           let nextLogs = sanitizeDateMap(data.logs);
           const nextSkipped = sanitizeDateMap(data.scheduleSkipped);
@@ -273,10 +276,13 @@ export function ScheduleProvider({ children }) {
               skipped: nextSkipped,
               patterns: nextPatterns
             });
+            // Only the server's answer counts: a cached document can be empty or partial
+            if (!docSnap.metadata?.fromCache) markReady(currentUser.uid);
           }
         }
       } catch (error) {
         console.error('Error loading schedule data initial fetch:', error);
+        if (isMounted) markFailed(currentUser.uid);
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -318,7 +324,7 @@ export function ScheduleProvider({ children }) {
       isMounted = false;
       if (typeof unsubscribe === 'function') unsubscribe();
     };
-  }, [currentUser]);
+  }, [currentUser, markReady, markFailed]);
 
   function commitScheduleUpdate(updater, touchedLogDates = []) {
     const prevState = {
@@ -603,18 +609,19 @@ export function ScheduleProvider({ children }) {
   }
 
   const value = {
+    status,
     schedules,
     logs,
     skipped,
     patterns,
     loading,
-    purgeTargets,
-    scheduleActivity,
-    unscheduleActivity,
-    setDateStatus,
-    applySchedulePattern,
-    clearSchedulePattern,
-    toggleActivityLog
+    purgeTargets: (...args) => whenReady(() => purgeTargets(...args)),
+    scheduleActivity: (...args) => whenReady(() => scheduleActivity(...args)),
+    unscheduleActivity: (...args) => whenReady(() => unscheduleActivity(...args)),
+    setDateStatus: (...args) => whenReady(() => setDateStatus(...args)),
+    applySchedulePattern: (...args) => whenReady(() => applySchedulePattern(...args)),
+    clearSchedulePattern: (...args) => whenReady(() => clearSchedulePattern(...args)),
+    toggleActivityLog: (...args) => whenReady(() => toggleActivityLog(...args))
   };
 
   return (

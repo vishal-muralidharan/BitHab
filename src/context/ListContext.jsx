@@ -3,6 +3,7 @@ import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
 import { useOnSignOut } from '../hooks/useOnSignOut';
+import { useReadStatus } from '../hooks/useReadStatus';
 import { useSerializedDocField } from '../hooks/useSerializedDocField';
 import { createId } from '../utils/id';
 
@@ -36,9 +37,11 @@ function sanitizeLists(rawLists) {
 export function ListProvider({ children }) {
   const { currentUser } = useAuth();
   const [loading, setLoading] = useState(true);
+  // Changes are refused until the stored data is read, so that they cannot replace it
+  const { status, whenReady, markReady, markFailed } = useReadStatus(currentUser);
 
   // Writes are serialized and roll back on failure inside the hook; null while nobody is signed in
-  const { value: lists, mutate: commitListsUpdate, applyRemote, reset, getValue } = useSerializedDocField({
+  const { value: lists, mutate: commitListsUpdate, applyRemote, reset, getValue, hasPendingWrites } = useSerializedDocField({
     initialValue: [],
     sanitize: sanitizeLists,
     persist: currentUser
@@ -68,14 +71,19 @@ export function ListProvider({ children }) {
     const userDocRef = doc(db, 'users', currentUser.uid);
     let isMounted = true;
 
+    const receive = (docSnap) => {
+      if (!isMounted || !docSnap) return;
+      if (docSnap.exists() && docSnap.data().lists) applyRemote(docSnap.data().lists);
+      // Only the server's answer counts: a cached document can be empty or partial
+      if (!docSnap.metadata?.fromCache && !hasPendingWrites()) markReady(currentUser.uid);
+    };
+
     async function initialFetch() {
       try {
-        const docSnap = await getDoc(userDocRef);
-        if (isMounted && docSnap && docSnap.exists() && docSnap.data().lists) {
-          applyRemote(docSnap.data().lists);
-        }
+        receive(await getDoc(userDocRef));
       } catch (error) {
         console.error('Error loading lists initial fetch:', error);
+        if (isMounted) markFailed(currentUser.uid);
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -83,9 +91,7 @@ export function ListProvider({ children }) {
     initialFetch();
 
     const unsubscribe = onSnapshot(userDocRef, (docSnap) => {
-      if (isMounted && docSnap && docSnap.exists() && docSnap.data().lists) {
-        applyRemote(docSnap.data().lists);
-      }
+      receive(docSnap);
       if (isMounted) setLoading(false);
     }, (error) => {
       console.error('Error in ListContext onSnapshot listener:', error);
@@ -96,7 +102,7 @@ export function ListProvider({ children }) {
       isMounted = false;
       if (typeof unsubscribe === 'function') unsubscribe();
     };
-  }, [currentUser, applyRemote]);
+  }, [currentUser, applyRemote, hasPendingWrites, markReady, markFailed]);
 
   function saveLists(newLists) {
     return commitListsUpdate(() => newLists);
@@ -187,16 +193,17 @@ export function ListProvider({ children }) {
   }
 
   const value = {
+    status,
     lists,
     loading,
-    addList,
-    updateList,
-    deleteList,
-    addListItem,
-    updateListItem,
-    toggleListItem,
-    deleteListItem,
-    saveLists
+    addList: (...args) => whenReady(() => addList(...args)),
+    updateList: (...args) => whenReady(() => updateList(...args)),
+    deleteList: (...args) => whenReady(() => deleteList(...args)),
+    addListItem: (...args) => whenReady(() => addListItem(...args)),
+    updateListItem: (...args) => whenReady(() => updateListItem(...args)),
+    toggleListItem: (...args) => whenReady(() => toggleListItem(...args)),
+    deleteListItem: (...args) => whenReady(() => deleteListItem(...args)),
+    saveLists: (...args) => whenReady(() => saveLists(...args))
   };
 
   return (

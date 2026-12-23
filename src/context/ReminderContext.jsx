@@ -3,6 +3,7 @@ import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
 import { useOnSignOut } from '../hooks/useOnSignOut';
+import { useReadStatus } from '../hooks/useReadStatus';
 import { createId } from '../utils/id';
 import { useSerializedDocField } from '../hooks/useSerializedDocField';
 
@@ -27,9 +28,11 @@ function normalizeReminders(rawReminders) {
 export function ReminderProvider({ children }) {
   const { currentUser } = useAuth();
   const [loading, setLoading] = useState(true);
+  // Changes are refused until the stored data is read, so that they cannot replace it
+  const { status, whenReady, markReady, markFailed } = useReadStatus(currentUser);
 
   // Every change starts from the latest reminders, shows at once, and is written in order; a failed write rolls back
-  const { value: reminders, mutate: commitRemindersUpdate, applyRemote, reset } = useSerializedDocField({
+  const { value: reminders, mutate: commitRemindersUpdate, applyRemote, reset, hasPendingWrites } = useSerializedDocField({
     initialValue: [],
     sanitize: normalizeReminders,
     persist: currentUser
@@ -60,15 +63,19 @@ export function ReminderProvider({ children }) {
     const userDocRef = doc(db, 'users', currentUser.uid);
     let isMounted = true;
 
-    // Initial fetch via getDoc
+    const receive = (docSnap) => {
+      if (!isMounted || !docSnap) return;
+      if (docSnap.exists() && docSnap.data().reminders) applyRemote(docSnap.data().reminders);
+      // Only the server's answer counts: a cached document can be empty or partial
+      if (!docSnap.metadata?.fromCache && !hasPendingWrites()) markReady(currentUser.uid);
+    };
+
     async function initialFetch() {
       try {
-        const docSnap = await getDoc(userDocRef);
-        if (isMounted && docSnap && docSnap.exists() && docSnap.data().reminders) {
-          applyRemote(docSnap.data().reminders);
-        }
+        receive(await getDoc(userDocRef));
       } catch (error) {
         console.error("Error loading reminders initial fetch:", error);
+        if (isMounted) markFailed(currentUser.uid);
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -77,9 +84,7 @@ export function ReminderProvider({ children }) {
 
     // Real-time onSnapshot subscription
     const unsubscribe = onSnapshot(userDocRef, (docSnap) => {
-      if (isMounted && docSnap && docSnap.exists() && docSnap.data().reminders) {
-        applyRemote(docSnap.data().reminders);
-      }
+      receive(docSnap);
       if (isMounted) setLoading(false);
     }, (error) => {
       console.error("Error in ReminderContext onSnapshot listener:", error);
@@ -90,7 +95,7 @@ export function ReminderProvider({ children }) {
       isMounted = false;
       if (typeof unsubscribe === 'function') unsubscribe();
     };
-  }, [currentUser, applyRemote]);
+  }, [currentUser, applyRemote, hasPendingWrites, markReady, markFailed]);
 
   function saveReminders(newReminders) {
     return commitRemindersUpdate(() => newReminders);
@@ -141,13 +146,14 @@ export function ReminderProvider({ children }) {
   }
 
   const value = {
+    status,
     reminders,
     loading,
-    addReminder,
-    editReminder,
-    deleteReminder,
-    toggleCompleted,
-    saveReminders
+    addReminder: (...args) => whenReady(() => addReminder(...args)),
+    editReminder: (...args) => whenReady(() => editReminder(...args)),
+    deleteReminder: (...args) => whenReady(() => deleteReminder(...args)),
+    toggleCompleted: (...args) => whenReady(() => toggleCompleted(...args)),
+    saveReminders: (...args) => whenReady(() => saveReminders(...args))
   };
 
   return (

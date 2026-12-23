@@ -51,6 +51,8 @@ describe('NoteContext', () => {
     );
 
     expect(screen.getByTestId('notes-count')).toHaveTextContent('0');
+    // Changes are refused until the stored notes are read
+    await act(async () => {});
 
     // Add general note
     await act(async () => {

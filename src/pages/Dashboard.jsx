@@ -9,6 +9,12 @@ import { useNow } from '../hooks/useNow';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { formatLocalDateStr, formatOrdinalDay, formatReminderWhen } from '../utils/date';
 
+const NOTE_PLACEHOLDERS = {
+  loading: 'Loading your notes...',
+  error: 'Your notes could not be loaded. Reload the page to try again.',
+  ready: 'Write your note for this day'
+};
+
 /**
  * Returns true when an element's content vertically overflows its visible box.
  */
@@ -20,7 +26,7 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const { activities, loading: activitiesLoading } = useActivities();
   const { goals, loading: goalsLoading, toggleGoal } = useGoals();
-  const { notes, addNote, updateNote } = useNotes();
+  const { notes, status: notesStatus, addNote, updateNote } = useNotes();
   const { reminders, loading: remindersLoading } = useReminders();
   const { schedules, logs, skipped, toggleActivityLog } = useSchedule();
   const { run, error: actionError, clearError } = useAsyncAction();
@@ -825,7 +831,9 @@ export default function Dashboard() {
               <textarea 
                 ref={notesEditorRef}
                 className="notes-editor home-notes-editor"
-                placeholder="Write your note for this day"
+                // Typing before the saved note arrives would overwrite it on blur
+                disabled={notesStatus !== 'ready'}
+                placeholder={NOTE_PLACEHOLDERS[notesStatus]}
                 value={noteDraft}
                 onFocus={() => setIsEditingNote(true)}
                 onChange={e => setTypedNote(e.target.value)}

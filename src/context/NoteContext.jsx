@@ -3,6 +3,7 @@ import { doc, getDoc, setDoc, deleteDoc, onSnapshot, collection, getDocs } from 
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
 import { useOnSignOut } from '../hooks/useOnSignOut';
+import { useReadStatus } from '../hooks/useReadStatus';
 import { createId } from '../utils/id';
 import { assertWithinLimit, userMessageFor } from '../utils/docSize';
 
@@ -89,6 +90,8 @@ export function NoteProvider({ children }) {
   const [error, setError] = useState(null);
   const notesRef = useRef([]);
   const mutationSeqRef = useRef(0);
+  // Changes are refused until the stored data is read, so that they cannot replace it
+  const { status, whenReady, markReady, markFailed } = useReadStatus(currentUser);
 
   // Nobody signed in: clear the state while rendering, not in an effect.
   useOnSignOut(currentUser, () => {
@@ -187,6 +190,8 @@ export function NoteProvider({ children }) {
             notesRef.current = next;
             return next;
           });
+          // Only the server's answer counts: a cached document can be empty or partial
+          if (!docSnap?.metadata?.fromCache) markReady(currentUser.uid);
           // If subcollection or legacy notes exist and root doc didn't have them all, sync to root doc
           if (combined.length > 0 && combined.length > rootNotes.length) {
             try {
@@ -213,6 +218,7 @@ export function NoteProvider({ children }) {
         }
       } catch (error) {
         console.error("Error loading notes initial fetch:", error);
+        if (isMounted) markFailed(currentUser.uid);
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -249,7 +255,7 @@ export function NoteProvider({ children }) {
       isMounted = false;
       if (typeof unsubscribeDoc === 'function') unsubscribeDoc();
     };
-  }, [currentUser]);
+  }, [currentUser, markReady, markFailed]);
 
   async function saveNotes(newNotes) {
     if (!currentUser) return;
@@ -413,15 +419,16 @@ export function NoteProvider({ children }) {
   }
 
   const value = {
+    status,
     notes,
     loading,
     error,
     clearError,
-    addNote,
-    updateNote,
-    deleteNote,
-    toggleFavorite,
-    saveNotes
+    addNote: (...args) => whenReady(() => addNote(...args)),
+    updateNote: (...args) => whenReady(() => updateNote(...args)),
+    deleteNote: (...args) => whenReady(() => deleteNote(...args)),
+    toggleFavorite: (...args) => whenReady(() => toggleFavorite(...args)),
+    saveNotes: (...args) => whenReady(() => saveNotes(...args))
   };
 
   return (
