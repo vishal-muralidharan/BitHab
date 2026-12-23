@@ -24,5 +24,14 @@ export default defineConfig({
     setupFiles: ['./tests/setup.js'],
     globals: true,
     exclude: [...configDefaults.exclude, '.agents/**'],
+    coverage: {
+      provider: 'v8',
+      include: ['src/**'],
+      reporter: ['text-summary', 'lcov'],
+      // Inside node_modules so the report is never committed or linted
+      reportsDirectory: 'node_modules/.coverage',
+      // A little under the values measured on 2026-12-23 (79.8 / 69.0 / 76.7 / 83.0), so coverage cannot quietly fall
+      thresholds: { statements: 78, branches: 67, functions: 75, lines: 81 },
+    },
   },
 })
