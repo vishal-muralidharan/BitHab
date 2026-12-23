@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef, Fragment } from 'react';
 import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, GoogleAuthProvider, signInWithPopup, sendPasswordResetEmail } from 'firebase/auth';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../config/firebase';
@@ -17,6 +17,10 @@ export function AuthProvider({ children }) {
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [agreedToTermsAt, setAgreedToTermsAt] = useState(null);
   const [termsVersion, setTermsVersion] = useState(null);
+  // Goes up when a different account signs in. Everything below is keyed on it, so it is built again
+  // and no state, pending write or unsaved text of the previous account is left to save into this one.
+  const [accountNumber, setAccountNumber] = useState(0);
+  const lastUidRef = useRef(null);
 
   function login(email, password) {
     return signInWithEmailAndPassword(auth, email, password);
@@ -68,6 +72,11 @@ export function AuthProvider({ children }) {
     let isMounted = true;
 
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+      // Signing out keeps the last account, so A to signed out to B counts as a change too
+      if (user) {
+        if (lastUidRef.current && lastUidRef.current !== user.uid) setAccountNumber(number => number + 1);
+        lastUidRef.current = user.uid;
+      }
       setCurrentUser(user);
       setLoading(false);
 
@@ -131,7 +140,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider value={value}>
-      {!loading && children}
+      {!loading && <Fragment key={accountNumber}>{children}</Fragment>}
     </AuthContext.Provider>
   );
 }
