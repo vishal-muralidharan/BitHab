@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -11,6 +12,29 @@ export default function Header() {
   const location = useLocation();
   const isMoreActive = location.pathname === '/themes' || location.pathname === '/lists';
   const isFocusPage = location.pathname === '/focus';
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef(null);
+  const moreButtonRef = useRef(null);
+
+  // While the More menu is open, Escape and a press outside it close it
+  useEffect(() => {
+    if (!moreOpen) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape') return;
+      // Focus on a link that is about to be hidden goes back to the button
+      if (moreRef.current?.contains(document.activeElement)) moreButtonRef.current?.focus();
+      setMoreOpen(false);
+    };
+    const onPointerDown = (event) => {
+      if (!moreRef.current?.contains(event.target)) setMoreOpen(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onPointerDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onPointerDown);
+    };
+  }, [moreOpen]);
 
   async function handleLogout() {
     try {
@@ -37,11 +61,22 @@ export default function Header() {
           <NavLink to="/notes" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>Notes</NavLink>
           <NavLink to="/reminders" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>Reminders</NavLink>
           <NavLink to="/focus" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>Focus</NavLink>
-          <div className="more-dropdown">
-            <button className={`more-btn nav-item ${isMoreActive ? 'active' : ''}`} aria-label="More options">More</button>
-            <div className="more-dropdown-content">
-              <NavLink to="/themes" className={({ isActive }) => isActive ? 'active' : ''}>Themes</NavLink>
-              <NavLink to="/lists" className={({ isActive }) => isActive ? 'active' : ''}>Lists</NavLink>
+          <div ref={moreRef} className={`more-dropdown ${moreOpen ? 'open' : ''}`}>
+            <button
+              type="button"
+              ref={moreButtonRef}
+              className={`more-btn nav-item ${isMoreActive ? 'active' : ''}`}
+              aria-label="More options"
+              aria-haspopup="true"
+              aria-expanded={moreOpen}
+              aria-controls="header-more-menu"
+              onClick={() => setMoreOpen(open => !open)}
+            >
+              More
+            </button>
+            <div id="header-more-menu" className="more-dropdown-content">
+              <NavLink to="/themes" className={({ isActive }) => isActive ? 'active' : ''} onClick={() => setMoreOpen(false)}>Themes</NavLink>
+              <NavLink to="/lists" className={({ isActive }) => isActive ? 'active' : ''} onClick={() => setMoreOpen(false)}>Lists</NavLink>
             </div>
           </div>
         </nav>
