@@ -3,6 +3,7 @@ import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
 import { useOnSignOut } from '../hooks/useOnSignOut';
+import { createId } from '../utils/id';
 import { assertWithinLimit } from '../utils/docSize';
 import { useSerializedDocField } from '../hooks/useSerializedDocField';
 
@@ -103,7 +104,7 @@ export function ActivityProvider({ children }) {
     if (!currentUser) return Promise.resolve();
     
     const newLog = {
-      id: `focus-${Date.now()}`,
+      id: createId('focus-'),
       activityId,
       duration: durationInSeconds,
       timestamp: Date.now()
@@ -114,7 +115,7 @@ export function ActivityProvider({ children }) {
 
   function addActivity(name) {
     const newActivity = {
-      id: 'activity-' + Date.now(),
+      id: createId('activity-'),
       name: name,
       subActivities: [],
       createdAt: Date.now()
@@ -135,7 +136,7 @@ export function ActivityProvider({ children }) {
 
   function addSubActivity(activityId, name, color = '#3B82F6') {
     const newSub = {
-      id: `sub_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      id: createId('sub_'),
       name,
       color: color || '#3B82F6'
     };

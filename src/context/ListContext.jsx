@@ -4,6 +4,7 @@ import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
 import { useOnSignOut } from '../hooks/useOnSignOut';
 import { useSerializedDocField } from '../hooks/useSerializedDocField';
+import { createId } from '../utils/id';
 
 const ListContext = createContext();
 
@@ -11,16 +12,12 @@ export function useLists() {
   return useContext(ListContext);
 }
 
-function createUniqueId(prefix) {
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-}
-
 function sanitizeLists(rawLists) {
   if (!Array.isArray(rawLists)) return [];
   return rawLists
     .filter(list => list && typeof list === 'object')
     .map(list => ({
-      id: list.id || createUniqueId('list'),
+      id: list.id || createId('list-'),
       title: list.title || 'Untitled List',
       type: list.type || 'checklist',
       createdAt: typeof list.createdAt === 'number' ? list.createdAt : Date.now(),
@@ -28,7 +25,7 @@ function sanitizeLists(rawLists) {
         ? list.items
             .filter(item => item && typeof item === 'object')
             .map(item => ({
-              id: item.id || createUniqueId('item'),
+              id: item.id || createId('item-'),
               text: typeof item.text === 'string' ? item.text : String(item.text ?? ''),
               completed: Boolean(item.completed)
             }))
@@ -107,7 +104,7 @@ export function ListProvider({ children }) {
 
   function addList(title, type = 'checklist') {
     const newList = {
-      id: createUniqueId('list'),
+      id: createId('list-'),
       title,
       type: type || 'checklist',
       items: [],
@@ -132,7 +129,7 @@ export function ListProvider({ children }) {
     if (!listExists) return Promise.reject(new Error('List not found'));
 
     const newItem = {
-      id: createUniqueId('item'),
+      id: createId('item-'),
       text,
       completed: false
     };

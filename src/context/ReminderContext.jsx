@@ -3,6 +3,7 @@ import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
 import { useOnSignOut } from '../hooks/useOnSignOut';
+import { createId } from '../utils/id';
 import { useSerializedDocField } from '../hooks/useSerializedDocField';
 
 const ReminderContext = createContext();
@@ -101,7 +102,7 @@ export function ReminderProvider({ children }) {
     const defaultTime = time || '09:00';
 
     const newReminder = {
-      id: 'reminder_' + Date.now(),
+      id: createId('reminder_'),
       text: text,
       date: defaultDate,
       time: defaultTime,
