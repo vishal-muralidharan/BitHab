@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useActivities } from '../context/ActivityContext';
 import { useSchedule } from '../context/ScheduleContext';
 import { useAsyncAction } from '../hooks/useAsyncAction';
+import { NotLoadedError } from '../hooks/useReadStatus';
 
 export default function Activities() {
   const [newActivityName, setNewActivityName] = useState('');
@@ -21,6 +22,11 @@ export default function Activities() {
   const navigate = useNavigate();
 
   // Remove the deleted ids from schedules, logs, skipped days and patterns. A cleanup failure must not undo the delete.
+  // Deleting also cleans the schedule up, so neither happens while the schedule is unread
+  const deleteWithSchedule = (remove) => (
+    schedule?.status && schedule.status !== 'ready' ? Promise.reject(new NotLoadedError()) : remove()
+  );
+
   const purgeSchedule = async (ids) => {
     if (!schedule || typeof schedule.purgeTargets !== 'function') return;
     try {
@@ -114,7 +120,7 @@ export default function Activities() {
     setConfirmDialog({
       message: `Are you sure you want to delete "${activity.name}"?`,
       onConfirm: async () => {
-        const deleted = await run(() => deleteActivity(activity.id), 'Could not delete activity. Please try again.');
+        const deleted = await run(() => deleteWithSchedule(() => deleteActivity(activity.id)), 'Could not delete activity. Please try again.');
         if (deleted) await purgeSchedule([activity.id, ...(activity.subActivities || []).map(sub => sub.id)]);
         setConfirmDialog(null);
       }
@@ -125,7 +131,7 @@ export default function Activities() {
     setConfirmDialog({
       message: `Are you sure you want to delete "${subActivity.name}"?`,
       onConfirm: async () => {
-        const deleted = await run(() => deleteSubActivity(activityId, subActivity.id), 'Could not delete sub-activity. Please try again.');
+        const deleted = await run(() => deleteWithSchedule(() => deleteSubActivity(activityId, subActivity.id)), 'Could not delete sub-activity. Please try again.');
         if (deleted) await purgeSchedule([subActivity.id]);
         setConfirmDialog(null);
       }

@@ -18,6 +18,7 @@ import { NoteProvider, useNotes } from '../../src/context/NoteContext';
 import { ScheduleProvider, useSchedule } from '../../src/context/ScheduleContext';
 import Lists from '../../src/pages/Lists';
 import Dashboard from '../../src/pages/Dashboard';
+import Activities from '../../src/pages/Activities';
 
 const DAY = '2026-12-23';
 
@@ -162,6 +163,21 @@ describe('other changes before the stored data is read', () => {
   });
 });
 
+// Notes and Schedule also read old sub-collections. Without them the lists are not the stored ones.
+describe.each(CASES.slice(4))('$name when the old sub-collection cannot be read', ({ add, ...provider }) => {
+  it.each([
+    ['the read fails', () => Promise.reject(new Error('unavailable'))],
+    ['only an empty cache answers', () => Promise.resolve({ docs: [], empty: true, forEach: () => {}, metadata: { fromCache: true } })],
+  ])('refuses a change when %s', async (_, read) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    getDoc.mockResolvedValue(snapshot({}));
+    getDocs.mockImplementation(read);
+    await renderStore(provider);
+
+    await refused(() => add(store));
+  });
+});
+
 describe('pages before the stored data is read', () => {
   const page = (node) => (
     <MemoryRouter>
@@ -182,6 +198,20 @@ describe('pages before the stored data is read', () => {
     await act(async () => { finishRead.forEach(resolve => resolve(snapshot({}))); });
     expect(editor).toBeEnabled();
     expect(editor).toHaveAttribute('placeholder', 'Write your note for this day');
+  });
+
+  it('deletes no activity while the schedule is unread, so no schedule entry is left behind', async () => {
+    getDoc.mockResolvedValue(snapshot({ activities: [{ id: 'a1', name: 'Run' }] }));
+    // The old logs never arrive, so the schedule stays unread while the activities are ready
+    getDocs.mockImplementation(never);
+    await act(async () => { render(page(<Activities />)); });
+
+    await act(async () => { screen.getByRole('button', { name: 'Delete activity' }).click(); });
+    await act(async () => { screen.getByRole('button', { name: 'Yes' }).click(); });
+
+    expect(setDoc).not.toHaveBeenCalled();
+    expect(screen.getByText('Run')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('has not loaded');
   });
 
   it('gives a refused list title back', async () => {

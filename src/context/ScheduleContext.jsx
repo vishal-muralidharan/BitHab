@@ -245,11 +245,15 @@ export function ScheduleProvider({ children }) {
           const nextSkipped = sanitizeDateMap(data.scheduleSkipped);
           const nextPatterns = sanitizePatternsMap(data.schedulePatterns);
 
+          // False when the old logs could not be read; an empty cache resolves instead of failing
+          let legacyRead = true;
+
           // Legacy subcollection fallback if top-level logs is empty
           if (Object.keys(nextLogs).length === 0) {
             try {
               const logsCol = collection(db, 'users', currentUser.uid, 'logs');
               const subSnap = await getDocs(logsCol);
+              if (subSnap?.metadata?.fromCache) legacyRead = false;
               if (subSnap && !subSnap.empty) {
                 const subLogs = {};
                 subSnap.forEach(subDoc => {
@@ -261,11 +265,17 @@ export function ScheduleProvider({ children }) {
                 const cleanedSubLogs = sanitizeDateMap(subLogs);
                 if (Object.keys(cleanedSubLogs).length > 0) {
                   nextLogs = cleanedSubLogs;
-                  await setDoc(userDocRef, { logs: cleanedSubLogs }, { merge: true });
+                  // Only the copy to the root document: when it fails, the logs were still read
+                  try {
+                    await setDoc(userDocRef, { logs: cleanedSubLogs }, { merge: true });
+                  } catch (err) {
+                    console.warn('Could not copy the old logs to the user document:', err);
+                  }
                 }
               }
             } catch (err) {
               console.warn('Subcollection logs fallback check error:', err);
+              legacyRead = false;
             }
           }
 
@@ -276,8 +286,10 @@ export function ScheduleProvider({ children }) {
               skipped: nextSkipped,
               patterns: nextPatterns
             });
-            // Only the server's answer counts: a cached document can be empty or partial
-            if (!docSnap.metadata?.fromCache) markReady(currentUser.uid);
+            // Only the server's answer counts: a cached document can be empty or partial.
+            // What did load is shown either way, but changes stay refused unless it is everything.
+            if (legacyRead && !docSnap.metadata?.fromCache) markReady(currentUser.uid);
+            else markFailed(currentUser.uid);
           }
         }
       } catch (error) {

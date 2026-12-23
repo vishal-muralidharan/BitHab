@@ -110,9 +110,12 @@ export function NoteProvider({ children }) {
     // Helper to read legacy/vanilla subcollections: /users/{userId}/notes and /users/{userId}/generalNotes
     async function fetchSubcollections() {
       const subNotes = [];
+      // False when a sub-collection could not be read; an empty cache resolves instead of failing
+      let complete = true;
       try {
         const dailyCol = collection(db, 'users', currentUser.uid, 'notes');
         const dailySnap = await getDocs(dailyCol);
+        if (dailySnap?.metadata?.fromCache) complete = false;
         if (dailySnap && !dailySnap.empty) {
           dailySnap.forEach(d => {
             const data = d.data() || {};
@@ -132,11 +135,13 @@ export function NoteProvider({ children }) {
         }
       } catch (err) {
         console.warn("Error reading daily notes subcollection:", err);
+        complete = false;
       }
 
       try {
         const generalCol = collection(db, 'users', currentUser.uid, 'generalNotes');
         const genSnap = await getDocs(generalCol);
+        if (genSnap?.metadata?.fromCache) complete = false;
         if (genSnap && !genSnap.empty) {
           genSnap.forEach(d => {
             const data = d.data() || {};
@@ -155,15 +160,16 @@ export function NoteProvider({ children }) {
         }
       } catch (err) {
         console.warn("Error reading general notes subcollection:", err);
+        complete = false;
       }
 
-      return subNotes;
+      return { subNotes, complete };
     }
 
     // Initial fetch via getDoc and subcollections
     async function initialFetch() {
       try {
-        const [docSnap, subNotes] = await Promise.all([
+        const [docSnap, { subNotes, complete }] = await Promise.all([
           getDoc(userDocRef),
           fetchSubcollections()
         ]);
@@ -190,8 +196,10 @@ export function NoteProvider({ children }) {
             notesRef.current = next;
             return next;
           });
-          // Only the server's answer counts: a cached document can be empty or partial
-          if (!docSnap?.metadata?.fromCache) markReady(currentUser.uid);
+          // Only the server's answer counts: a cached document can be empty or partial.
+          // What did load is shown either way, but changes stay refused unless it is everything.
+          if (complete && !docSnap?.metadata?.fromCache) markReady(currentUser.uid);
+          else markFailed(currentUser.uid);
           // If subcollection or legacy notes exist and root doc didn't have them all, sync to root doc
           if (combined.length > 0 && combined.length > rootNotes.length) {
             try {
