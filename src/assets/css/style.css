@@ -291,6 +291,13 @@ input:focus, button:focus, textarea:focus {
   box-shadow: 0 0 0 2px rgba(var(--accent-primary-rgb, 88, 166, 255), 0.2);
 }
 
+input:focus-visible,
+button:focus-visible,
+textarea:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
 button {
   background: var(--accent-primary);
   color: var(--bg-secondary);
@@ -617,6 +624,11 @@ input[type="color"] {
 .notes-section textarea:focus {
   outline: none;
   border-color: var(--accent-primary);
+}
+
+.notes-section textarea:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
 }
 
 .notes-section textarea::placeholder {
@@ -1023,6 +1035,11 @@ body.dark .reminder-preview.expired .reminder-datetime {
     border-color: var(--accent-primary);
 }
 
+.picker-select:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
 .picker-select option {
     background: var(--bg-secondary);
     color: var(--text-primary);
@@ -1305,4 +1322,21 @@ body.light-mode .logo-dark {
   .page-subtitle {
     font-size: 0.9rem;
   }
+}
+
+/* Every control shows where the keyboard is. Rules that remove the outline pair it with their own. */
+:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
+/* One run at no speed: a shorter duration alone would make repeating animations flicker */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
 }

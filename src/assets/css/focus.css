@@ -459,6 +459,12 @@ body.dark .focus-header .logo-dark,
     outline: none !important;
 }
 
+.goal-input:focus-visible,
+.task-input:focus-visible {
+    outline: 2px solid var(--accent-primary) !important;
+    outline-offset: 2px;
+}
+
 .goals-list,
 .tasks-list {
     display: flex;
@@ -591,6 +597,11 @@ body.dark .focus-header .logo-dark,
     background: rgba(255, 255, 255, 0.5) !important;
     border-color: rgba(0, 0, 0, 0.4) !important;
     outline: none !important;
+}
+
+.subject-input:focus-visible {
+    outline: 2px solid var(--accent-primary) !important;
+    outline-offset: 2px;
 }
 
 .subjects-list,
@@ -827,6 +838,13 @@ body.dark .focus-header .logo-dark,
     background: rgba(255, 255, 255, 0.15);
 }
 
+.focus-mode .goal-input:focus-visible,
+.focus-mode .subject-input:focus-visible,
+.focus-mode .task-input:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
 .focus-mode .goal-input::placeholder,
 .focus-mode .subject-input::placeholder,
 .focus-mode .task-input::placeholder {
@@ -970,6 +988,11 @@ body.dark .focus-header .logo-dark,
     box-shadow: 0 0 0 3px rgba(74, 144, 226, 0.2);
 }
 
+.target-time-selector:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
 .target-time-selector:hover {
     border-color: rgba(255, 255, 255, 0.4);
     background: linear-gradient(145deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.08));
@@ -1038,6 +1061,11 @@ body.dark .focus-header .logo-dark,
     outline: none;
     border-color: rgba(255, 255, 255, 0.6);
     background: rgba(255, 255, 255, 0.05);
+}
+
+.time-input:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
 }
 
 .time-separator {
@@ -1144,6 +1172,11 @@ body.dark .focus-header .logo-dark,
     border-color: rgba(255, 193, 7, 0.6);
     background: linear-gradient(145deg, rgba(255, 193, 7, 0.15), rgba(0, 0, 0, 0.1));
     box-shadow: 0 0 0 3px rgba(255, 193, 7, 0.2);
+}
+
+.deep-work-target .target-dropdown:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
 }
 
 .deep-work-target .target-dropdown:hover {
@@ -1833,6 +1866,11 @@ body.dark .focus-header .logo-dark,
     background: #ddd;
     outline: none;
     appearance: none;
+}
+
+.slider-group input[type="range"]:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
 }
 
 .slider-group input[type="range"]::-webkit-slider-thumb {

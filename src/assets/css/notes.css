@@ -270,6 +270,11 @@
     background: var(--bg-primary);
 }
 
+.note-title-input:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
 /* Note Actions */
 .note-actions {
     display: flex;
@@ -336,6 +341,11 @@
 .note-content-input:focus {
     outline: none;
     border-color: var(--accent-primary);
+}
+
+.note-content-input:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
 }
 
 .note-content-input::placeholder {
