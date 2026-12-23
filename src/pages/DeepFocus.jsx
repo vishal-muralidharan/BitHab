@@ -654,30 +654,18 @@ export default function DeepFocus() {
 
       {/* Completion Dialog */}
       {showCompleteDialog && (
-        <div id="completion-dialog" style={{
-          position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)',
-          background: '#000000', color: '#ffffff', padding: '40px',
-          borderRadius: '12px', zIndex: 5000, textAlign: 'center',
-          boxShadow: '0 10px 40px rgba(0, 0, 0, 0.8)',
-          border: '2px solid var(--success-color, #28a745)', maxWidth: '420px', width: '90%',
-          fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
-        }}>
-          <div style={{ fontSize: '48px', marginBottom: '20px', lineHeight: 1 }}>🎉</div>
-          <div style={{ fontSize: '20px', fontWeight: 600, marginBottom: '12px', color: '#ffffff' }}>
+        <div id="completion-dialog" className="session-complete">
+          <div className="session-complete-icon">🎉</div>
+          <div className="session-complete-title">
             Deep Work Session Completed!
           </div>
-          <div style={{ fontSize: '15px', marginBottom: '32px', color: '#ffffff', lineHeight: 1.4 }}>
+          <div className="session-complete-text">
             Great job staying focused.
           </div>
           <button 
             id="completion-ok-btn"
+            className="session-complete-ok"
             onClick={() => setShowCompleteDialog(false)}
-            style={{
-              padding: '14px 28px', border: 'none', borderRadius: '8px', 
-              background: 'var(--success-color, #28a745)', color: '#ffffff', cursor: 'pointer', 
-              fontSize: '16px', fontWeight: 600, width: '120px',
-              boxShadow: '0 4px 12px rgba(46, 160, 67, 0.3)'
-            }}
           >
             OK
           </button>

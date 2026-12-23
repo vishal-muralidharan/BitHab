@@ -1130,16 +1130,8 @@ export default function Dashboard() {
             <div className="modal-actions">
               <button 
                 id="apply-year-month" 
-                className="btn-confirm header-btn"
+                className="btn-confirm header-btn year-month-apply"
                 onClick={handleApplyYearMonth}
-                style={{
-                  backgroundColor: 'var(--primary-color)',
-                  color: 'var(--text-on-primary, #ffffff)',
-                  border: 'none',
-                  padding: '0.6rem 1.25rem',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
               >
                 Apply
               </button>
