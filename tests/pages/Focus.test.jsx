@@ -2,6 +2,7 @@ import { render, screen, act, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import Focus from '../../src/pages/Focus';
 import { AuthProvider } from '../../src/context/AuthContext';
+import { FocusProvider } from '../../src/context/FocusContext';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { getDoc, setDoc } from 'firebase/firestore';
 
@@ -13,9 +14,9 @@ describe('Focus Page', () => {
   it('renders clock, motivation quote, subjects list, and adds/deletes subjects', async () => {
     render(
       <MemoryRouter initialEntries={['/focus']}>
-        <AuthProvider>
+        <AuthProvider><FocusProvider>
           <Focus />
-        </AuthProvider>
+        </FocusProvider></AuthProvider>
       </MemoryRouter>
     );
 
@@ -51,9 +52,9 @@ describe('Focus Page', () => {
   it('adds, completes, and deletes focus tasks', async () => {
     render(
       <MemoryRouter initialEntries={['/focus']}>
-        <AuthProvider>
+        <AuthProvider><FocusProvider>
           <Focus />
-        </AuthProvider>
+        </FocusProvider></AuthProvider>
       </MemoryRouter>
     );
 
@@ -91,9 +92,9 @@ describe('Focus Page', () => {
     });
     render(
       <MemoryRouter initialEntries={['/focus']}>
-        <AuthProvider>
+        <AuthProvider><FocusProvider>
           <Focus />
-        </AuthProvider>
+        </FocusProvider></AuthProvider>
       </MemoryRouter>
     );
     await act(async () => {});
@@ -128,16 +129,41 @@ describe('Focus Page', () => {
     expect(afterReAdd.completedTasks).toEqual({});
   });
 
+  it('takes a subject off the list again and says so when saving it fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <MemoryRouter initialEntries={['/focus']}>
+        <AuthProvider><FocusProvider>
+          <Focus />
+        </FocusProvider></AuthProvider>
+      </MemoryRouter>
+    );
+    await act(async () => {});
+    setDoc.mockRejectedValueOnce(new Error('denied'));
+
+    fireEvent.change(screen.getByPlaceholderText('Enter your subject'), { target: { value: 'Geology' } });
+    await act(async () => {
+      screen.getByRole('button', { name: 'Add subject' }).click();
+    });
+
+    expect(screen.queryByText('Geology')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not save your change');
+    await act(async () => {
+      screen.getByRole('button', { name: 'Dismiss' }).click();
+    });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('navigates to Deep Focus and Analytics routes via header controls', async () => {
     render(
       <MemoryRouter initialEntries={['/focus']}>
-        <AuthProvider>
+        <AuthProvider><FocusProvider>
           <Routes>
             <Route path="/focus" element={<Focus />} />
             <Route path="/deep-focus" element={<div data-testid="deep-focus-page">Deep Focus</div>} />
             <Route path="/analytics" element={<div data-testid="analytics-page">Analytics</div>} />
           </Routes>
-        </AuthProvider>
+        </FocusProvider></AuthProvider>
       </MemoryRouter>
     );
 
@@ -157,9 +183,9 @@ describe('Focus Page', () => {
     function renderFocus() {
       return render(
         <MemoryRouter initialEntries={['/focus']}>
-          <AuthProvider>
+          <AuthProvider><FocusProvider>
             <Focus />
-          </AuthProvider>
+          </FocusProvider></AuthProvider>
         </MemoryRouter>
       );
     }
