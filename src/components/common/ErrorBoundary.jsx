@@ -1,4 +1,5 @@
 import { Component } from 'react';
+import { reportError } from '../../utils/reportError';
 
 const cardStyle = {
   maxWidth: '28rem',
@@ -39,6 +40,7 @@ export default class ErrorBoundary extends Component {
 
   componentDidCatch(error, info) {
     console.error('Unhandled render error:', error, info?.componentStack);
+    reportError(error, { source: 'ErrorBoundary', componentStack: info?.componentStack });
   }
 
   handleReload = () => {

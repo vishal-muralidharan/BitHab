@@ -20,6 +20,9 @@ import './assets/css/management.css'
 import './assets/css/schedule.css'
 import './assets/css/legal.css'
 import App from './App.jsx'
+import { registerGlobalErrorHandlers } from './utils/reportError'
+
+registerGlobalErrorHandlers()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

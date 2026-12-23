@@ -1,6 +1,18 @@
+import { createHash } from 'node:crypto';
 import admin from 'firebase-admin';
 
 const REQUIRED_KEYS = ['project_id', 'client_email', 'private_key'];
+
+/** One JSON line per event, so the function log can be searched. */
+function logEvent(level, event, details = {}) {
+  console[level](JSON.stringify({ level, event, ...details }));
+}
+
+/** A stable stand-in for a uid, so the logs do not hold the uid itself. */
+const hashUid = (uid) => createHash('sha256').update(String(uid)).digest('hex').slice(0, 16);
+
+/** Only the code or name of an error: its message can hold a path with the uid, or part of a credential. */
+const errorType = (err) => String(err?.code ?? err?.name ?? 'Error');
 
 /**
  * Read and check the service account from FIREBASE_SERVICE_ACCOUNT.
@@ -11,7 +23,9 @@ function readServiceAccount() {
 
   // The old name still works for one release
   if (!raw && process.env.FIREBASE_SERVICE_ACCOUNT_KEY) {
-    console.warn('FIREBASE_SERVICE_ACCOUNT_KEY is deprecated and stops working in the next release: rename it to FIREBASE_SERVICE_ACCOUNT');
+    logEvent('warn', 'service-account-old-name', {
+      message: 'FIREBASE_SERVICE_ACCOUNT_KEY is deprecated and stops working in the next release: rename it to FIREBASE_SERVICE_ACCOUNT'
+    });
     raw = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
   }
 
@@ -22,7 +36,7 @@ function readServiceAccount() {
   const serviceAccount = JSON.parse(raw);
   const missing = REQUIRED_KEYS.filter(key => typeof serviceAccount?.[key] !== 'string' || !serviceAccount[key]);
   if (missing.length > 0) {
-    console.error(`FIREBASE_SERVICE_ACCOUNT is missing: ${missing.join(', ')}`);
+    logEvent('error', 'service-account-incomplete', { missing });
     throw new Error('FIREBASE_SERVICE_ACCOUNT is incomplete');
   }
 
@@ -79,7 +93,7 @@ export const handler = async (event) => {
     getFirebaseAdmin();
   } catch (err) {
     // Log only the error type: a JSON parse message can quote part of the credential text
-    console.error('Firebase Admin is not configured or its credentials are invalid:', err?.name);
+    logEvent('error', 'admin-not-configured', { error: errorType(err) });
     return {
       statusCode: 500,
       headers: { 'Content-Type': 'application/json' },
@@ -95,7 +109,7 @@ export const handler = async (event) => {
     uid = decodedToken.uid;
     authTime = decodedToken.auth_time;
   } catch (err) {
-    console.error('Token verification error:', err);
+    logEvent('error', 'token-rejected', { error: errorType(err) });
     return {
       statusCode: 401,
       headers: { 'Content-Type': 'application/json' },
@@ -119,9 +133,9 @@ export const handler = async (event) => {
     const firestore = admin.firestore();
     const userDocRef = firestore.doc(`users/${uid}`);
     await firestore.recursiveDelete(userDocRef);
-    console.log(`Successfully deleted Firestore data for user: ${uid}`);
+    logEvent('info', 'data-deleted', { user: hashUid(uid) });
   } catch (err) {
-    console.error(`Fatal error: Failed to delete Firestore data for user ${uid}:`, err);
+    logEvent('error', 'data-delete-failed', { user: hashUid(uid), error: errorType(err) });
     return {
       statusCode: 500,
       headers: { 'Content-Type': 'application/json' },
@@ -133,9 +147,9 @@ export const handler = async (event) => {
   // Only runs after the data was erased. A failure here is fatal: return 500 so the user retries
   try {
     await admin.auth().deleteUser(uid);
-    console.log(`Successfully deleted Auth user record for: ${uid}`);
+    logEvent('info', 'auth-user-deleted', { user: hashUid(uid) });
   } catch (err) {
-    console.error(`Fatal error: Failed to delete Auth user ${uid}:`, err);
+    logEvent('error', 'auth-delete-failed', { user: hashUid(uid), error: errorType(err) });
     return {
       statusCode: 500,
       headers: { 'Content-Type': 'application/json' },
