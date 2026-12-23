@@ -33,6 +33,7 @@ import { NoteProvider } from './context/NoteContext';
 import { ReminderProvider } from './context/ReminderContext';
 import { ScheduleProvider } from './context/ScheduleContext';
 import { ListProvider } from './context/ListContext';
+import { FocusProvider } from './context/FocusContext';
 import { Navigate } from 'react-router-dom';
 
 function PrivateRoute({ children }) {
@@ -63,44 +64,46 @@ function App() {
             <ReminderProvider>
               <ScheduleProvider>
                 <ListProvider>
-                  <ThemeProvider>
-                    <BrowserRouter>
-                      <TermsAgreementModal />
-                      <Routes>
-            {/* Auth routes without Layout */}
-            <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
-            
-            {/* Public Legal routes with PublicLegalLayout */}
-            <Route path="/privacy" element={<PublicLegalLayout><PrivacyPage /></PublicLegalLayout>} />
-            <Route path="/terms" element={<PublicLegalLayout><TermsPage /></PublicLegalLayout>} />
-            <Route path="/terms-and-conditions" element={<PublicLegalLayout><TermsAndConditionsPage /></PublicLegalLayout>} />
-            
-            <Route path="/*" element={
-            <PrivateRoute>
-              <Layout>
-                <Routes>
-                  <Route path="/" element={<Dashboard />} />
-                  <Route path="/activities" element={<Activities />} />
-                  <Route path="/goals" element={<Goals />} />
-                  <Route path="/notes" element={<Notes />} />
-                  <Route path="/reminders" element={<Reminders />} />
-                  <Route path="/focus" element={<Focus />} />
-                  <Route path="/themes" element={<Themes />} />
-                  <Route path="/lists" element={<Lists />} />
-                  <Route path="/analytics" element={<Analytics />} />
-                  <Route path="/deep-focus" element={<DeepFocus />} />
-                  <Route path="/schedule-activities" element={<ScheduleActivities />} />
-                  <Route path="/settings" element={<SettingsPage />} />
-                  <Route path="/dpdp" element={<DPDPPage />} />
-                  <Route path="*" element={<NotFound />} />
-                </Routes>
-              </Layout>
-            </PrivateRoute>
-          } />
-        </Routes>
-                    </BrowserRouter>
-                  </ThemeProvider>
+                  <FocusProvider>
+                    <ThemeProvider>
+                      <BrowserRouter>
+                        <TermsAgreementModal />
+                        <Routes>
+              {/* Auth routes without Layout */}
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
+              
+              {/* Public Legal routes with PublicLegalLayout */}
+              <Route path="/privacy" element={<PublicLegalLayout><PrivacyPage /></PublicLegalLayout>} />
+              <Route path="/terms" element={<PublicLegalLayout><TermsPage /></PublicLegalLayout>} />
+              <Route path="/terms-and-conditions" element={<PublicLegalLayout><TermsAndConditionsPage /></PublicLegalLayout>} />
+              
+              <Route path="/*" element={
+              <PrivateRoute>
+                <Layout>
+                  <Routes>
+                    <Route path="/" element={<Dashboard />} />
+                    <Route path="/activities" element={<Activities />} />
+                    <Route path="/goals" element={<Goals />} />
+                    <Route path="/notes" element={<Notes />} />
+                    <Route path="/reminders" element={<Reminders />} />
+                    <Route path="/focus" element={<Focus />} />
+                    <Route path="/themes" element={<Themes />} />
+                    <Route path="/lists" element={<Lists />} />
+                    <Route path="/analytics" element={<Analytics />} />
+                    <Route path="/deep-focus" element={<DeepFocus />} />
+                    <Route path="/schedule-activities" element={<ScheduleActivities />} />
+                    <Route path="/settings" element={<SettingsPage />} />
+                    <Route path="/dpdp" element={<DPDPPage />} />
+                    <Route path="*" element={<NotFound />} />
+                  </Routes>
+                </Layout>
+              </PrivateRoute>
+            } />
+          </Routes>
+                      </BrowserRouter>
+                    </ThemeProvider>
+                  </FocusProvider>
                 </ListProvider>
               </ScheduleProvider>
             </ReminderProvider>

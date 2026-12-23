@@ -1,10 +1,9 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import Header from '../components/layout/Header';
 import MobileTopbar from '../components/layout/MobileTopbar';
 import BottomNav from '../components/layout/BottomNav';
-import { useAuth } from '../context/AuthContext';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { db } from '../config/firebase';
+import { useFocus } from '../context/FocusContext';
+import { useAsyncAction } from '../hooks/useAsyncAction';
 
 const MOTIVATIONAL_QUOTES = [
   { text: "Focus is the key to all achievement.", author: "Anonymous" },
@@ -18,23 +17,17 @@ const MOTIVATIONAL_QUOTES = [
 ];
 
 export default function Focus() {
-  const { currentUser } = useAuth();
+  const {
+    subjects, tasks, completedTasks, selectedSubject, setSelectedSubject,
+    status: loadStatus, retry: retryLoad, saveLists
+  } = useFocus();
+  const { run, error: saveError, clearError } = useAsyncAction();
 
   // Clock state
   const [now, setNow] = useState(() => new Date());
 
-  // Focus data
-  const [subjects, setSubjects] = useState([]);
-  const [selectedSubject, setSelectedSubject] = useState('');
   const [subjectInput, setSubjectInput] = useState('');
-
-  const [tasks, setTasks] = useState([]);
   const [taskInput, setTaskInput] = useState('');
-  const [completedTasks, setCompletedTasks] = useState({});
-  // Set on the Deep Focus page; kept here so saving the lists does not drop it
-  const [targetDuration, setTargetDuration] = useState(null);
-  // 'loading' | 'ready' | 'error': a failed read must not look like an empty list
-  const [loadStatus, setLoadStatus] = useState('loading');
 
   // Quote
   const [quote] = useState(() => 
@@ -49,100 +42,38 @@ export default function Focus() {
     return () => clearInterval(timer);
   }, []);
 
-  // Load focusData from Firestore
-  // Bumped by the Retry button to read the data again
-  const [reloadKey, setReloadKey] = useState(0);
-
-  useEffect(() => {
-    async function loadFocusData() {
-      if (!currentUser) return;
-      try {
-        const userRef = doc(db, 'users', currentUser.uid);
-        const snap = await getDoc(userRef);
-        if (snap.exists() && snap.data().focusData) {
-          const fd = snap.data().focusData;
-          if (Array.isArray(fd.subjects)) setSubjects(fd.subjects);
-          if (Array.isArray(fd.tasks)) setTasks(fd.tasks);
-          if (fd.completedTasks && typeof fd.completedTasks === 'object') {
-            setCompletedTasks(fd.completedTasks);
-          }
-          if (Number.isFinite(fd.targetDuration) && fd.targetDuration > 0) {
-            setTargetDuration(fd.targetDuration);
-          }
-        }
-        setLoadStatus('ready');
-      } catch (err) {
-        console.error("Failed to load focus data", err);
-        setLoadStatus('error');
-      }
-    }
-    loadFocusData();
-  }, [currentUser, reloadKey]);
-
-  const retryLoad = () => {
-    setLoadStatus('loading');
-    setReloadKey(key => key + 1);
-  };
-
-  // Persist focus data
-  const saveFocusData = useCallback(async (newSubjects, newTasks, newCompleted) => {
-    // After a failed read the lists on screen are empty, and saving them would replace the stored ones
-    if (!currentUser || loadStatus === 'error') return;
-    try {
-      const userRef = doc(db, 'users', currentUser.uid);
-      const focusData = {
-        subjects: newSubjects,
-        tasks: newTasks,
-        completedTasks: newCompleted,
-        lastUpdated: Date.now()
-      };
-      // Never write undefined to Firestore
-      if (targetDuration !== null) focusData.targetDuration = targetDuration;
-      // mergeFields replaces the whole focusData map, so a deleted task's key does not survive in Firestore
-      await setDoc(userRef, { focusData }, { mergeFields: ['focusData'] });
-    } catch (err) {
-      console.error("Failed to save focus data", err);
-    }
-  }, [currentUser, targetDuration, loadStatus]);
+  // The change shows at once; a failed write rolls it back and says so
+  const save = (updater) => run(() => saveLists(updater), 'Could not save your change. Please try again.');
 
   const handleAddSubject = () => {
     const trimmed = subjectInput.trim();
     if (!trimmed || subjects.includes(trimmed)) return;
-    const next = [...subjects, trimmed];
-    setSubjects(next);
     setSubjectInput('');
-    saveFocusData(next, tasks, completedTasks);
+    save(prev => ({ subjects: [...prev.subjects, trimmed] }));
   };
 
   const handleDeleteSubject = (subj) => {
-    const next = subjects.filter(s => s !== subj);
-    setSubjects(next);
     if (selectedSubject === subj) setSelectedSubject('');
-    saveFocusData(next, tasks, completedTasks);
+    save(prev => ({ subjects: prev.subjects.filter(s => s !== subj) }));
   };
 
   const handleAddTask = () => {
     const trimmed = taskInput.trim();
     if (!trimmed || tasks.includes(trimmed)) return;
-    const next = [...tasks, trimmed];
-    setTasks(next);
     setTaskInput('');
-    saveFocusData(subjects, next, completedTasks);
+    save(prev => ({ tasks: [...prev.tasks, trimmed] }));
   };
 
   const handleToggleTask = (task) => {
-    const nextCompleted = { ...completedTasks, [task]: !completedTasks[task] };
-    setCompletedTasks(nextCompleted);
-    saveFocusData(subjects, tasks, nextCompleted);
+    save(prev => ({ completedTasks: { ...prev.completedTasks, [task]: !prev.completedTasks[task] } }));
   };
 
   const handleDeleteTask = (task) => {
-    const next = tasks.filter(t => t !== task);
-    const nextCompleted = { ...completedTasks };
-    delete nextCompleted[task];
-    setTasks(next);
-    setCompletedTasks(nextCompleted);
-    saveFocusData(subjects, next, nextCompleted);
+    save(prev => {
+      const completed = { ...prev.completedTasks };
+      delete completed[task];
+      return { tasks: prev.tasks.filter(t => t !== task), completedTasks: completed };
+    });
   };
 
   // Format clock
@@ -173,6 +104,13 @@ export default function Focus() {
             <i className="fas fa-exclamation-circle" aria-hidden="true"></i>
             <span>Could not load your focus data. Changes are not saved until it loads.</span>
             <button type="button" className="lists-error-dismiss" onClick={retryLoad}>Retry</button>
+          </div>
+        )}
+        {saveError && (
+          <div className="lists-error-alert" role="alert">
+            <i className="fas fa-exclamation-circle" aria-hidden="true"></i>
+            <span>{saveError}</span>
+            <button type="button" className="lists-error-dismiss" onClick={clearError}>Dismiss</button>
           </div>
         )}
         <div className="three-column-layout">

@@ -2,6 +2,7 @@ import { render, screen, act, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import DeepFocus from '../../src/pages/DeepFocus';
 import { AuthProvider } from '../../src/context/AuthContext';
+import { FocusProvider } from '../../src/context/FocusContext';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { addDoc } from 'firebase/firestore';
 
@@ -13,9 +14,9 @@ describe('DeepFocus Page', () => {
   it('renders countdown timer, controls, and handles start, pause, and reset', async () => {
     render(
       <MemoryRouter initialEntries={['/deep-focus']}>
-        <AuthProvider>
+        <AuthProvider><FocusProvider>
           <DeepFocus />
-        </AuthProvider>
+        </FocusProvider></AuthProvider>
       </MemoryRouter>
     );
 
@@ -58,9 +59,9 @@ describe('DeepFocus Page', () => {
   it('updates and saves target duration', async () => {
     render(
       <MemoryRouter initialEntries={['/deep-focus']}>
-        <AuthProvider>
+        <AuthProvider><FocusProvider>
           <DeepFocus />
-        </AuthProvider>
+        </FocusProvider></AuthProvider>
       </MemoryRouter>
     );
 
@@ -82,12 +83,12 @@ describe('DeepFocus Page', () => {
   it('navigates back to /focus when exit button is clicked', async () => {
     render(
       <MemoryRouter initialEntries={['/deep-focus']}>
-        <AuthProvider>
+        <AuthProvider><FocusProvider>
           <Routes>
             <Route path="/deep-focus" element={<DeepFocus />} />
             <Route path="/focus" element={<div data-testid="focus-page">Focus Page</div>} />
           </Routes>
-        </AuthProvider>
+        </FocusProvider></AuthProvider>
       </MemoryRouter>
     );
 
@@ -119,9 +120,9 @@ describe('DeepFocus Page', () => {
 
     render(
       <MemoryRouter initialEntries={['/deep-focus']}>
-        <AuthProvider>
+        <AuthProvider><FocusProvider>
           <DeepFocus />
-        </AuthProvider>
+        </FocusProvider></AuthProvider>
       </MemoryRouter>
     );
 
@@ -141,9 +142,9 @@ describe('DeepFocus Page', () => {
 
     render(
       <MemoryRouter initialEntries={['/deep-focus']}>
-        <AuthProvider>
+        <AuthProvider><FocusProvider>
           <DeepFocus />
-        </AuthProvider>
+        </FocusProvider></AuthProvider>
       </MemoryRouter>
     );
 
@@ -171,9 +172,9 @@ describe('DeepFocus Page', () => {
 
     render(
       <MemoryRouter initialEntries={['/deep-focus']}>
-        <AuthProvider>
+        <AuthProvider><FocusProvider>
           <DeepFocus />
-        </AuthProvider>
+        </FocusProvider></AuthProvider>
       </MemoryRouter>
     );
 
@@ -205,9 +206,9 @@ describe('DeepFocus Page', () => {
     function renderDeepFocus() {
       return render(
         <MemoryRouter initialEntries={['/deep-focus']}>
-          <AuthProvider>
+          <AuthProvider><FocusProvider>
             <DeepFocus />
-          </AuthProvider>
+          </FocusProvider></AuthProvider>
         </MemoryRouter>
       );
     }
@@ -243,12 +244,12 @@ describe('DeepFocus Page', () => {
     it('writes exactly one session when the exit link navigates to /focus during a running session', async () => {
       render(
         <MemoryRouter initialEntries={['/deep-focus']}>
-          <AuthProvider>
+          <AuthProvider><FocusProvider>
             <Routes>
               <Route path="/deep-focus" element={<DeepFocus />} />
               <Route path="/focus" element={<div data-testid="focus-page">Focus</div>} />
             </Routes>
-          </AuthProvider>
+          </FocusProvider></AuthProvider>
         </MemoryRouter>
       );
       await startAndWait(60000);

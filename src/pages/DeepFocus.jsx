@@ -1,8 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { doc, getDoc, setDoc, collection, addDoc } from 'firebase/firestore';
-import { db } from '../config/firebase';
+import { useFocus } from '../context/FocusContext';
 
 const isFullscreenActive = () => {
   if (typeof document === 'undefined') return false;
@@ -58,10 +57,11 @@ export default function DeepFocus() {
   // Clock
   const [now, setNow] = useState(() => new Date());
 
-  // Focus context data
-  const [subjects, setSubjects] = useState([]);
-  const [tasks, setTasks] = useState([]);
-  const [completedTasks, setCompletedTasks] = useState({});
+  // Focus data, shared with the Focus page
+  const {
+    subjects, tasks, completedTasks, targetDuration,
+    status: loadStatus, retry: retryLoad, saveTargetDuration, recordSession: writeSession
+  } = useFocus();
 
   // Duration target (minutes)
   const [targetHours, setTargetHours] = useState(0);
@@ -72,8 +72,6 @@ export default function DeepFocus() {
   const [timerState, setTimerState] = useState('idle');
   const [elapsedMs, setElapsedMs] = useState(0);
   const [showCompleteDialog, setShowCompleteDialog] = useState(false);
-  // 'loading' | 'ready' | 'error': a failed read must not look like an empty list of subjects and tasks
-  const [loadStatus, setLoadStatus] = useState('loading');
   // Sessions whose save failed; kept so the user can retry instead of losing the time
   const [failedSessions, setFailedSessions] = useState([]);
   const [isRetrying, setIsRetrying] = useState(false);
@@ -82,6 +80,17 @@ export default function DeepFocus() {
   const pausedAtRef = useRef(null);
   const timerIntervalRef = useRef(null);
   const targetDurationRef = useRef(25);
+
+  // Show the stored target once it is read, and later changes while no session is under way
+  const [seenTarget, setSeenTarget] = useState(null);
+  if (timerState === 'idle' && targetDuration !== seenTarget) {
+    setSeenTarget(targetDuration);
+    if (targetDuration !== null) {
+      setTargetDurationMinutes(targetDuration);
+      setTargetHours(Math.floor(targetDuration / 60));
+      setTargetMinutes(targetDuration % 60);
+    }
+  }
 
   // Keep targetDurationRef in sync
   useEffect(() => {
@@ -96,65 +105,11 @@ export default function DeepFocus() {
     return () => clearInterval(clockTimer);
   }, []);
 
-  // Bumped by the Retry button to read the data again
-  const [reloadKey, setReloadKey] = useState(0);
-
-  // Load Focus Data from Firestore
-  useEffect(() => {
-    async function loadFocusData() {
-      if (!currentUser) return;
-      try {
-        const userRef = doc(db, 'users', currentUser.uid);
-        const snap = await getDoc(userRef);
-        if (snap.exists() && snap.data().focusData) {
-          const fd = snap.data().focusData;
-          if (Array.isArray(fd.subjects)) setSubjects(fd.subjects);
-          if (Array.isArray(fd.tasks)) setTasks(fd.tasks);
-          if (fd.completedTasks && typeof fd.completedTasks === 'object') {
-            setCompletedTasks(fd.completedTasks);
-          }
-          if (Number.isFinite(fd.targetDuration) && fd.targetDuration > 0) {
-            setTargetDurationMinutes(fd.targetDuration);
-            setTargetHours(Math.floor(fd.targetDuration / 60));
-            setTargetMinutes(fd.targetDuration % 60);
-          }
-        }
-        setLoadStatus('ready');
-      } catch (err) {
-        console.error('Failed to load focus data in deep focus:', err);
-        setLoadStatus('error');
-      }
-    }
-    loadFocusData();
-  }, [currentUser, reloadKey]);
-
-  const retryLoad = () => {
-    setLoadStatus('loading');
-    setReloadKey(key => key + 1);
-  };
-
   // Write one session document. Throws when the write fails. endedAtMs keeps the original end time on a retry.
-  const saveSession = useCallback(async (durationMs, endedAtMs) => {
-    const minutes = Math.max(1, Math.round(durationMs / 60000));
-    const endedAt = new Date(endedAtMs);
-    const primarySubject = subjects[0] || null;
-    const incomplete = tasks.filter(t => !completedTasks?.[t]);
-    const primaryTask = incomplete[0] || tasks[0] || null;
-
-    await addDoc(collection(db, 'users', currentUser.uid, 'focusSessions'), {
-      userId: currentUser.uid,
-      startTime: new Date(endedAtMs - durationMs).toISOString(),
-      endTime: endedAt.toISOString(),
-      duration: minutes,
-      subject: primarySubject,
-      goalId: primaryTask,
-      deep: true,
-      targetDuration: targetDurationRef.current || 25,
-      completed: durationMs >= (targetDurationRef.current * 60 * 1000),
-      date: endedAt.toISOString().split('T')[0],
-      createdAt: new Date().toISOString()
-    });
-  }, [currentUser, subjects, tasks, completedTasks]);
+  const saveSession = useCallback(
+    (durationMs, endedAtMs) => writeSession({ durationMs, endedAtMs, targetMinutes: targetDurationRef.current }),
+    [writeSession]
+  );
 
   // Record session to Firestore; a failed save is kept in state for a retry
   const recordSession = useCallback(async (durationMs) => {
@@ -395,15 +350,10 @@ export default function DeepFocus() {
     setTargetHours(Math.floor(total / 60));
     setTargetMinutes(total % 60);
 
-    if (currentUser) {
-      try {
-        const userRef = doc(db, 'users', currentUser.uid);
-        await setDoc(userRef, {
-          focusData: { targetDuration: total }
-        }, { merge: true });
-      } catch (err) {
-        console.error('Failed to save target duration:', err);
-      }
+    try {
+      await saveTargetDuration(total);
+    } catch (err) {
+      console.error('Failed to save target duration:', err);
     }
   };
 
