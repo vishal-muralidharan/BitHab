@@ -22,7 +22,7 @@ export default function Themes() {
             data-theme={themeKey}
           >
             <div className="theme-preview-container">
-              <div className={`theme-preview ${themeKey}-preview dark-preview`}>
+              <div className="theme-preview dark-preview" style={themeData.darkMode}>
                 <div className="preview-label">Dark</div>
                 <div className="preview-surface">
                   <div className="preview-bar primary"></div>
@@ -30,7 +30,7 @@ export default function Themes() {
                   <div className="preview-bar surface"></div>
                 </div>
               </div>
-              <div className={`theme-preview ${themeKey}-preview light-preview`}>
+              <div className="theme-preview light-preview" style={themeData.lightMode}>
                 <div className="preview-label">Light</div>
                 <div className="preview-surface">
                   <div className="preview-bar primary"></div>

@@ -89,6 +89,9 @@ body.themes-page .content {
   justify-content: space-between;
   align-items: center;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  /* Each preview gets its theme's own variables inline, from the palettes in ThemeContext */
+  background: var(--background-color);
+  color: var(--text-primary);
 }
 
 .themes-page .preview-label {
@@ -99,6 +102,7 @@ body.themes-page .content {
   opacity: 0.8;
   margin-bottom: 3px;
   text-align: center;
+  color: var(--text-secondary);
 }
 
 .themes-page .preview-surface {
@@ -115,6 +119,18 @@ body.themes-page .content {
   width: 100%;
   border-radius: 4px;
   transition: all 0.2s ease;
+}
+
+.themes-page .preview-bar.primary {
+  background: var(--primary-color);
+}
+
+.themes-page .preview-bar.secondary {
+  background: var(--secondary-color);
+}
+
+.themes-page .preview-bar.surface {
+  background: var(--surface-color);
 }
 
 .themes-page .theme-info {
@@ -215,218 +231,6 @@ body.themes-page .content {
 
 .themes-page .current-theme-description {
   color: var(--text-secondary);
-}
-
-/* Theme Previews - Showing actual theme-specific backgrounds and text colors */
-
-/* Oceanic Depths */
-.oceanic-depths-preview.dark-preview {
-  background: #0A0E14;
-  color: #B8D4F1;
-}
-.oceanic-depths-preview.dark-preview .preview-label {
-  color: #7A99B8;
-}
-.oceanic-depths-preview.dark-preview .preview-bar.primary {
-  background: #58A6FF;
-}
-.oceanic-depths-preview.dark-preview .preview-bar.secondary {
-  background: #1F6FEB;
-}
-.oceanic-depths-preview.dark-preview .preview-bar.surface {
-  background: #131920;
-}
-
-.oceanic-depths-preview.light-preview {
-  background: #F0F6FC;
-  color: #0D3A5F;
-}
-.oceanic-depths-preview.light-preview .preview-label {
-  color: #4E7BA3;
-}
-.oceanic-depths-preview.light-preview .preview-bar.primary {
-  background: #0969DA;
-}
-.oceanic-depths-preview.light-preview .preview-bar.secondary {
-  background: #218BFF;
-}
-.oceanic-depths-preview.light-preview .preview-bar.surface {
-  background: #E6F0FA;
-}
-
-/* Evergreen Forest */
-.evergreen-forest-preview.dark-preview {
-  background: #0C140E;
-  color: #B8E6C5;
-}
-.evergreen-forest-preview.dark-preview .preview-label {
-  color: #7AB88F;
-}
-.evergreen-forest-preview.dark-preview .preview-bar.primary {
-  background: #4AC26B;
-}
-.evergreen-forest-preview.dark-preview .preview-bar.secondary {
-  background: #2DA44E;
-}
-.evergreen-forest-preview.dark-preview .preview-bar.surface {
-  background: #141F17;
-}
-
-.evergreen-forest-preview.light-preview {
-  background: #F0FAF3;
-  color: #0F4C23;
-}
-.evergreen-forest-preview.light-preview .preview-label {
-  color: #3D8555;
-}
-.evergreen-forest-preview.light-preview .preview-bar.primary {
-  background: #1A7F37;
-}
-.evergreen-forest-preview.light-preview .preview-bar.secondary {
-  background: #2DA44E;
-}
-.evergreen-forest-preview.light-preview .preview-bar.surface {
-  background: #E6F5EA;
-}
-
-/* Cyberpunk Neon */
-.cyberpunk-neon-preview.dark-preview {
-  background: #0E0A14;
-  color: #E0D4F7;
-}
-.cyberpunk-neon-preview.dark-preview .preview-label {
-  color: #A68FD1;
-}
-.cyberpunk-neon-preview.dark-preview .preview-bar.primary {
-  background: #B083F0;
-}
-.cyberpunk-neon-preview.dark-preview .preview-bar.secondary {
-  background: #8957E5;
-}
-.cyberpunk-neon-preview.dark-preview .preview-bar.surface {
-  background: #1A1320;
-}
-
-.cyberpunk-neon-preview.light-preview {
-  background: #F8F4FC;
-  color: #3B1E6B;
-}
-.cyberpunk-neon-preview.light-preview .preview-label {
-  color: #6D47A1;
-}
-.cyberpunk-neon-preview.light-preview .preview-bar.primary {
-  background: #8250DF;
-}
-.cyberpunk-neon-preview.light-preview .preview-bar.secondary {
-  background: #A371F7;
-}
-.cyberpunk-neon-preview.light-preview .preview-bar.surface {
-  background: #F0E8FA;
-}
-
-/* Monochrome */
-.monochrome-minimalist-preview.dark-preview {
-  background: #0F0F0F;
-  color: #D4D4D4;
-}
-.monochrome-minimalist-preview.dark-preview .preview-label {
-  color: #9A9A9A;
-}
-.monochrome-minimalist-preview.dark-preview .preview-bar.primary {
-  background: #A0A0A0;
-}
-.monochrome-minimalist-preview.dark-preview .preview-bar.secondary {
-  background: #6E7681;
-}
-.monochrome-minimalist-preview.dark-preview .preview-bar.surface {
-  background: #1A1A1A;
-}
-
-.monochrome-minimalist-preview.light-preview {
-  background: #FAFAFA;
-  color: #2B2B2B;
-}
-.monochrome-minimalist-preview.light-preview .preview-label {
-  color: #5A5A5A;
-}
-.monochrome-minimalist-preview.light-preview .preview-bar.primary {
-  background: #6E7681;
-}
-.monochrome-minimalist-preview.light-preview .preview-bar.secondary {
-  background: #8B949E;
-}
-.monochrome-minimalist-preview.light-preview .preview-bar.surface {
-  background: #F0F0F0;
-}
-
-/* Sunrise Coral */
-.sunrise-coral-preview.dark-preview {
-  background: #140A0A;
-  color: #F7D4CC;
-}
-.sunrise-coral-preview.dark-preview .preview-label {
-  color: #D1918A;
-}
-.sunrise-coral-preview.dark-preview .preview-bar.primary {
-  background: #F78166;
-}
-.sunrise-coral-preview.dark-preview .preview-bar.secondary {
-  background: #DA3633;
-}
-.sunrise-coral-preview.dark-preview .preview-bar.surface {
-  background: #1F1313;
-}
-
-.sunrise-coral-preview.light-preview {
-  background: #FDF5F4;
-  color: #6B1418;
-}
-.sunrise-coral-preview.light-preview .preview-label {
-  color: #A14249;
-}
-.sunrise-coral-preview.light-preview .preview-bar.primary {
-  background: #CF222E;
-}
-.sunrise-coral-preview.light-preview .preview-bar.secondary {
-  background: #F78166;
-}
-.sunrise-coral-preview.light-preview .preview-bar.surface {
-  background: #FAEBE8;
-}
-
-/* Cherry Blossom */
-.cherry-blossom-preview.dark-preview {
-  background: #140A0F;
-  color: #FFD6E8;
-}
-.cherry-blossom-preview.dark-preview .preview-label {
-  color: #E89BBB;
-}
-.cherry-blossom-preview.dark-preview .preview-bar.primary {
-  background: #FF6B9D;
-}
-.cherry-blossom-preview.dark-preview .preview-bar.secondary {
-  background: #E91E63;
-}
-.cherry-blossom-preview.dark-preview .preview-bar.surface {
-  background: #1F1318;
-}
-
-.cherry-blossom-preview.light-preview {
-  background: #FFF0F5;
-  color: #6B1437;
-}
-.cherry-blossom-preview.light-preview .preview-label {
-  color: #9C4D6B;
-}
-.cherry-blossom-preview.light-preview .preview-bar.primary {
-  background: #D81B60;
-}
-.cherry-blossom-preview.light-preview .preview-bar.secondary {
-  background: #F06292;
-}
-.cherry-blossom-preview.light-preview .preview-bar.surface {
-  background: #FFE4EE;
 }
 
 /* Responsive Design */
