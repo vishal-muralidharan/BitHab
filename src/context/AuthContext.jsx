@@ -28,20 +28,28 @@ export function AuthProvider({ children }) {
     return signInWithEmailAndPassword(auth, email, password);
   }
 
+  // Records the consent ticked on the sign-up form. The user comes from the sign-in result, because
+  // currentUser here is still the signed-out one of the render that started the sign-in.
+  async function recordSignupConsent(user, options) {
+    if (!options.agreedToTerms || !user) return;
+    const version = options.termsVersion || CURRENT_TERMS_VERSION;
+    try {
+      await setDoc(doc(db, 'users', user.uid), {
+        agreed_to_terms: true,
+        agreed_to_terms_at: serverTimestamp(),
+        terms_version: version
+      }, { merge: true });
+      if (currentUidRef.current !== user.uid) return;
+      setAgreedToTerms(true);
+      setTermsVersion(version);
+    } catch (err) {
+      console.error('Failed to set initial terms consent on signup:', err);
+    }
+  }
+
   async function signup(email, password, options = {}) {
     const cred = await createUserWithEmailAndPassword(auth, email, password);
-    if (options.agreedToTerms && cred?.user) {
-      try {
-        const userRef = doc(db, 'users', cred.user.uid);
-        await setDoc(userRef, {
-          agreed_to_terms: true,
-          agreed_to_terms_at: serverTimestamp(),
-          terms_version: options.termsVersion || CURRENT_TERMS_VERSION
-        }, { merge: true });
-      } catch (err) {
-        console.error('Failed to set initial terms consent on signup:', err);
-      }
-    }
+    await recordSignupConsent(cred?.user, options);
     return cred;
   }
 
@@ -53,9 +61,12 @@ export function AuthProvider({ children }) {
     return sendPasswordResetEmail(auth, email);
   }
 
-  function signInWithGoogle() {
+  // options are the same consent options as signup's; without them nothing is recorded
+  async function signInWithGoogle(options = {}) {
     const provider = new GoogleAuthProvider();
-    return signInWithPopup(auth, provider);
+    const cred = await signInWithPopup(auth, provider);
+    await recordSignupConsent(cred?.user, options);
+    return cred;
   }
 
   const acceptTerms = useCallback(async (version = CURRENT_TERMS_VERSION) => {

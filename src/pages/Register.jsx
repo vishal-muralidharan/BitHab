@@ -12,7 +12,7 @@ export default function Register() {
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const { currentUser, signup, signInWithGoogle, acceptTerms } = useAuth();
+  const { currentUser, signup, signInWithGoogle } = useAuth();
   const { isDarkMode, toggleDarkMode } = useTheme();
   const navigate = useNavigate();
 
@@ -52,10 +52,7 @@ export default function Register() {
     try {
       setError('');
       setLoading(true);
-      const res = await signInWithGoogle();
-      if (agreeTerms && res?.user && acceptTerms) {
-        await acceptTerms(CURRENT_TERMS_VERSION);
-      }
+      await signInWithGoogle({ agreedToTerms: agreeTerms, termsVersion: CURRENT_TERMS_VERSION });
       navigate('/');
     } catch (err) {
       setError(friendlyAuthError(err?.code));
