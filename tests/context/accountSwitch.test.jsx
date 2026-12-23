@@ -196,6 +196,26 @@ describe('changing accounts', () => {
     expect(window.location.pathname).toBe('/');
     expect(screen.getByPlaceholderText('Write your note for this day')).toBeInTheDocument();
   });
+  it('records consent and lands on the dashboard when another account registers', async () => {
+    vi.spyOn(firebaseAuth, 'createUserWithEmailAndPassword').mockImplementation(async () => {
+      authChanged(userB);
+      return { user: userB };
+    });
+    await renderApp('/');
+    await signIn(null);
+    await act(async () => { screen.getByRole('link', { name: 'Register' }).click(); });
+
+    fireEvent.change(screen.getByPlaceholderText('Email'), { target: { value: userB.email } });
+    fireEvent.change(screen.getByPlaceholderText('Password'), { target: { value: 'not-a-real-password' } });
+    fireEvent.change(screen.getByPlaceholderText('Confirm Password'), { target: { value: 'not-a-real-password' } });
+    fireEvent.click(screen.getByRole('checkbox'));
+    await act(async () => { document.querySelector('#register-form button[type="submit"]').click(); });
+
+    expect(window.location.pathname).toBe('/');
+    expect(writesTo('user-b')).toContain('"agreed_to_terms":true');
+    expect(writesTo('user-b')).not.toContain('A-secret');
+  });
+
   describe('terms consent', () => {
     const snapshot = (data) => ({ exists: () => true, data: () => data });
     const renderAuth = async () => {
