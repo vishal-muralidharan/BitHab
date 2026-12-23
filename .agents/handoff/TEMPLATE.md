@@ -1,6 +1,6 @@
 # TASK-NNN: short title
 
-Format rules: every path and every command is 1 bullet with 1 backticked item. Keep the section names. The check script reads only this format.
+Format rules: every path and every command is 1 bullet with 1 backticked item and nothing after it. Put a note on its own line, without backticks. Keep the section names. The check scripts fail on a line they cannot read.
 
 ## Target repo
 

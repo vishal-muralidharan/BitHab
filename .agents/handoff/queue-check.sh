@@ -45,6 +45,16 @@ bullets() {
     sed -n 's/^- `\(.*\)`[[:space:]]*$/\1/p'
 }
 
+# Print the lines of one section that look like they hold a path or a command
+# but that bullets() would silently skip. Plain prose without backticks is fine.
+unreadable() {
+    section "$1" "$2" | awk -v s="$2" '
+        /^[[:space:]]*$/ { next }
+        /^- `[^`]+`[[:space:]]*$/ { next }
+        /`/ || /^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]/ { print "  " s ": " $0 }
+    '
+}
+
 labeled() {
     section "$1" "$2" | sed -n "s/^- $3: \`\\(.*\\)\`[[:space:]]*\$/\\1/p" | head -n 1
 }
@@ -67,6 +77,15 @@ for arg in "$@"; do
         *" $id "*) note_fail "task listed twice: $id"; continue ;;
     esac
     ids="$ids $id"
+
+    for heading in "Target repo" "Files you may touch" "Tests already written" "Acceptance checks"; do
+        unreadable "$spec" "$heading"
+    done >"$TMP/unreadable"
+    if [ -s "$TMP/unreadable" ]; then
+        cat "$TMP/unreadable" >&2
+        die "$id: the lines above are not a '- \`item\`' bullet, so they would be skipped"
+    fi
+    grep -qx '## Tests already written' "$spec" || die "$id has no '## Tests already written' heading"
 
     t="$(section "$spec" "Target repo" | bullets | head -n 1)"
     b="$(labeled "$spec" "Branch" "Name")"

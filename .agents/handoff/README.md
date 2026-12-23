@@ -23,8 +23,8 @@ plan -> spec -> execute -> report -> review -> merge, or fix spec
 ## Files
 
 - `TEMPLATE.md`: the spec format. `check.sh` reads only this format.
-- `check.sh`: `bash .agents/handoff/check.sh .agents/handoff/TASK-NNN.md`. It fails if a file outside the allowlist changed, if a protected test changed, or if an acceptance check exits nonzero.
-- `queue-check.sh`: `bash .agents/handoff/queue-check.sh TASK-001 TASK-002`. It checks that specs can run as a queue (see Queue).
+- `check.sh`: `bash .agents/handoff/check.sh .agents/handoff/TASK-NNN.md`. It fails if a file outside the allowlist changed, if a protected test changed, or if an acceptance check exits nonzero. It exits 2, before running anything, on a path or command line it cannot read (see the format rules in `TEMPLATE.md`).
+- `queue-check.sh`: `bash .agents/handoff/queue-check.sh TASK-001 TASK-002`. It checks that specs can run as a queue (see Queue), and stops on a line it cannot read.
 - `INDEX.md`: the ledger, 1 row per task. Statuses: spec ready, executing, in review, merged, blocked.
 - Specs, reports and `INDEX.md` stay on this machine. `.gitignore` hides them. The record of a task is its pull request.
 

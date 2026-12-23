@@ -5,6 +5,7 @@
 #
 # Reads the spec format of TEMPLATE.md: sections start with "## Heading",
 # and each path or command is a bullet with 1 backticked item: - `item`
+# and nothing after it. Notes go on their own line, without backticks.
 # The target repo is the 2nd argument, else the "Target repo" of the spec,
 # else the git repo that holds the spec.
 #
@@ -13,7 +14,8 @@
 #   - a file under "Tests already written" differs from the commit that added it
 #   - the current branch is not the spec branch
 #   - an "Acceptance checks" command exits nonzero
-# Exit 2 means a usage or spec error. Bash 3.2 and BSD tools only.
+# Exit 2 means a usage or spec error, such as a line it cannot read. Nothing
+# runs then. Bash 3.2 and BSD tools only.
 
 set -u
 
@@ -45,6 +47,16 @@ bullets() {
     sed -n 's/^- `\(.*\)`[[:space:]]*$/\1/p'
 }
 
+# Print the lines of one section that look like they hold a path or a command
+# but that bullets() would silently skip. Plain prose without backticks is fine.
+unreadable() {
+    section "$1" | awk -v s="$1" '
+        /^[[:space:]]*$/ { next }
+        /^- `[^`]+`[[:space:]]*$/ { next }
+        /`/ || /^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]/ { print "  " s ": " $0 }
+    '
+}
+
 # Print the backticked value of the "- Label: `value`" bullet in a section.
 labeled() {
     section "$1" | sed -n "s/^- $2: \`\\(.*\\)\`[[:space:]]*\$/\\1/p" | head -n 1
@@ -52,6 +64,16 @@ labeled() {
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/handoff-check.XXXXXX")" || die "cannot make a temp folder"
 trap 'rm -rf "$TMP"' EXIT
+
+for heading in "Target repo" "Files you may touch" "Tests already written" "Acceptance checks"; do
+    unreadable "$heading"
+done >"$TMP/unreadable"
+if [ -s "$TMP/unreadable" ]; then
+    cat "$TMP/unreadable" >&2
+    die "the lines above are not a '- \`item\`' bullet, so they would be skipped"
+fi
+# This section may hold no paths, so a mistyped heading would go unnoticed.
+grep -qx '## Tests already written' "$SPEC" || die "the spec has no '## Tests already written' heading"
 
 section "Files you may touch" | bullets >"$TMP/allow"
 section "Tests already written" | bullets >"$TMP/tests"
