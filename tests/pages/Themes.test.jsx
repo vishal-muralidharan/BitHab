@@ -1,6 +1,6 @@
 import { render, screen, act } from '@testing-library/react';
 import Themes from '../../src/pages/Themes';
-import { ThemeProvider } from '../../src/context/ThemeContext';
+import { ThemeProvider, useTheme } from '../../src/context/ThemeContext';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
@@ -46,5 +46,35 @@ describe('Themes Page', () => {
     const activeCard = document.querySelector('.theme-card[data-theme="evergreen-forest"]');
     expect(activeCard).toHaveClass('active');
     expect(document.documentElement.getAttribute('data-theme')).toBe('evergreen-forest');
+  });
+
+  it('gives each preview the colours of its own theme, from the palettes in ThemeContext', () => {
+    let palettes;
+    function Capture() {
+      palettes = useTheme().themes;
+      return null;
+    }
+    render(
+      <AuthProvider>
+        <ThemeProvider>
+          <Capture />
+          <Themes />
+        </ThemeProvider>
+      </AuthProvider>
+    );
+
+    const keys = Object.keys(palettes);
+    expect(keys).toHaveLength(6);
+
+    for (const key of keys) {
+      const card = document.querySelector(`.theme-card[data-theme="${key}"]`);
+      for (const mode of ['dark', 'light']) {
+        const preview = card.querySelector(`.${mode}-preview`);
+        for (const [name, value] of Object.entries(palettes[key][`${mode}Mode`])) {
+          expect(preview.style.getPropertyValue(name)).toBe(value);
+        }
+        expect(preview.style.getPropertyValue('--primary-color')).not.toBe('');
+      }
+    }
   });
 });
