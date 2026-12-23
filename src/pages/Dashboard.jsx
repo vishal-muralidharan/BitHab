@@ -7,6 +7,7 @@ import { useReminders } from '../context/ReminderContext';
 import { useSchedule } from '../context/ScheduleContext';
 import { useNow } from '../hooks/useNow';
 import { useAsyncAction } from '../hooks/useAsyncAction';
+import { formatLocalDateStr, formatOrdinalDay, formatReminderWhen } from '../utils/date';
 
 /**
  * Returns true when an element's content vertically overflows its visible box.
@@ -26,7 +27,7 @@ export default function Dashboard() {
 
   // Today reference
   const today = useNow();
-  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const todayStr = formatLocalDateStr(today);
 
   const [currentCalendarDate, setCurrentCalendarDate] = useState(() => new Date());
   const [selectedDateStr, setSelectedDateStr] = useState(todayStr);
@@ -78,8 +79,7 @@ export default function Dashboard() {
       setSelectedActivityId(null);
     }
 
-    const newMonthStr = String(selectedMonth + 1).padStart(2, '0');
-    setSelectedDateStr(`${selectedYear}-${newMonthStr}-01`);
+    setSelectedDateStr(formatLocalDateStr(new Date(selectedYear, selectedMonth, 1)));
 
     setShowYearMonthPicker(false);
   };
@@ -237,74 +237,13 @@ export default function Dashboard() {
       const date = new Date(year, month - 1, day);
       if (isNaN(date.getTime())) return ds;
       const monthName = date.toLocaleString('default', { month: 'long' });
-      let dayWithSuffix;
-      if (day > 3 && day < 21) {
-        dayWithSuffix = `${day}th`;
-      } else {
-        switch (day % 10) {
-          case 1: dayWithSuffix = `${day}st`; break;
-          case 2: dayWithSuffix = `${day}nd`; break;
-          case 3: dayWithSuffix = `${day}rd`; break;
-          default: dayWithSuffix = `${day}th`; break;
-        }
-      }
-      return `${dayWithSuffix} ${monthName}`;
+      return `${formatOrdinalDay(day)} ${monthName}`;
     } catch {
       return ds;
     }
   };
 
-  const formatDateForNotes = (ds) => {
-    const today = new Date();
-    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    if (ds === todayStr) return 'Today';
-
-    try {
-      const [year, month, day] = ds.split('-').map(Number);
-      const date = new Date(year, month - 1, day);
-      const monthName = date.toLocaleString('default', { month: 'long' });
-      let dayWithSuffix;
-      if (day > 3 && day < 21) {
-        dayWithSuffix = `${day}th`;
-      } else {
-        switch (day % 10) {
-          case 1: dayWithSuffix = `${day}st`; break;
-          case 2: dayWithSuffix = `${day}nd`; break;
-          case 3: dayWithSuffix = `${day}rd`; break;
-          default: dayWithSuffix = `${day}th`; break;
-        }
-      }
-      return `${dayWithSuffix} ${monthName}`;
-    } catch {
-      return ds;
-    }
-  };
-
-  const formatReminderTime = (dateStr, timeStr) => {
-    try {
-      const reminderDate = new Date(`${dateStr}T${timeStr}`);
-      if (isNaN(reminderDate.getTime())) return `${dateStr} ${timeStr}`;
-
-      const now = new Date();
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const tomorrow = new Date(today);
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      const reminderDay = new Date(reminderDate.getFullYear(), reminderDate.getMonth(), reminderDate.getDate());
-
-      let dStr;
-      if (reminderDay.getTime() === today.getTime()) {
-        dStr = 'Today';
-      } else if (reminderDay.getTime() === tomorrow.getTime()) {
-        dStr = 'Tomorrow';
-      } else {
-        dStr = reminderDate.toLocaleDateString();
-      }
-      const tStr = reminderDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      return `${dStr} at ${tStr}`;
-    } catch {
-      return `${dateStr} at ${timeStr}`;
-    }
-  };
+  const formatDateForNotes = (ds) => (ds === formatLocalDateStr() ? 'Today' : formatDateForInline(ds));
 
   const isReminderExpired = (dateStr, timeStr) => {
     try {
@@ -391,8 +330,7 @@ export default function Dashboard() {
     const prevMonthLastDate = new Date(year, month, 0);
     const prevMonthDays = prevMonthLastDate.getDate();
 
-    const today = new Date();
-    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const todayStr = formatLocalDateStr();
 
     const cells = [];
 
@@ -408,7 +346,7 @@ export default function Dashboard() {
     for (let i = firstDay; i > 0; i--) {
       const day = prevMonthDays - i + 1;
       const prevDate = new Date(year, month - 1, day);
-      const dateStr = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const dateStr = formatLocalDateStr(prevDate);
       cells.push(
         <button
           type="button"
@@ -426,7 +364,7 @@ export default function Dashboard() {
 
     // Current month days
     for (let day = 1; day <= daysInMonth; day++) {
-      const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const dateStr = formatLocalDateStr(new Date(year, month, day));
       const isToday = dateStr === todayStr;
       const isSelected = selectedDateStr && dateStr === selectedDateStr;
 
@@ -455,7 +393,7 @@ export default function Dashboard() {
     const remainingCells = totalCells - (firstDay + daysInMonth);
     for (let i = 1; i <= remainingCells; i++) {
       const nextDate = new Date(year, month + 1, i);
-      const dateStr = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+      const dateStr = formatLocalDateStr(nextDate);
       cells.push(
         <button
           type="button"
@@ -1028,7 +966,7 @@ export default function Dashboard() {
                     onClick={() => navigate('/reminders')}
                   >
                     <div className="reminder-preview-title">{reminder.text}</div>
-                    <div className="reminder-preview-time">{formatReminderTime(reminder.date, reminder.time)}</div>
+                    <div className="reminder-preview-time">{formatReminderWhen(reminder.date, reminder.time)}</div>
                   </button>
                 );
               })

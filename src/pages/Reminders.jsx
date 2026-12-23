@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useReminders } from '../context/ReminderContext';
 import { useAsyncAction } from '../hooks/useAsyncAction';
+import { formatReminderWhen } from '../utils/date';
 
 export default function Reminders() {
   const { reminders, loading, addReminder, editReminder, deleteReminder } = useReminders();
@@ -28,33 +29,6 @@ export default function Reminders() {
 
   // Confirmation Modal State
   const [confirmDialog, setConfirmDialog] = useState(null);
-
-  const formatDateTime = (dateStr, timeStr) => {
-    try {
-      const reminderDate = new Date(`${dateStr}T${timeStr}`);
-      if (isNaN(reminderDate.getTime())) return `${dateStr} ${timeStr}`;
-
-      const now = new Date();
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const tomorrow = new Date(today);
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      const reminderDay = new Date(reminderDate.getFullYear(), reminderDate.getMonth(), reminderDate.getDate());
-
-      let dStr;
-      if (reminderDay.getTime() === today.getTime()) {
-        dStr = 'Today';
-      } else if (reminderDay.getTime() === tomorrow.getTime()) {
-        dStr = 'Tomorrow';
-      } else {
-        dStr = reminderDate.toLocaleDateString();
-      }
-
-      const tStr = reminderDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      return `${dStr} at ${tStr}`;
-    } catch {
-      return `${dateStr} at ${timeStr}`;
-    }
-  };
 
   const isReminderActive = (dateStr, timeStr) => {
     try {
@@ -232,7 +206,7 @@ export default function Reminders() {
           ) : (
             sortedReminders.map(reminder => {
               const active = isReminderActive(reminder.date, reminder.time);
-              const formattedDateTime = formatDateTime(reminder.date, reminder.time);
+              const formattedDateTime = formatReminderWhen(reminder.date, reminder.time);
 
               return (
                 <li 
