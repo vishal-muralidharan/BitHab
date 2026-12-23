@@ -280,20 +280,8 @@ export default function Reminders() {
             <h3 id="datetime-modal-title">Add New Reminder</h3>
             <br />
             {validationError && (
-              <div 
-                className="error-message" 
-                style={{ 
-                  color: '#ef4444', 
-                  background: 'rgba(239, 68, 68, 0.1)', 
-                  border: '1px solid rgba(239, 68, 68, 0.25)', 
-                  padding: '0.5rem 0.75rem', 
-                  borderRadius: 'var(--radius)', 
-                  marginBottom: '1rem',
-                  fontSize: '0.85rem',
-                  textAlign: 'left'
-                }}
-              >
-                <i className="fas fa-exclamation-circle" style={{ marginRight: '0.4rem' }}></i>
+              <div className="form-error">
+                <i className="fas fa-exclamation-circle"></i>
                 {validationError}
               </div>
             )}
@@ -401,20 +389,8 @@ export default function Reminders() {
             <h3>Edit Reminder</h3>
             <br />
             {editValidationError && (
-              <div 
-                className="error-message" 
-                style={{ 
-                  color: '#ef4444', 
-                  background: 'rgba(239, 68, 68, 0.1)', 
-                  border: '1px solid rgba(239, 68, 68, 0.25)', 
-                  padding: '0.5rem 0.75rem', 
-                  borderRadius: 'var(--radius)', 
-                  marginBottom: '1rem',
-                  fontSize: '0.85rem',
-                  textAlign: 'left'
-                }}
-              >
-                <i className="fas fa-exclamation-circle" style={{ marginRight: '0.4rem' }}></i>
+              <div className="form-error">
+                <i className="fas fa-exclamation-circle"></i>
                 {editValidationError}
               </div>
             )}

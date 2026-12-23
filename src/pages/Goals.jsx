@@ -328,7 +328,7 @@ export default function Goals() {
                     <span>{sg.name}</span>
                     <button 
                       onClick={() => removeSubgoalInModal(sg.id)}
-                      style={{ background: 'none', border: 'none', color: 'var(--danger-color, #ef4444)', cursor: 'pointer' }}
+                      className="subgoal-remove"
                     >
                       <i className="fas fa-trash"></i>
                     </button>
