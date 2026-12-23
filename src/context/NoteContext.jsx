@@ -3,6 +3,7 @@ import { doc, getDoc, setDoc, deleteDoc, onSnapshot, collection, getDocs } from 
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
 import { useOnSignOut } from '../hooks/useOnSignOut';
+import { createId } from '../utils/id';
 import { assertWithinLimit, userMessageFor } from '../utils/docSize';
 
 const NoteContext = createContext();
@@ -14,7 +15,7 @@ export function useNotes() {
 function normalizeNote(n) {
   const isDaily = n.type === 'daily' || Boolean(n.date && !n.title) || (/^\d{4}-\d{2}-\d{2}$/.test(n.id) && !n.title);
   const dateStr = n.date || (/^\d{4}-\d{2}-\d{2}$/.test(n.id) ? n.id : (isDaily ? new Date().toISOString().split('T')[0] : null));
-  const id = n.id || (dateStr ? `note_${dateStr}` : `note_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`);
+  const id = n.id || (dateStr ? `note_${dateStr}` : createId('note_'));
   const content = n.content || n.note || '';
   const title = n.title || (isDaily ? (dateStr || 'Daily Note') : 'Untitled Note');
   const fav = n.favorite !== undefined ? Boolean(n.favorite) : Boolean(n.isFavorite);
@@ -190,7 +191,7 @@ export function NoteProvider({ children }) {
           if (combined.length > 0 && combined.length > rootNotes.length) {
             try {
               const sanitized = combined.map(n => ({
-                id: n.id || String(Date.now()),
+                id: n.id || createId('note_'),
                 type: n.type || 'daily',
                 title: n.title ? String(n.title).trim() : '',
                 date: n.date || null,
@@ -260,7 +261,7 @@ export function NoteProvider({ children }) {
     // Sanitize payload to never pass undefined to Firestore (Rule 5).
     // A note keeps its own updatedAt; only a changed note gets a new one.
     const sanitizedNotes = newNotes.map(n => ({
-      id: n.id || String(Date.now()),
+      id: n.id || createId('note_'),
       type: n.type || 'daily',
       title: n.title !== undefined && n.title !== null ? String(n.title) : '',
       date: n.date || null,
@@ -340,7 +341,7 @@ export function NoteProvider({ children }) {
     const trimmedTitleOrDate = typeof titleOrDate === 'string' ? titleOrDate.trim() : titleOrDate;
     const trimmedContent = typeof content === 'string' ? content.trim() : '';
     const newNote = {
-      id: 'note_' + Date.now(),
+      id: createId('note_'),
       type: type,
       title: type === 'general' ? (trimmedTitleOrDate || 'Untitled Note') : todayStr,
       date: type === 'daily' ? (trimmedTitleOrDate || todayStr) : null,

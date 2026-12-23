@@ -3,6 +3,7 @@ import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
 import { useOnSignOut } from '../hooks/useOnSignOut';
+import { createId } from '../utils/id';
 import { useSerializedDocField } from '../hooks/useSerializedDocField';
 
 const GoalContext = createContext();
@@ -98,7 +99,7 @@ export function GoalProvider({ children }) {
 
   function addGoal(name) {
     const newGoal = {
-      id: 'goal_' + Date.now(),
+      id: createId('goal_'),
       name: name,
       title: name,
       completed: false,
@@ -138,7 +139,7 @@ export function GoalProvider({ children }) {
 
   function addSubgoal(goalId, subgoalName) {
     const newSub = {
-      id: `sub_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      id: createId('sub_'),
       name: subgoalName,
       completed: false,
       createdAt: Date.now()

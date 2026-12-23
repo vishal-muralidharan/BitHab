@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useGoals } from '../context/GoalContext';
 import { useAsyncAction } from '../hooks/useAsyncAction';
+import { createId } from '../utils/id';
 
 export default function Goals() {
   const [newGoalName, setNewGoalName] = useState('');
@@ -83,7 +84,7 @@ export default function Goals() {
   const addSubgoalInModal = () => {
     if (!editNewSubgoalInput.trim()) return;
     const newSub = {
-      id: `sub_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      id: createId('sub_'),
       name: editNewSubgoalInput.trim(),
       completed: false,
       createdAt: Date.now()
