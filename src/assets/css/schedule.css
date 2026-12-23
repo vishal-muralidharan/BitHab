@@ -686,6 +686,11 @@
     border-color: var(--accent-primary);
 }
 
+.pattern-input:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
 .date-status-actions {
     display: flex;
     flex-direction: column;

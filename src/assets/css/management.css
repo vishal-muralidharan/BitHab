@@ -114,6 +114,11 @@
   box-shadow: 0 0 0 2px rgba(var(--accent-primary-rgb), 0.1);
 }
 
+.add-input:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
 .add-input::placeholder {
   color: var(--text-primary);
   opacity: 0.6;
@@ -372,6 +377,11 @@
     box-shadow: 0 0 0 3px rgba(var(--accent-primary-rgb), 0.22);
 }
 
+.datetime-picker-content .modal-input:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
 .datetime-picker-content .modal-input::placeholder {
     color: var(--text-secondary);
     opacity: 0.75;
@@ -467,6 +477,11 @@
     outline: none;
     border-color: var(--accent-primary);
     box-shadow: 0 0 0 3px rgba(var(--accent-primary-rgb), 0.22);
+}
+
+.datetime-input:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
 }
 
 /* Goal completion styles for management pages */

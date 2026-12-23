@@ -399,6 +399,11 @@ body:not(.dark) .public-legal-header .logo-light,
   min-height: 44px;
 }
 
+.danger-confirm-input:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
 .danger-confirm-input:focus {
   border-color: var(--error-color);
 }
