@@ -42,6 +42,9 @@ const { handler } = await import('../../netlify/functions/delete-account.js');
 const ENV_KEYS = ['FIREBASE_SERVICE_ACCOUNT', 'FIREBASE_SERVICE_ACCOUNT_KEY'];
 const savedEnv = {};
 
+// Fake values with the three keys the function requires; none of them is a real credential
+const fakeAccount = { project_id: 'test-project', client_email: 'fake@example.test', private_key: 'not-a-key' };
+
 const post = (headers = { authorization: 'Bearer good-token' }) => ({ httpMethod: 'POST', headers });
 const parse = (res) => JSON.parse(res.body);
 
@@ -49,7 +52,7 @@ describe('delete-account function', () => {
   beforeEach(() => {
     for (const key of ENV_KEYS) savedEnv[key] = process.env[key];
     // A fake, test-only service account: the admin SDK is mocked, so it is never used for real
-    process.env.FIREBASE_SERVICE_ACCOUNT = JSON.stringify({ project_id: 'test-project' });
+    process.env.FIREBASE_SERVICE_ACCOUNT = JSON.stringify(fakeAccount);
     delete process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
     adminMock.initializeApp.mockClear();
     adminMock.credential.cert.mockClear();
@@ -115,6 +118,51 @@ describe('delete-account function', () => {
     expect(res.statusCode).toBe(200);
     expect(adminMock.initializeApp).toHaveBeenCalledTimes(1);
     expect(adminMock.initializeApp.mock.calls[0][0]).toHaveProperty('credential');
+  });
+
+  it.each(['project_id', 'client_email', 'private_key'])(
+    'returns 500 without calling Firebase when %s is missing, and logs only the key name',
+    async (key) => {
+      process.env.FIREBASE_SERVICE_ACCOUNT = JSON.stringify({ ...fakeAccount, private_key: 'SECRET-VALUE', [key]: undefined });
+
+      const res = await handler(post());
+
+      expect(res.statusCode).toBe(500);
+      expect(parse(res).error).toBe('Server is not configured');
+      expect(adminMock.initializeApp).not.toHaveBeenCalled();
+      expect(calls).toEqual([]);
+      const logged = JSON.stringify(console.error.mock.calls);
+      expect(logged).toContain(key);
+      expect(logged).not.toContain('SECRET-VALUE');
+    }
+  );
+
+  it('returns 500 when the service account is JSON but not an object', async () => {
+    process.env.FIREBASE_SERVICE_ACCOUNT = 'null';
+
+    const res = await handler(post());
+
+    expect(res.statusCode).toBe(500);
+    expect(adminMock.initializeApp).not.toHaveBeenCalled();
+  });
+
+  it('still accepts the old variable name for now, with a deprecation warning', async () => {
+    delete process.env.FIREBASE_SERVICE_ACCOUNT;
+    process.env.FIREBASE_SERVICE_ACCOUNT_KEY = JSON.stringify(fakeAccount);
+
+    const res = await handler(post());
+
+    expect(res.statusCode).toBe(200);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('deprecated'));
+  });
+
+  it('prefers the new name and does not warn when it is set', async () => {
+    process.env.FIREBASE_SERVICE_ACCOUNT_KEY = '{broken';
+
+    const res = await handler(post());
+
+    expect(res.statusCode).toBe(200);
+    expect(console.warn).not.toHaveBeenCalled();
   });
 
   it('keeps 401 for a token that fails verification when the server is configured', async () => {
