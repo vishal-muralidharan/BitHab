@@ -4,6 +4,7 @@ import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
 import { useOnSignOut } from '../hooks/useOnSignOut';
 import { assertWithinLimit } from '../utils/docSize';
+import { formatLocalDateStr, parseLocalDateStr } from '../utils/date';
 
 const ScheduleContext = createContext();
 
@@ -11,32 +12,7 @@ export function useSchedule() {
   return useContext(ScheduleContext);
 }
 
-/**
- * Formats a Date instance into local YYYY-MM-DD without UTC offset drift.
- */
-export function formatLocalDateStr(date = new Date()) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-function parseLocalDateStr(dateStr) {
-  if (typeof dateStr !== 'string') return null;
-  const parts = dateStr.split('-').map(Number);
-  if (parts.length !== 3 || parts.some(n => Number.isNaN(n))) return null;
-  const [year, month, day] = parts;
-  const parsed = new Date(year, month - 1, day);
-  if (
-    Number.isNaN(parsed.getTime()) ||
-    parsed.getFullYear() !== year ||
-    parsed.getMonth() !== month - 1 ||
-    parsed.getDate() !== day
-  ) {
-    return null;
-  }
-  return parsed;
-}
+export { formatLocalDateStr };
 
 function sanitizeDateMap(rawMap) {
   if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) return {};
