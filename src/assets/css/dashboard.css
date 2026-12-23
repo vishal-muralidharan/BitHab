@@ -282,10 +282,19 @@ body.index-page .content {
     flex-direction: column;
 }
 
-.more-dropdown:hover .more-dropdown-content {
+.more-dropdown.open .more-dropdown-content {
     opacity: 1;
     visibility: visible;
     transform: translateY(0);
+}
+
+/* Hover only opens it where there is a real hover; a tap goes through the button */
+@media (hover: hover) {
+    .more-dropdown:hover .more-dropdown-content {
+        opacity: 1;
+        visibility: visible;
+        transform: translateY(0);
+    }
 }
 
 .more-dropdown-content a {

@@ -1,4 +1,4 @@
-import { render, screen, act } from '@testing-library/react';
+import { render, screen, act, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import Header from '../../src/components/layout/Header';
 import { AuthProvider } from '../../src/context/AuthContext';
@@ -73,6 +73,64 @@ describe('Header', () => {
 
     expect(auth.signOut).toHaveBeenCalled();
     expect(screen.getByTestId('login')).toBeInTheDocument();
+  });
+
+  function renderHeader() {
+    render(
+      <MemoryRouter initialEntries={['/activities']}>
+        <AuthProvider>
+          <ThemeProvider>
+            <Header />
+          </ThemeProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    return screen.getByRole('button', { name: 'More options' });
+  }
+
+  it('opens and closes the More menu from the button, which says whether it is open', () => {
+    const more = renderHeader();
+    expect(more).toHaveAttribute('aria-haspopup', 'true');
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(more);
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    expect(more.parentElement).toHaveClass('open');
+
+    fireEvent.click(more);
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(more.parentElement).not.toHaveClass('open');
+  });
+
+  it('closes the More menu on Escape and returns focus from a menu link to the button', () => {
+    const more = renderHeader();
+    fireEvent.click(more);
+    screen.getByRole('link', { name: 'Lists' }).focus();
+
+    fireEvent.keyDown(document.activeElement, { key: 'Escape' });
+
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(more).toHaveFocus();
+  });
+
+  it('closes the More menu on a press outside it, not on one inside', () => {
+    const more = renderHeader();
+    fireEvent.click(more);
+
+    fireEvent.mouseDown(screen.getByRole('link', { name: 'Themes' }));
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+
+    fireEvent.mouseDown(document.body);
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('closes the More menu when one of its links is chosen', () => {
+    const more = renderHeader();
+    fireEvent.click(more);
+
+    fireEvent.click(screen.getByRole('link', { name: 'Themes' }));
+
+    expect(more).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('renders only logo, insights and deep focus buttons without nav links on /focus route', () => {
