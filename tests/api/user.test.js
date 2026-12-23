@@ -1,6 +1,7 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as firestore from 'firebase/firestore';
-import { exportUserData } from '../../src/api/user';
+import { exportUserData, deleteUserAccount } from '../../src/api/user';
+import { auth } from '../../src/config/firebase';
 
 // Every root-document field listed in docs/data-inventory.md section 1.
 const rootDoc = {
@@ -79,9 +80,123 @@ describe('exportUserData', () => {
     await expect(exportUserData()).rejects.toThrow('Could not read: notes, focus sessions');
   });
 
+  it('exports the account fields the data inventory lists', async () => {
+    const original = auth.currentUser;
+    auth.currentUser = {
+      ...original,
+      displayName: 'Test Person',
+      photoURL: 'https://example.test/me.png',
+      providerData: [{ providerId: 'password' }, { providerId: 'google.com' }],
+    };
+    try {
+      const payload = await exportUserData();
+
+      expect(payload.user_id).toBe('test-user-123');
+      expect(payload.profile).toMatchObject({
+        email: 'test@bithab.local',
+        display_name: 'Test Person',
+        photo_url: 'https://example.test/me.png',
+        provider_ids: ['password', 'google.com'],
+      });
+    } finally {
+      auth.currentUser = original;
+    }
+  });
+
+  it('exports null or an empty list for account fields the user does not have', async () => {
+    const payload = await exportUserData();
+
+    expect(payload.profile).toMatchObject({ display_name: null, photo_url: null, provider_ids: [] });
+  });
+
+  it('exports the documents of every sub-collection', async () => {
+    const docs = {
+      notes: [['2026-12-01', { content: 'daily', date: '2026-12-01', isFavorite: false }]],
+      generalNotes: [['g-1', { title: 'General', content: 'y', isFavorite: true }]],
+      logs: [['2026-12-01', { activityIds: ['a1'], completed: ['a1'] }]],
+      focusSessions: [['s-1', { userId: 'test-user-123', duration: 25, subject: 'Math', date: '2026-12-01' }]],
+    };
+    firestore.getDocs.mockImplementation(async (ref) => {
+      const name = ref.path.split('/').pop();
+      return { forEach: (visit) => (docs[name] || []).forEach(([id, data]) => visit({ id, data: () => data })) };
+    });
+
+    const payload = await exportUserData();
+    const withIds = (name) => docs[name].map(([id, data]) => ({ id, ...data }));
+
+    expect(payload.notes.daily_notes).toEqual(withIds('notes'));
+    expect(payload.notes.general_notes).toEqual(withIds('generalNotes'));
+    expect(payload.logs.daily_log_documents).toEqual(withIds('logs'));
+    expect(payload.focus_sessions).toEqual(withIds('focusSessions'));
+  });
+
   it('does not export internal metadata', async () => {
     const payload = await exportUserData();
 
     expect(JSON.stringify(payload)).not.toContain('internal-device-id');
+  });
+});
+
+describe('deleteUserAccount', () => {
+  const original = auth.currentUser;
+  let getIdToken;
+
+  beforeEach(() => {
+    getIdToken = vi.fn(() => Promise.resolve('fresh-token'));
+    auth.currentUser = { ...original, getIdToken };
+  });
+
+  afterEach(() => {
+    auth.currentUser = original;
+    vi.unstubAllGlobals();
+  });
+
+  const respond = (status, body) => {
+    const fetchMock = vi.fn(() => Promise.resolve({
+      ok: status < 400,
+      status,
+      json: () => (body === undefined ? Promise.reject(new Error('not json')) : Promise.resolve(body)),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  };
+
+  it('posts to the delete function with a freshly issued Bearer token', async () => {
+    const fetchMock = respond(200, { success: true });
+
+    await expect(deleteUserAccount()).resolves.toEqual({ success: true });
+
+    expect(getIdToken).toHaveBeenCalledWith(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url).toBe('/.netlify/functions/delete-account');
+    expect(options.method).toBe('POST');
+    expect(options.headers.Authorization).toBe('Bearer fresh-token');
+  });
+
+  it('surfaces the error the server sends', async () => {
+    respond(500, { error: 'Server is not configured' });
+
+    await expect(deleteUserAccount()).rejects.toThrow('Server is not configured');
+  });
+
+  it('marks a reauth-required answer with a code', async () => {
+    respond(401, { error: 'reauth-required' });
+
+    await expect(deleteUserAccount()).rejects.toMatchObject({ code: 'reauth-required' });
+  });
+
+  it('reports the status when the error body is not JSON', async () => {
+    respond(502);
+
+    await expect(deleteUserAccount()).rejects.toThrow('Server error (502)');
+  });
+
+  it('refuses without a signed-in user and sends nothing', async () => {
+    const fetchMock = respond(200, { success: true });
+    auth.currentUser = null;
+
+    await expect(deleteUserAccount()).rejects.toThrow('No authenticated user');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
