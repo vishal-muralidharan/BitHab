@@ -3,6 +3,7 @@ import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
 import { useOnSignOut } from '../hooks/useOnSignOut';
+import { useReadStatus } from '../hooks/useReadStatus';
 import { createId } from '../utils/id';
 import { assertWithinLimit } from '../utils/docSize';
 import { useSerializedDocField } from '../hooks/useSerializedDocField';
@@ -16,6 +17,8 @@ export function useActivities() {
 export function ActivityProvider({ children }) {
   const { currentUser } = useAuth();
   const [loading, setLoading] = useState(true);
+  // Changes are refused until the stored data is read, so that they cannot replace it
+  const { status, whenReady, markReady, markFailed } = useReadStatus(currentUser);
 
   // Writes one field of the user document; the size guard measures this one payload
   const writeField = async (field, nextValue, errorLabel) => {
@@ -33,12 +36,12 @@ export function ActivityProvider({ children }) {
   };
 
   // Every change starts from the latest value, shows at once, and is written in order; a failed write rolls back
-  const { value: activities, mutate: commitActivitiesUpdate, applyRemote: applyRemoteActivities, reset: resetActivities } = useSerializedDocField({
+  const { value: activities, mutate: commitActivitiesUpdate, applyRemote: applyRemoteActivities, reset: resetActivities, hasPendingWrites: activitiesPending } = useSerializedDocField({
     initialValue: [],
     sanitize: (raw) => (Array.isArray(raw) ? raw : []),
     persist: currentUser ? (next) => writeField('activities', next, "Error saving activities:") : null
   });
-  const { value: focusLogs, mutate: commitFocusLogsUpdate, applyRemote: applyRemoteFocusLogs, reset: resetFocusLogs } = useSerializedDocField({
+  const { value: focusLogs, mutate: commitFocusLogsUpdate, applyRemote: applyRemoteFocusLogs, reset: resetFocusLogs, hasPendingWrites: focusLogsPending } = useSerializedDocField({
     initialValue: [],
     sanitize: (raw) => (Array.isArray(raw) ? raw : []),
     persist: currentUser ? (next) => writeField('focusLogs', next, "Error saving focus log:") : null
@@ -58,17 +61,24 @@ export function ActivityProvider({ children }) {
     const userDocRef = doc(db, 'users', currentUser.uid);
     let isMounted = true;
 
+    const receive = (docSnap) => {
+      if (!isMounted || !docSnap) return;
+      if (docSnap.exists()) {
+        const data = docSnap.data();
+        if (data.activities) applyRemoteActivities(data.activities);
+        if (data.focusLogs) applyRemoteFocusLogs(data.focusLogs);
+      }
+      // Only the server's answer counts: a cached document can be empty or partial
+      if (!docSnap.metadata?.fromCache && !activitiesPending() && !focusLogsPending()) markReady(currentUser.uid);
+    };
+
     // Initial fetch via getDoc
     async function initialFetch() {
       try {
-        const docSnap = await getDoc(userDocRef);
-        if (isMounted && docSnap && docSnap.exists()) {
-          const data = docSnap.data();
-          if (data.activities) applyRemoteActivities(data.activities);
-          if (data.focusLogs) applyRemoteFocusLogs(data.focusLogs);
-        }
+        receive(await getDoc(userDocRef));
       } catch (error) {
         console.error("Error loading activities initial fetch:", error);
+        if (isMounted) markFailed(currentUser.uid);
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -77,11 +87,7 @@ export function ActivityProvider({ children }) {
 
     // Real-time onSnapshot subscription
     const unsubscribe = onSnapshot(userDocRef, (docSnap) => {
-      if (isMounted && docSnap && docSnap.exists()) {
-        const data = docSnap.data();
-        if (data.activities) applyRemoteActivities(data.activities);
-        if (data.focusLogs) applyRemoteFocusLogs(data.focusLogs);
-      }
+      receive(docSnap);
       if (isMounted) setLoading(false);
     }, (error) => {
       console.error("Error in ActivityContext onSnapshot listener:", error);
@@ -92,7 +98,7 @@ export function ActivityProvider({ children }) {
       isMounted = false;
       if (typeof unsubscribe === 'function') unsubscribe();
     };
-  }, [currentUser, applyRemoteActivities, applyRemoteFocusLogs]);
+  }, [currentUser, applyRemoteActivities, applyRemoteFocusLogs, activitiesPending, focusLogsPending, markReady, markFailed]);
 
   // Save activities to Firebase
   function saveActivities(newActivities) {
@@ -178,17 +184,18 @@ export function ActivityProvider({ children }) {
   }
 
   const value = {
+    status,
     activities,
     focusLogs,
     loading,
-    addActivity,
-    editActivity,
-    deleteActivity,
-    addSubActivity,
-    editSubActivity,
-    deleteSubActivity,
-    saveActivities,
-    logFocusSession
+    addActivity: (...args) => whenReady(() => addActivity(...args)),
+    editActivity: (...args) => whenReady(() => editActivity(...args)),
+    deleteActivity: (...args) => whenReady(() => deleteActivity(...args)),
+    addSubActivity: (...args) => whenReady(() => addSubActivity(...args)),
+    editSubActivity: (...args) => whenReady(() => editSubActivity(...args)),
+    deleteSubActivity: (...args) => whenReady(() => deleteSubActivity(...args)),
+    saveActivities: (...args) => whenReady(() => saveActivities(...args)),
+    logFocusSession: (...args) => whenReady(() => logFocusSession(...args))
   };
 
   return (

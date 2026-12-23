@@ -3,6 +3,7 @@ import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
 import { useOnSignOut } from '../hooks/useOnSignOut';
+import { useReadStatus } from '../hooks/useReadStatus';
 import { createId } from '../utils/id';
 import { useSerializedDocField } from '../hooks/useSerializedDocField';
 
@@ -28,9 +29,11 @@ function normalizeGoals(rawGoals) {
 export function GoalProvider({ children }) {
   const { currentUser } = useAuth();
   const [loading, setLoading] = useState(true);
+  // Changes are refused until the stored data is read, so that they cannot replace it
+  const { status, whenReady, markReady, markFailed } = useReadStatus(currentUser);
 
   // Every change starts from the latest goals, shows at once, and is written in order; a failed write rolls back
-  const { value: goals, mutate: commitGoalsUpdate, applyRemote, reset } = useSerializedDocField({
+  const { value: goals, mutate: commitGoalsUpdate, applyRemote, reset, hasPendingWrites } = useSerializedDocField({
     initialValue: [],
     sanitize: normalizeGoals,
     persist: currentUser
@@ -61,15 +64,19 @@ export function GoalProvider({ children }) {
     const userDocRef = doc(db, 'users', currentUser.uid);
     let isMounted = true;
 
-    // Initial fetch via getDoc (supports tests and immediate cache hits)
+    const receive = (docSnap) => {
+      if (!isMounted || !docSnap) return;
+      if (docSnap.exists() && docSnap.data().goals) applyRemote(docSnap.data().goals);
+      // Only the server's answer counts: a cached document can be empty or partial
+      if (!docSnap.metadata?.fromCache && !hasPendingWrites()) markReady(currentUser.uid);
+    };
+
     async function initialFetch() {
       try {
-        const docSnap = await getDoc(userDocRef);
-        if (isMounted && docSnap && docSnap.exists() && docSnap.data().goals) {
-          applyRemote(docSnap.data().goals);
-        }
+        receive(await getDoc(userDocRef));
       } catch (error) {
         console.error("Error loading goals initial fetch:", error);
+        if (isMounted) markFailed(currentUser.uid);
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -78,9 +85,7 @@ export function GoalProvider({ children }) {
 
     // Real-time onSnapshot subscription for live updates without re-login
     const unsubscribe = onSnapshot(userDocRef, (docSnap) => {
-      if (isMounted && docSnap && docSnap.exists() && docSnap.data().goals) {
-        applyRemote(docSnap.data().goals);
-      }
+      receive(docSnap);
       if (isMounted) setLoading(false);
     }, (error) => {
       console.error("Error in GoalContext onSnapshot listener:", error);
@@ -91,7 +96,7 @@ export function GoalProvider({ children }) {
       isMounted = false;
       if (typeof unsubscribe === 'function') unsubscribe();
     };
-  }, [currentUser, applyRemote]);
+  }, [currentUser, applyRemote, hasPendingWrites, markReady, markFailed]);
 
   function saveGoals(newGoals) {
     return commitGoalsUpdate(() => newGoals);
@@ -196,17 +201,18 @@ export function GoalProvider({ children }) {
   }
 
   const value = {
+    status,
     goals,
     loading,
-    addGoal,
-    toggleGoal,
-    editGoal,
-    deleteGoal,
-    addSubgoal,
-    toggleSubgoal,
-    editSubgoal,
-    deleteSubgoal,
-    saveGoals
+    addGoal: (...args) => whenReady(() => addGoal(...args)),
+    toggleGoal: (...args) => whenReady(() => toggleGoal(...args)),
+    editGoal: (...args) => whenReady(() => editGoal(...args)),
+    deleteGoal: (...args) => whenReady(() => deleteGoal(...args)),
+    addSubgoal: (...args) => whenReady(() => addSubgoal(...args)),
+    toggleSubgoal: (...args) => whenReady(() => toggleSubgoal(...args)),
+    editSubgoal: (...args) => whenReady(() => editSubgoal(...args)),
+    deleteSubgoal: (...args) => whenReady(() => deleteSubgoal(...args)),
+    saveGoals: (...args) => whenReady(() => saveGoals(...args))
   };
 
   return (

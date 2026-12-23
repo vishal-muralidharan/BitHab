@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLists } from '../context/ListContext';
+import { userMessageFor } from '../utils/docSize';
 import ConfirmModal from '../components/common/ConfirmModal';
 
 const LIST_TYPES = [
@@ -74,8 +75,10 @@ export default function Lists() {
     setErrorMsg('');
     try {
       await fn();
-    } catch {
-      setErrorMsg(fallbackMessage);
+      return true;
+    } catch (error) {
+      setErrorMsg(userMessageFor(error, fallbackMessage));
+      return false;
     }
   };
 
@@ -101,14 +104,21 @@ export default function Lists() {
     });
   };
 
-  const handleAddList = (e) => {
+  const handleAddList = async (e) => {
     e.preventDefault();
     const trimmed = newListTitle.trim();
     if (!trimmed) return;
+    const type = newListType;
     setNewListTitle('');
     setNewListType('checklist');
     setShowAddForm(false);
-    runAction(() => addList(trimmed, newListType), 'Could not create list. Please try again.');
+    const saved = await runAction(() => addList(trimmed, type), 'Could not create list. Please try again.');
+    if (!saved) {
+      // Give the typed title back
+      setNewListTitle(trimmed);
+      setNewListType(type);
+      setShowAddForm(true);
+    }
   };
 
   const commitModalTitle = (list) => {

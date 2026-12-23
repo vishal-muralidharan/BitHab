@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNotes } from '../context/NoteContext';
+import { userMessageFor } from '../utils/docSize';
 
 /**
  * Adjusts a note textarea's height to fit its content up to 240px.
@@ -11,7 +12,7 @@ function resizeNoteTextarea(el) {
 }
 
 export default function Notes() {
-  const { notes, loading, error: contextError, clearError, addNote, updateNote, toggleFavorite, deleteNote } = useNotes();
+  const { notes, status, error: contextError, clearError, addNote, updateNote, toggleFavorite, deleteNote } = useNotes();
   const [activeType, setActiveType] = useState('daily');
   const [currentFilter, setCurrentFilter] = useState('all');
   const [confirmDialog, setConfirmDialog] = useState(null);
@@ -98,9 +99,9 @@ export default function Notes() {
       } else {
         await addNote('Untitled Note', '', 'general');
       }
-    } catch {
+    } catch (error) {
       if (isMountedRef.current) {
-        setErrorMsg('Failed to create note. Please try again.');
+        setErrorMsg(userMessageFor(error, 'Failed to create note. Please try again.'));
       }
     }
   };
@@ -267,7 +268,9 @@ export default function Notes() {
         )}
 
         {/* Notes Grid */}
-        {loading ? (
+        {status === 'error' ? (
+          <div role="alert" style={{ textAlign: 'center', padding: '2rem' }}>Your notes could not be loaded. Reload the page to try again.</div>
+        ) : status !== 'ready' ? (
           <div style={{ textAlign: 'center', padding: '2rem', opacity: 0.7 }}>Loading notes...</div>
         ) : filteredNotes.length === 0 ? (
           <div id="empty-state" className="empty-state" style={{ display: 'flex' }}>
