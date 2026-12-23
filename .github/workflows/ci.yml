@@ -30,6 +30,13 @@ jobs:
         env:
           CI: "true"
         run: npm run lint
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+      - name: Install PyYAML
+        run: pip install pyyaml
+      - name: Rule checks
+        run: npm run check:rules
       - name: Test
         env:
           CI: "true"
