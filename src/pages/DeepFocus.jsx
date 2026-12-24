@@ -258,7 +258,8 @@ export default function DeepFocus() {
   // Keyboard shortcut (Spacebar start/pause, Esc exit)
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.target.tagName === 'INPUT') return;
+      // A focused control does its own thing with Space: toggling here as well would press the key twice
+      if (e.target.closest?.('button, a, input, textarea, select, [contenteditable]')) return;
       if (e.key === ' ') {
         e.preventDefault();
         if (timerState === 'running') {
