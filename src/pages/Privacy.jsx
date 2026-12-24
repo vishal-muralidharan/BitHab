@@ -54,7 +54,7 @@ export default function PrivacyPage() {
               <strong>Netlify:</strong> Provides application edge hosting, static asset delivery (CDN), and secure serverless function execution (used for server-side account deletion).
             </li>
             <li>
-              <strong>Sentry (Functional Software, Inc.):</strong> Receives a report when something in the app fails, so that we can fix it. A report holds the type and message of the error, where in our code it happened, the page address without its query, and your browser type. Email addresses, account identifiers in document paths and quoted text are removed from the message before it is sent. We do not send your notes, your IP address is not stored with the report, and there is no session recording. Reports are deleted after 30 days.
+              <strong>Sentry (Functional Software, Inc.):</strong> Receives a report when something in the app fails, so that we can fix it. A report holds the type and message of the error, where in our code it happened, the page address without its query, and your browser type. Email addresses, account identifiers in document paths and quoted text are removed from the message before it is sent. We do not attach your notes, and there is no session recording. Sentry sees your IP address when it receives a report, as any server does, and may derive an approximate location from it. We instruct it not to store the address with the report. Sentry keeps reports for up to 90 days.
             </li>
           </ul>
         </section>
