@@ -4,6 +4,7 @@ import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
 import { useOnSignOut } from '../hooks/useOnSignOut';
 import { useSerializedDocField } from '../hooks/useSerializedDocField';
+import { logError } from '../utils/reportError';
 
 const FocusContext = createContext();
 
@@ -32,7 +33,7 @@ async function writeFocus(uid, { subjects, tasks, completedTasks, targetDuration
     // mergeFields replaces the whole focusData map, so a deleted task's key does not survive in Firestore
     await setDoc(doc(db, 'users', uid), { focusData }, { mergeFields: ['focusData'] });
   } catch (error) {
-    console.error('Failed to save focus data', error);
+    logError('Failed to save focus data', error);
     throw error;
   }
 }
@@ -77,7 +78,7 @@ export function FocusProvider({ children }) {
         apply(snap);
         setStatus('ready');
       } catch (error) {
-        console.error('Failed to load focus data', error);
+        logError('Failed to load focus data', error);
         if (isMounted) setStatus('error');
       }
     }
@@ -86,7 +87,7 @@ export function FocusProvider({ children }) {
     const unsubscribe = onSnapshot(userDocRef, (snap) => {
       if (isMounted) apply(snap);
     }, (error) => {
-      console.error('Error in FocusContext onSnapshot listener:', error);
+      logError('Error in FocusContext onSnapshot listener:', error);
     });
 
     return () => {

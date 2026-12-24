@@ -6,6 +6,7 @@ import { useOnSignOut } from '../hooks/useOnSignOut';
 import { useReadStatus } from '../hooks/useReadStatus';
 import { useSerializedDocField } from '../hooks/useSerializedDocField';
 import { createId } from '../utils/id';
+import { logError } from '../utils/reportError';
 
 const ListContext = createContext();
 
@@ -52,7 +53,7 @@ export function ListProvider({ children }) {
               lastUpdated: Date.now()
             }, { merge: true });
           } catch (error) {
-            console.error('Error saving lists:', error);
+            logError('Error saving lists:', error);
             throw error;
           }
         }
@@ -82,7 +83,7 @@ export function ListProvider({ children }) {
       try {
         receive(await getDoc(userDocRef));
       } catch (error) {
-        console.error('Error loading lists initial fetch:', error);
+        logError('Error loading lists initial fetch:', error);
         if (isMounted) markFailed(currentUser.uid);
       } finally {
         if (isMounted) setLoading(false);
@@ -94,7 +95,7 @@ export function ListProvider({ children }) {
       receive(docSnap);
       if (isMounted) setLoading(false);
     }, (error) => {
-      console.error('Error in ListContext onSnapshot listener:', error);
+      logError('Error in ListContext onSnapshot listener:', error);
       if (isMounted) setLoading(false);
     });
 

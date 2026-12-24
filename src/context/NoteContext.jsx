@@ -6,6 +6,7 @@ import { useOnSignOut } from '../hooks/useOnSignOut';
 import { useReadStatus } from '../hooks/useReadStatus';
 import { createId } from '../utils/id';
 import { assertWithinLimit, userMessageFor } from '../utils/docSize';
+import { logError } from '../utils/reportError';
 
 const NoteContext = createContext();
 
@@ -225,7 +226,7 @@ export function NoteProvider({ children }) {
           }
         }
       } catch (error) {
-        console.error("Error loading notes initial fetch:", error);
+        logError("Error loading notes initial fetch:", error);
         if (isMounted) markFailed(currentUser.uid);
       } finally {
         if (isMounted) setLoading(false);
@@ -255,7 +256,7 @@ export function NoteProvider({ children }) {
       }
       setLoading(false);
     }, (error) => {
-      console.error("Error in NoteContext onSnapshot listener:", error);
+      logError("Error in NoteContext onSnapshot listener:", error);
       if (isMounted) setLoading(false);
     });
 
@@ -362,7 +363,7 @@ export function NoteProvider({ children }) {
         setNotes(prevNotes);
       }
       setError(userMessageFor(saveError, 'Failed to save note. Please try again.'));
-      console.error("Error saving notes:", saveError);
+      logError("Error saving notes:", saveError);
       throw saveError;
     }
   }
