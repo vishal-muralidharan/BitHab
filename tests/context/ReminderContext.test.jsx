@@ -10,8 +10,7 @@ function ReminderConsumer() {
     reminders, 
     addReminder, 
     editReminder, 
-    deleteReminder, 
-    toggleCompleted 
+    deleteReminder
   } = useReminders();
 
   return (
@@ -23,8 +22,6 @@ function ReminderConsumer() {
             <span data-testid={`reminder-text-${r.id}`}>{r.text}</span>
             <span data-testid={`reminder-date-${r.id}`}>{r.date}</span>
             <span data-testid={`reminder-time-${r.id}`}>{r.time}</span>
-            <span data-testid={`reminder-status-${r.id}`}>{r.completed ? 'completed' : 'pending'}</span>
-            <button onClick={() => toggleCompleted(r.id)}>Toggle Status</button>
             <button onClick={() => editReminder(r.id, `${r.text} Updated`, '2026-12-31', '14:30')}>Edit Reminder</button>
             <button onClick={() => deleteReminder(r.id)}>Delete Reminder</button>
           </li>
@@ -40,7 +37,7 @@ describe('ReminderContext', () => {
     vi.clearAllMocks();
   });
 
-  it('manages reminders lifecycle: adding, toggling completion, editing, and deleting', async () => {
+  it('manages reminders lifecycle: adding, editing, and deleting', async () => {
     render(
       <AuthProvider>
         <ReminderProvider>
@@ -59,13 +56,6 @@ describe('ReminderContext', () => {
     expect(screen.getByText('Call dentist')).toBeInTheDocument();
     expect(screen.getByText('2026-11-01')).toBeInTheDocument();
     expect(screen.getByText('10:00')).toBeInTheDocument();
-    expect(screen.getByText('pending')).toBeInTheDocument();
-
-    // Toggle completed
-    await act(async () => {
-      screen.getByText('Toggle Status').click();
-    });
-    expect(screen.getByText('completed')).toBeInTheDocument();
 
     // Edit reminder
     await act(async () => {

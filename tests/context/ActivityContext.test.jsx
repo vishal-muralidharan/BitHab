@@ -196,18 +196,5 @@ describe('ActivityContext', () => {
       expect(caught?.message).toBe('write failed');
       expect(get().activities).toHaveLength(0);
     });
-
-    it('keeps focus logs written in the same tick', async () => {
-      const get = await renderCapture();
-
-      await act(async () => {
-        get().logFocusSession('a1', 60);
-        get().logFocusSession('a1', 120);
-      });
-
-      const calls = firestore.setDoc.mock.calls;
-      expect(calls).toHaveLength(2);
-      expect(calls[calls.length - 1][1].focusLogs.map(l => l.duration)).toEqual([60, 120]);
-    });
   });
 });

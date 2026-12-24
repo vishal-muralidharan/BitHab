@@ -42,10 +42,10 @@ export function ActivityProvider({ children }) {
     sanitize: (raw) => (Array.isArray(raw) ? raw : []),
     persist: currentUser ? (next) => writeField('activities', next, "Error saving activities:") : null
   });
-  const { value: focusLogs, mutate: commitFocusLogsUpdate, applyRemote: applyRemoteFocusLogs, reset: resetFocusLogs, hasPendingWrites: focusLogsPending } = useSerializedDocField({
+  // Read only: nothing writes focus logs any more, but older accounts still have them stored
+  const { value: focusLogs, applyRemote: applyRemoteFocusLogs, reset: resetFocusLogs } = useSerializedDocField({
     initialValue: [],
-    sanitize: (raw) => (Array.isArray(raw) ? raw : []),
-    persist: currentUser ? (next) => writeField('focusLogs', next, "Error saving focus log:") : null
+    sanitize: (raw) => (Array.isArray(raw) ? raw : [])
   });
 
   // Load activities from Firebase with real-time onSnapshot listener
@@ -70,7 +70,7 @@ export function ActivityProvider({ children }) {
         if (data.focusLogs) applyRemoteFocusLogs(data.focusLogs);
       }
       // Only the server's answer counts: a cached document can be empty or partial
-      if (!docSnap.metadata?.fromCache && !activitiesPending() && !focusLogsPending()) markReady(currentUser.uid);
+      if (!docSnap.metadata?.fromCache && !activitiesPending()) markReady(currentUser.uid);
     };
 
     // Initial fetch via getDoc
@@ -99,25 +99,11 @@ export function ActivityProvider({ children }) {
       isMounted = false;
       if (typeof unsubscribe === 'function') unsubscribe();
     };
-  }, [currentUser, applyRemoteActivities, applyRemoteFocusLogs, activitiesPending, focusLogsPending, markReady, markFailed]);
+  }, [currentUser, applyRemoteActivities, applyRemoteFocusLogs, activitiesPending, markReady, markFailed]);
 
   // Save activities to Firebase
   function saveActivities(newActivities) {
     return commitActivitiesUpdate(() => newActivities);
-  }
-
-  // Save focus logs to Firebase
-  function logFocusSession(activityId, durationInSeconds) {
-    if (!currentUser) return Promise.resolve();
-    
-    const newLog = {
-      id: createId('focus-'),
-      activityId,
-      duration: durationInSeconds,
-      timestamp: Date.now()
-    };
-    
-    return commitFocusLogsUpdate(prev => [...prev, newLog]);
   }
 
   function addActivity(name) {
@@ -195,8 +181,7 @@ export function ActivityProvider({ children }) {
     addSubActivity: (...args) => whenReady(() => addSubActivity(...args)),
     editSubActivity: (...args) => whenReady(() => editSubActivity(...args)),
     deleteSubActivity: (...args) => whenReady(() => deleteSubActivity(...args)),
-    saveActivities: (...args) => whenReady(() => saveActivities(...args)),
-    logFocusSession: (...args) => whenReady(() => logFocusSession(...args))
+    saveActivities: (...args) => whenReady(() => saveActivities(...args))
   };
 
   return (
