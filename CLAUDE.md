@@ -10,7 +10,7 @@ Single-page React app on Firebase (Auth + Firestore) with one Netlify function f
 - React 19, React Router 7, Vite 8 (rolldown), plain CSS with custom properties (no CSS framework, no TypeScript)
 - Firebase client SDK 13 (Auth, Firestore); firebase-admin 14 in `netlify/functions/`
 - Vitest 5 + React Testing Library + jsdom; Oxlint
-- npm, Node 20+, deployed on Netlify (`dist/` is the publish dir)
+- npm, Node 24+, deployed on Netlify (`dist/` is the publish dir)
 
 ## Directory map
 
