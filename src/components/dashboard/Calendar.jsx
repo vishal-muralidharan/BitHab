@@ -171,9 +171,7 @@ export default function Calendar({
   }
 
   const selectedActivity = activities.find(a => a.id === selectedActivityId);
-  const currentActivityTitle = selectedActivity 
-    ? selectedActivity.name 
-    : (activities.length > 0 ? activities[0].name : 'All Activities');
+  const currentActivityTitle = selectedActivity ? selectedActivity.name : 'All Activities';
 
   return (
     <section className="calendar-view" id="calendar-view" ref={calendarRef}>
