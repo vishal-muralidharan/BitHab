@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useReminders } from '../context/ReminderContext';
 import { useAsyncAction } from '../hooks/useAsyncAction';
-import { formatReminderWhen } from '../utils/date';
+import { formatLocalDateStr, formatReminderWhen } from '../utils/date';
 import { userMessageFor } from '../utils/docSize';
 import { logError } from '../utils/reportError';
 
@@ -15,7 +15,7 @@ export default function Reminders() {
   const [date, setDate] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() + 1);
-    return d.toISOString().split('T')[0];
+    return formatLocalDateStr(d);
   });
   const [time, setTime] = useState('09:00');
   const [quickDay, setQuickDay] = useState(1);
@@ -44,7 +44,7 @@ export default function Reminders() {
   const openAddModal = () => {
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
-    setDate(tomorrow.toISOString().split('T')[0]);
+    setDate(formatLocalDateStr(tomorrow));
     setTime('09:00');
     setQuickDay(1);
     setText('');
@@ -63,7 +63,7 @@ export default function Reminders() {
       timeValue = `${nextHour.toString().padStart(2, '0')}:00`;
     }
 
-    const dateValue = targetDate.toISOString().split('T')[0];
+    const dateValue = formatLocalDateStr(targetDate);
 
     if (isEdit) {
       setEditDate(dateValue);

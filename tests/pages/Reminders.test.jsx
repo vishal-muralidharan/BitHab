@@ -221,4 +221,32 @@ describe('Reminders Page', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Could not delete reminder. Please try again.');
     expect(screen.getByText('Water Fern')).toBeInTheDocument();
   });
+
+  it.each([
+    ['Asia/Kolkata', 0, 30],
+    ['America/Los_Angeles', 23, 30]
+  ])('offers the local tomorrow and today in %s', async (zone, hour, minute) => {
+    vi.stubEnv('TZ', zone);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 0, 14, hour, minute));
+    const { container } = render(
+      <MemoryRouter initialEntries={['/reminders']}>
+        <AuthProvider>
+          <ReminderProvider>
+            <Reminders />
+          </ReminderProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    await act(async () => {});
+
+    fireEvent.click(screen.getByRole('button', { name: /Add New Reminder/i }));
+    const dateInput = container.querySelector('#datetime-picker-modal input[type="date"]');
+    expect(dateInput).toHaveValue('2026-01-15');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+    expect(dateInput).toHaveValue('2026-01-14');
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
 });
