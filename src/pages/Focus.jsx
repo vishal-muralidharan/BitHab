@@ -96,6 +96,7 @@ export default function Focus() {
     <div className="focus-mode" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <MobileTopbar />
       <Header />
+      <h1 className="visually-hidden">Focus</h1>
 
       {/* Main Focus Container */}
       <div className="focus-container" id="focus-container" style={{ flex: 1 }}>
@@ -125,6 +126,7 @@ export default function Focus() {
             </h3>
             <div className="subject-input-section">
               <div className="input-with-icon">
+                <label htmlFor="session-subject" className="visually-hidden">Subject</label>
                 <input 
                   type="text" 
                   className="subject-input" 
@@ -190,6 +192,7 @@ export default function Focus() {
             </h3>
             <div className="goal-input-section">
               <div className="input-with-icon">
+                <label htmlFor="session-task" className="visually-hidden">Task</label>
                 <input 
                   type="text" 
                   className="task-input" 

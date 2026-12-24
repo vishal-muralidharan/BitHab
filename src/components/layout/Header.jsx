@@ -49,10 +49,10 @@ export default function Header() {
   return (
     <header className="header">
       <Link to="/" className="logo-link">
-        <h1 className="logo">
+        <div className="logo">
           <img src="/assets/images/logo-transparent-light.png" alt="BitHab Logo" className="logo-light" />
           <img src="/assets/images/logo-transparent-dark.png" alt="BitHab Logo" className="logo-dark" />
-        </h1>
+        </div>
       </Link>
 
       {!isFocusPage && (

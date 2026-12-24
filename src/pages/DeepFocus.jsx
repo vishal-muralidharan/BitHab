@@ -364,6 +364,7 @@ export default function DeepFocus() {
 
   return (
     <div className="deep-work-mode" id="deep-work-mode">
+      <h1 className="visually-hidden">Deep Focus</h1>
       {/* Header with title and close button */}
       <div className="deep-work-header">
         <div className="deep-work-goal">
@@ -483,7 +484,7 @@ export default function DeepFocus() {
             id="deep-primary-btn"
             onClick={handlePrimaryAction}
           >
-            <span className="btn-icon">{primaryIcon}</span>
+            <span className="btn-icon" aria-hidden="true">{primaryIcon}</span>
             <span className="btn-text">{primaryText}</span>
           </button>
           <button 
@@ -492,7 +493,7 @@ export default function DeepFocus() {
             onClick={handleSecondaryAction}
             disabled={secondaryDisabled}
           >
-            <span className="btn-icon">{secondaryIcon}</span>
+            <span className="btn-icon" aria-hidden="true">{secondaryIcon}</span>
             <span className="btn-text">{secondaryText}</span>
           </button>
         </div>
@@ -502,6 +503,7 @@ export default function DeepFocus() {
           <div className="target-selector">
             <div className="target-label">Set Target Duration:</div>
             <div className="time-inputs">
+              <label htmlFor="target-hours" className="visually-hidden">Target hours</label>
               <input 
                 type="number" 
                 id="target-hours" 
@@ -512,6 +514,7 @@ export default function DeepFocus() {
                 onChange={e => setTargetHours(Math.max(0, parseInt(e.target.value) || 0))}
               />
               <span className="time-separator">h</span>
+              <label htmlFor="target-minutes" className="visually-hidden">Target minutes</label>
               <input 
                 type="number" 
                 id="target-minutes" 
