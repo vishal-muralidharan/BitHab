@@ -91,6 +91,7 @@ describe('Legal Pages and Route Guards', () => {
     expect(screen.getByRole('heading', { name: /8\. Children's Privacy/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /9\. Contact Us and Grievances/i })).toBeInTheDocument();
     expect(screen.getByText(/\[CONFIRM: Firebase project region, e\.g\. asia-south1\]/i)).toBeInTheDocument();
+    expect(screen.getByText(/Sentry/).closest('li')).toHaveTextContent(/Receives a report when something in the app fails/);
   });
 
   it('renders Terms and Conditions with all required sections and legal markers', () => {
