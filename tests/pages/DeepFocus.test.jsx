@@ -227,6 +227,42 @@ describe('DeepFocus Page', () => {
     expect(document.getElementById('fullscreen-prompt')).toBeInTheDocument();
   });
 
+  describe('the Space shortcut', () => {
+    async function open() {
+      render(
+        <MemoryRouter initialEntries={['/deep-focus']}>
+          <AuthProvider><FocusProvider>
+            <DeepFocus />
+          </FocusProvider></AuthProvider>
+        </MemoryRouter>
+      );
+      await act(async () => {});
+      return document.getElementById('deep-primary-btn');
+    }
+    const pressSpace = (target) => act(async () => { fireEvent.keyDown(target, { key: ' ' }); });
+
+    it('starts the timer from the page itself', async () => {
+      const primary = await open();
+      await pressSpace(document.body);
+
+      expect(primary).toHaveTextContent('PAUSE');
+    });
+
+    it('leaves a focused button to the button', async () => {
+      const primary = await open();
+      await pressSpace(primary);
+
+      expect(primary).toHaveTextContent('START');
+    });
+
+    it('leaves a focused link alone', async () => {
+      const primary = await open();
+      await pressSpace(document.querySelector('a[href]'));
+
+      expect(primary).toHaveTextContent('START');
+    });
+  });
+
   describe('recording a session that is still running', () => {
     const T0 = new Date('2026-12-18T10:00:00Z').getTime();
 
