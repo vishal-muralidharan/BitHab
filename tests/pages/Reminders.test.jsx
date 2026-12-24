@@ -229,7 +229,7 @@ describe('Reminders Page', () => {
     vi.stubEnv('TZ', zone);
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 0, 14, hour, minute));
-    const { container } = render(
+    render(
       <MemoryRouter initialEntries={['/reminders']}>
         <AuthProvider>
           <ReminderProvider>
@@ -241,7 +241,7 @@ describe('Reminders Page', () => {
     await act(async () => {});
 
     fireEvent.click(screen.getByRole('button', { name: /Add New Reminder/i }));
-    const dateInput = container.querySelector('#datetime-picker-modal input[type="date"]');
+    const dateInput = screen.getByLabelText('Date:');
     expect(dateInput).toHaveValue('2026-01-15');
 
     fireEvent.click(screen.getByRole('button', { name: 'Today' }));
