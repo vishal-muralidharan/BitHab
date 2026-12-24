@@ -4,15 +4,16 @@ import { useAuth } from '../../context/AuthContext';
 import { CURRENT_TERMS_VERSION } from '../../config/legal';
 
 export default function TermsAgreementModal() {
-  const { currentUser, agreedToTerms, acceptTerms } = useAuth();
+  const { currentUser, agreedToTerms, termsVersion, acceptTerms } = useAuth();
   const location = useLocation();
   const [agreed, setAgreed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  // Only mount when currentUser exists, has not agreed to terms, and is not on auth or public legal routes
+  // Only mount when currentUser exists, has not agreed to the current terms version, and is not on auth or public legal routes
   const bypassRoutes = ['/login', '/register', '/terms', '/terms-and-conditions', '/privacy'];
-  if (!currentUser || agreedToTerms || bypassRoutes.includes(location.pathname)) {
+  const hasCurrentConsent = agreedToTerms && termsVersion === CURRENT_TERMS_VERSION;
+  if (!currentUser || hasCurrentConsent || bypassRoutes.includes(location.pathname)) {
     return null;
   }
 
