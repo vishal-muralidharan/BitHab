@@ -48,6 +48,9 @@ function sanitizePatternEntry(raw) {
     weekdays,
     monthDays,
     everyDays,
+    // Monthly patterns: a day the month lacks falls on its last day. Patterns saved without the field keep
+    // skipping it, so that editing or clearing them removes exactly the dates they added
+    useLastDay: raw.useLastDay === true,
     startDate,
     endDate,
     updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : Date.now()
@@ -65,6 +68,9 @@ function sanitizePatternsMap(rawPatterns) {
   return cleaned;
 }
 
+/** A pattern is expanded at most this many days past its start date. */
+export const MAX_PATTERN_DAYS = 731;
+
 /**
  * Expands a recurring pattern config into local YYYY-MM-DD strings bounded cleanly to <= 731 days.
  */
@@ -75,17 +81,19 @@ export function generatePatternDates(pattern) {
   const end = parseLocalDateStr(clean.endDate);
   if (!start || !end || end < start) return [];
 
-  const maxDays = 731;
   const result = [];
   const cursor = new Date(start.getFullYear(), start.getMonth(), start.getDate());
   let diffDays = 0;
 
-  while (cursor <= end && diffDays <= maxDays) {
+  while (cursor <= end && diffDays <= MAX_PATTERN_DAYS) {
     let matches = false;
     if (clean.type === 'weekly') {
       matches = clean.weekdays.includes(cursor.getDay());
     } else if (clean.type === 'monthly') {
-      matches = clean.monthDays.includes(cursor.getDate());
+      const day = cursor.getDate();
+      const lastDay = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0).getDate();
+      matches = clean.monthDays.includes(day)
+        || (clean.useLastDay && day === lastDay && clean.monthDays.some(d => d > lastDay));
     } else if (clean.type === 'interval') {
       matches = diffDays % clean.everyDays === 0;
     }

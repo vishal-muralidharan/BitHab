@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useActivities } from '../context/ActivityContext';
 import { userMessageFor } from '../utils/docSize';
+import { parseLocalDateStr } from '../utils/date';
 import {
+  MAX_PATTERN_DAYS,
   useSchedule,
   formatLocalDateStr,
   computeActivityProgress
@@ -18,6 +20,7 @@ function getDefaultPatternDraft(existingPattern, todayStr) {
       weekdays: existingPattern.weekdays || [],
       monthDays: existingPattern.monthDays || [],
       everyDays: existingPattern.everyDays || 2,
+      useLastDay: existingPattern.useLastDay === true,
       startDate: existingPattern.startDate || todayStr,
       endDate: existingPattern.endDate || todayStr
     };
@@ -29,6 +32,7 @@ function getDefaultPatternDraft(existingPattern, todayStr) {
     weekdays: [new Date(y, m - 1, d).getDay()],
     monthDays: [d],
     everyDays: 2,
+    useLastDay: true,
     startDate: todayStr,
     endDate: formatLocalDateStr(end)
   };
@@ -211,6 +215,13 @@ export default function ScheduleActivities() {
     if (patternDraft.type === 'weekly') return patternDraft.weekdays.length > 0;
     if (patternDraft.type === 'monthly') return patternDraft.monthDays.length > 0;
     return Number(patternDraft.everyDays) >= 1;
+  };
+
+  const isPastPatternLimit = () => {
+    const start = parseLocalDateStr(patternDraft.startDate);
+    const end = parseLocalDateStr(patternDraft.endDate);
+    // Rounded, because a day with a clock change is not 24 hours long
+    return Boolean(start && end) && Math.round((end - start) / 86400000) > MAX_PATTERN_DAYS;
   };
 
   const handleApplyPattern = async (e) => {
@@ -645,6 +656,15 @@ export default function ScheduleActivities() {
                         );
                       })}
                     </div>
+                    <label className="pattern-field-label" htmlFor="pattern-last-day">
+                      <input
+                        id="pattern-last-day"
+                        type="checkbox"
+                        checked={patternDraft.useLastDay}
+                        onChange={e => setPatternDraft(prev => ({ ...prev, useLastDay: e.target.checked }))}
+                      />{' '}
+                      In shorter months, use the last day
+                    </label>
                   </div>
                 )}
 
@@ -696,6 +716,11 @@ export default function ScheduleActivities() {
                     />
                   </div>
                 </div>
+                {isPastPatternLimit() && (
+                  <p className="pattern-field-label" role="status">
+                    Only the first {MAX_PATTERN_DAYS} days after the start date are scheduled.
+                  </p>
+                )}
               </div>
 
               <div className="custom-modal-footer">
