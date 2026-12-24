@@ -265,6 +265,21 @@ export function NoteProvider({ children }) {
     };
   }, [currentUser, markReady, markFailed]);
 
+  // A moved daily note leaves its copy under the old date, which the next load would read back
+  async function removeMovedCopy(noteId, oldDate, newDate) {
+    const daily = notesRef.current.filter(n => n.type === 'daily');
+    // Another note may rely on the old copy. Notes sharing a date collapse into one on reload,
+    // so after a move onto an occupied date the old copy may be the only one left.
+    if (daily.some(n => n.date === oldDate) || daily.some(n => n.id !== noteId && n.date === newDate)) return;
+
+    try {
+      await deleteDoc(doc(db, 'users', currentUser.uid, 'notes', oldDate));
+    } catch (deleteError) {
+      setError('The note was moved, but its old copy could not be removed, so it may come back.');
+      console.error("Error removing the old copy of a moved note:", deleteError);
+    }
+  }
+
   async function saveNotes(newNotes) {
     if (!currentUser) return;
 
@@ -320,6 +335,8 @@ export function NoteProvider({ children }) {
               favorite: Boolean(note.favorite),
               updatedAt: Date.now()
             }, { merge: true });
+            const oldDate = prevById.get(note.id)?.date;
+            if (oldDate && oldDate !== note.date) await removeMovedCopy(note.id, oldDate, note.date);
           } catch {
             // Ignore subcollection write errors
           }
@@ -398,28 +415,27 @@ export function NoteProvider({ children }) {
 
   async function deleteNote(noteId) {
     const noteToDelete = notesRef.current.find(n => n.id === noteId);
-    const updatedNotes = notesRef.current.filter(n => n.id !== noteId);
 
-    // If deleting a note, also remove from respective subcollection
+    // The sub-collection copy goes first. It is read again on the next load,
+    // so a note whose copy could not be deleted is kept and the failure is reported.
     if (currentUser && noteToDelete) {
-      if (noteToDelete.type === 'daily' && noteToDelete.date) {
+      let path = null;
+      if (noteToDelete.type === 'daily' && noteToDelete.date) path = ['notes', noteToDelete.date];
+      else if (noteToDelete.type === 'general' && noteToDelete.id) path = ['generalNotes', noteToDelete.id];
+
+      if (path) {
         try {
-          const subRef = doc(db, 'users', currentUser.uid, 'notes', noteToDelete.date);
-          await deleteDoc(subRef);
-        } catch {
-          // Ignore subcollection delete error
-        }
-      } else if (noteToDelete.type === 'general' && noteToDelete.id) {
-        try {
-          const subRef = doc(db, 'users', currentUser.uid, 'generalNotes', noteToDelete.id);
-          await deleteDoc(subRef);
-        } catch {
-          // Ignore subcollection delete error
+          await deleteDoc(doc(db, 'users', currentUser.uid, ...path));
+        } catch (deleteError) {
+          setError(userMessageFor(deleteError, 'Failed to delete note. Please try again.'));
+          console.error("Error deleting note:", deleteError);
+          throw deleteError;
         }
       }
     }
 
-    return saveNotes(updatedNotes);
+    // Read after the wait, so that a change made meanwhile is kept
+    return saveNotes(notesRef.current.filter(n => n.id !== noteId));
   }
 
   function clearError() {
