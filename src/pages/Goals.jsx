@@ -3,6 +3,9 @@ import { useGoals } from '../context/GoalContext';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { createId } from '../utils/id';
 
+// A button that keeps the look of the text it replaced
+const bareButton = { background: 'none', border: 'none', padding: 0, color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer' };
+
 export default function Goals() {
   const [newGoalName, setNewGoalName] = useState('');
   const [completedSectionExpanded, setCompletedSectionExpanded] = useState(true);
@@ -130,13 +133,16 @@ export default function Goals() {
       >
         <div className="goal-main">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5em', flex: 1 }}>
-            <span 
+            <button 
+              type="button"
               className="goal-caret" 
-              style={{ cursor: 'pointer', userSelect: 'none', padding: '0.25rem' }}
+              style={{ ...bareButton, userSelect: 'none', padding: '0.25rem' }}
+              aria-label={`Subgoals of ${goalTitle}`}
+              aria-expanded={isExpanded}
               onClick={() => toggleGoalExpanded(goal.id)}
             >
               {isExpanded ? '▼' : '►'}
-            </span>
+            </button>
             <input 
               type="checkbox"
               checked={goal.completed}
@@ -184,6 +190,7 @@ export default function Goals() {
                     type="checkbox"
                     checked={sg.completed}
                     onChange={() => run(() => toggleSubgoal(goal.id, sg.id), 'Could not update subgoal. Please try again.')}
+                    aria-label={sg.name}
                     style={{ cursor: 'pointer' }}
                   />
                   <span className={sg.completed ? 'completed-text' : ''} style={{ textDecoration: sg.completed ? 'line-through' : 'none' }}>
@@ -291,9 +298,10 @@ export default function Goals() {
               id="toggle-completed-goals" 
               className="toggle-completed-btn"
               style={{ display: 'flex' }}
+              aria-expanded={completedSectionExpanded}
               onClick={() => setCompletedSectionExpanded(!completedSectionExpanded)}
             >
-              <span className="toggle-icon">{completedSectionExpanded ? '▲' : '▼'}</span>
+              <span className="toggle-icon" aria-hidden="true">{completedSectionExpanded ? '▲' : '▼'}</span>
               <span className="completed-goals-text">Completed Goals ({completedGoals.length})</span>
             </button>
             {completedSectionExpanded && (
@@ -328,6 +336,8 @@ export default function Goals() {
                     <span>{sg.name}</span>
                     <button 
                       onClick={() => removeSubgoalInModal(sg.id)}
+                      type="button"
+                      aria-label={`Delete subgoal ${sg.name}`}
                       className="subgoal-remove"
                     >
                       <i className="fas fa-trash"></i>

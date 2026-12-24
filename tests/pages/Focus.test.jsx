@@ -1,5 +1,6 @@
 import { render, screen, act, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import userEvent from '@testing-library/user-event';
 import Focus from '../../src/pages/Focus';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { FocusProvider } from '../../src/context/FocusContext';
@@ -47,6 +48,34 @@ describe('Focus Page', () => {
       deleteSubjBtn.click();
     });
     expect(screen.queryByText('Chemistry')).not.toBeInTheDocument();
+  });
+
+  it('adds and picks a subject, and names each task checkbox, with the keyboard alone', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/focus']}>
+        <AuthProvider><FocusProvider>
+          <Focus />
+        </FocusProvider></AuthProvider>
+      </MemoryRouter>
+    );
+    await act(async () => {});
+
+    fireEvent.change(screen.getByPlaceholderText('Enter your subject'), { target: { value: 'Physics' } });
+    screen.getByRole('button', { name: 'Add subject' }).focus();
+    await user.keyboard('{Enter}');
+
+    const subject = await screen.findByRole('button', { name: 'Physics' });
+    expect(subject).toHaveAttribute('aria-pressed', 'false');
+    subject.focus();
+    await user.keyboard(' ');
+    expect(subject).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.change(screen.getByPlaceholderText('Enter your task'), { target: { value: 'Read chapter 2' } });
+    screen.getByRole('button', { name: 'Add task' }).focus();
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByRole('checkbox', { name: 'Read chapter 2' })).not.toBeChecked();
   });
 
   it('adds, completes, and deletes focus tasks', async () => {

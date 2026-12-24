@@ -1,5 +1,6 @@
 import { render, screen, act, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import userEvent from '@testing-library/user-event';
 import Goals from '../../src/pages/Goals';
 import { GoalProvider } from '../../src/context/GoalContext';
 import { AuthProvider } from '../../src/context/AuthContext';
@@ -47,6 +48,32 @@ describe('Goals Page', () => {
     const completedCheckbox = screen.getByRole('checkbox', { name: 'Toggle goal complete' });
     expect(completedCheckbox.checked).toBe(true);
     expect(screen.getByText(/Completed Goals/i)).toBeInTheDocument();
+  });
+
+  it('opens a goal and names its subgoal checkbox with the keyboard alone', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/goals']}>
+        <AuthProvider>
+          <GoalProvider>
+            <Goals />
+          </GoalProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    await act(async () => {});
+
+    fireEvent.change(screen.getByPlaceholderText('Add new goal'), { target: { value: 'Run a race' } });
+    await user.click(screen.getByRole('button', { name: 'Add goal' }));
+
+    const toggle = await screen.findByRole('button', { name: 'Subgoals of Run a race' });
+    if (toggle.getAttribute('aria-expanded') === 'true') await user.click(toggle);
+    toggle.focus();
+    await user.keyboard('{Enter}');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+    await user.type(screen.getByPlaceholderText('Add subgoal'), 'Buy shoes{Enter}');
+    expect(await screen.findByRole('checkbox', { name: 'Buy shoes' })).not.toBeChecked();
   });
 
   it('edits a goal name via the edit modal', async () => {
