@@ -536,6 +536,9 @@ body:not(.dark) .public-legal-header .logo-light,
   padding: 2rem;
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
   color: var(--text-primary);
+  /* A short screen scrolls the card instead of cutting off its top and bottom */
+  max-height: 100%;
+  overflow-y: auto;
 }
 
 .terms-modal-title {
@@ -630,6 +633,49 @@ body:not(.dark) .public-legal-header .logo-light,
 .terms-modal-btn.primary:not(:disabled):hover {
   opacity: 0.9;
   transform: translateY(-1px);
+}
+
+.terms-modal-exit {
+  border-top: 1px solid var(--border-color);
+  margin-top: 1.25rem;
+  padding-top: 0.75rem;
+}
+
+.terms-modal-exit-title {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin: 0 0 0.25rem;
+}
+
+.terms-modal-exit-options {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.25rem;
+}
+
+.terms-modal-exit-option {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--primary-color);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (max-width: 480px) {
+  .terms-modal-overlay {
+    padding: 1rem;
+  }
+
+  .terms-modal-card {
+    padding: 1.25rem;
+  }
 }
 
 /* DPDP Page Styles */

@@ -1,18 +1,29 @@
 import { useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { CURRENT_TERMS_VERSION } from '../../config/legal';
+import { useOnSignOut } from '../../hooks/useOnSignOut';
 import { logError } from '../../utils/reportError';
 
 export default function TermsAgreementModal() {
-  const { currentUser, agreedToTerms, termsVersion, acceptTerms } = useAuth();
+  const { currentUser, agreedToTerms, termsVersion, acceptTerms, logout } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
   const [agreed, setAgreed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  // Only mount when currentUser exists, has not agreed to the current terms version, and is not on auth or public legal routes
-  const bypassRoutes = ['/login', '/register', '/terms', '/terms-and-conditions', '/privacy'];
+  // The same account signing in again must tick the box again, and must not find the button still saving
+  useOnSignOut(currentUser, () => {
+    setAgreed(false);
+    setLoading(false);
+    setError('');
+  });
+
+  // Only mount when currentUser exists and has not agreed to the current terms version. The auth and legal
+  // pages stay open, and so do Settings and Manage My Data: someone who does not accept can still export or
+  // delete the account there
+  const bypassRoutes = ['/login', '/register', '/terms', '/terms-and-conditions', '/privacy', '/settings', '/dpdp'];
   const hasCurrentConsent = agreedToTerms && termsVersion === CURRENT_TERMS_VERSION;
   if (!currentUser || hasCurrentConsent || bypassRoutes.includes(location.pathname)) {
     return null;
@@ -28,6 +39,18 @@ export default function TermsAgreementModal() {
       logError('Failed to record terms agreement:', err);
       setError('Failed to record consent. Please try again.');
       setLoading(false);
+    }
+  }
+
+  // Not held back while an accept is pending: offline, that write can wait for a long time
+  async function handleSignOut() {
+    try {
+      setError('');
+      await logout();
+      navigate('/login');
+    } catch (err) {
+      logError('Failed to log out:', err);
+      setError('Failed to sign out. Please try again.');
     }
   }
 
@@ -93,6 +116,15 @@ export default function TermsAgreementModal() {
           >
             {loading ? 'Saving...' : 'Continue'}
           </button>
+        </div>
+
+        <div className="terms-modal-exit">
+          <p className="terms-modal-exit-title">Don't want to accept?</p>
+          <div className="terms-modal-exit-options">
+            <Link to="/dpdp" className="terms-modal-exit-option">Export my data</Link>
+            <Link to="/settings" className="terms-modal-exit-option">Delete my account</Link>
+            <button type="button" className="terms-modal-exit-option" onClick={handleSignOut}>Sign out</button>
+          </div>
         </div>
       </div>
     </div>
