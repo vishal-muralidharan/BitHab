@@ -7,6 +7,7 @@ import { useReadStatus } from '../hooks/useReadStatus';
 import { createId } from '../utils/id';
 import { assertWithinLimit, userMessageFor } from '../utils/docSize';
 import { logError } from '../utils/reportError';
+import { formatLocalDateStr } from '../utils/date';
 
 const NoteContext = createContext();
 
@@ -16,7 +17,7 @@ export function useNotes() {
 
 function normalizeNote(n) {
   const isDaily = n.type === 'daily' || Boolean(n.date && !n.title) || (/^\d{4}-\d{2}-\d{2}$/.test(n.id) && !n.title);
-  const dateStr = n.date || (/^\d{4}-\d{2}-\d{2}$/.test(n.id) ? n.id : (isDaily ? new Date().toISOString().split('T')[0] : null));
+  const dateStr = n.date || (/^\d{4}-\d{2}-\d{2}$/.test(n.id) ? n.id : (isDaily ? formatLocalDateStr() : null));
   const id = n.id || (dateStr ? `note_${dateStr}` : createId('note_'));
   const content = n.content || n.note || '';
   const title = n.title || (isDaily ? (dateStr || 'Daily Note') : 'Untitled Note');
@@ -388,7 +389,7 @@ export function NoteProvider({ children }) {
   }
 
   function addNote(titleOrDate, content = '', type = 'daily') {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = formatLocalDateStr();
     const trimmedTitleOrDate = typeof titleOrDate === 'string' ? titleOrDate.trim() : titleOrDate;
     const trimmedContent = typeof content === 'string' ? content.trim() : '';
     const newNote = {

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNotes } from '../context/NoteContext';
 import { userMessageFor } from '../utils/docSize';
+import { formatLocalDateStr } from '../utils/date';
 
 /**
  * Adjusts a note textarea's height to fit all of its content.
@@ -111,7 +112,7 @@ export default function Notes() {
   }, []);
 
   const handleAddNewNote = async () => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = formatLocalDateStr();
     try {
       setErrorMsg('');
       if (activeType === 'daily') {
