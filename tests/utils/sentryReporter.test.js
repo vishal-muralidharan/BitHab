@@ -76,6 +76,17 @@ describe('createSentryReporter', () => {
     expect(Object.keys(event.request.headers ?? {})).toEqual(['User-Agent']);
   });
 
+  it('sends no address of the previous page', async () => {
+    const referrer = vi.spyOn(document, 'referrer', 'get').mockReturnValue('https://elsewhere.test/page?q=typed');
+    const send = createSentryReporter(DSN);
+    await send(new Error('failed'), { source: 'test' });
+
+    await vi.waitFor(() => expect(sentEvents()).toHaveLength(1));
+    expect(Object.keys(sentEvents()[0].request.headers)).toEqual(['User-Agent']);
+    expect(JSON.stringify(sentEvents())).not.toContain('elsewhere.test');
+    referrer.mockRestore();
+  });
+
   it('sends only the type of a rejected value that is not an error', async () => {
     const send = createSentryReporter(DSN);
     await send({ title: 'typed text' }, { source: 'unhandledrejection' });
