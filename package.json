@@ -16,6 +16,8 @@
   "dependencies": {
     "@fontsource/geist": "^5.3.1",
     "@fortawesome/fontawesome-free": "^6.7.2",
+    "@sentry/browser": "^11.29.0",
+    "@sentry/node": "^11.29.0",
     "firebase": "^13.5.1",
     "firebase-admin": "^14.7.0",
     "react": "^19.2.8",
