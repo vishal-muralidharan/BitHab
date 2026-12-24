@@ -3,12 +3,18 @@ import { useNotes } from '../context/NoteContext';
 import { userMessageFor } from '../utils/docSize';
 
 /**
- * Adjusts a note textarea's height to fit its content up to 240px.
+ * Adjusts a note textarea's height to fit all of its content.
  */
 function resizeNoteTextarea(el) {
   if (!el) return;
+  // Hold the card open while measuring: a shorter page, even for a moment, makes the browser scroll up
+  const card = el.parentElement;
+  card.style.minHeight = `${card.offsetHeight}px`;
   el.style.height = 'auto';
-  el.style.height = `${Math.min(Math.max(el.scrollHeight, 76), 240)}px`;
+  // scrollHeight leaves out the border, which the height of a border-box element includes
+  const border = el.offsetHeight - el.clientHeight;
+  el.style.height = `${Math.max(el.scrollHeight + border, 76)}px`;
+  card.style.minHeight = '';
 }
 
 export default function Notes() {
@@ -89,6 +95,20 @@ export default function Notes() {
     if (!gridRef.current) return;
     gridRef.current.querySelectorAll('.note-content-input').forEach(resizeNoteTextarea);
   }, [filteredNotes, activeType, currentFilter, drafts]);
+
+  // Text wraps differently when the window changes width or the web font arrives
+  useEffect(() => {
+    let active = true;
+    const resizeAll = () => {
+      if (active) gridRef.current?.querySelectorAll('.note-content-input').forEach(resizeNoteTextarea);
+    };
+    window.addEventListener('resize', resizeAll);
+    document.fonts?.ready.then(resizeAll);
+    return () => {
+      active = false;
+      window.removeEventListener('resize', resizeAll);
+    };
+  }, []);
 
   const handleAddNewNote = async () => {
     const todayStr = new Date().toISOString().split('T')[0];
