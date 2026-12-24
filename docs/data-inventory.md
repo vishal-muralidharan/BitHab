@@ -38,11 +38,11 @@ This document lists the personal and application data **BitHab** stores, field b
 
 ### Fields that older versions wrote
 
-The app still reads these and no longer writes them.
+The app still reads these and no longer writes them. No version in this repository wrote `dailyNotes` or `generalNotes`; they are read and exported if present.
 
 | Field | Read by | Export | Deletion |
 | :--- | :--- | :--- | :--- |
-| `dailyNotes`, `generalNotes` (maps on the user document) | `src/context/NoteContext.jsx` | **Not exported** unless the notes were also copied into `notes` | Yes |
+| `dailyNotes`, `generalNotes` (maps on the user document) | `src/context/NoteContext.jsx` | `notes.legacy_daily_notes`, `notes.legacy_general_notes`, as stored | Yes |
 | `theme`, `isDarkMode` (on the user document) | `src/api/user.js` only | Used when `themePreferences` is absent | Yes |
 
 ## 3. Sub-collections of `users/{userId}`
