@@ -5,6 +5,7 @@ import { useGoals } from '../context/GoalContext';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useNow } from '../hooks/useNow';
+import { logError } from '../utils/reportError';
 
 export default function Analytics() {
   const { currentUser } = useAuth();
@@ -34,7 +35,7 @@ export default function Analytics() {
         setSessions(loaded);
         setStatus('ready');
       } catch (err) {
-        console.error('Failed to load focus sessions for analytics:', err);
+        logError('Failed to load focus sessions for analytics:', err);
         setStatus('error');
       }
     }

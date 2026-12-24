@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useRef } from 'r
 import { db } from '../config/firebase';
 import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { useAuth } from './AuthContext';
+import { logError } from '../utils/reportError';
 
 const THEMES = {
     'oceanic-depths': {
@@ -184,7 +185,7 @@ export function ThemeProvider({ children }) {
                 }
             }
         } catch (e) {
-            console.error('Failed to load theme from local cache', e);
+            logError('Failed to load theme from local cache', e);
         }
         return 'oceanic-depths';
     });
@@ -199,7 +200,7 @@ export function ThemeProvider({ children }) {
                 }
             }
         } catch (e) {
-            console.error('Failed to load theme mode from local cache', e);
+            logError('Failed to load theme mode from local cache', e);
         }
         return true;
     });
@@ -233,7 +234,7 @@ export function ThemeProvider({ children }) {
                     }
                 }
             } catch (e) {
-                console.error('Failed to load theme initial fetch from Firestore', e);
+                logError('Failed to load theme initial fetch from Firestore', e);
             }
         }
         initialFetch();
@@ -249,7 +250,7 @@ export function ThemeProvider({ children }) {
                 }
             }
         }, (err) => {
-            console.error('Error in ThemeContext onSnapshot listener', err);
+            logError('Error in ThemeContext onSnapshot listener', err);
         });
 
         return () => {
@@ -305,7 +306,7 @@ export function ThemeProvider({ children }) {
                     isDarkMode,
                     lastUpdated: Date.now()
                 }
-            }, { merge: true }).catch(err => console.error("Failed to save theme", err));
+            }, { merge: true }).catch(err => logError("Failed to save theme", err));
         }
     }, [currentTheme, isDarkMode, currentUser]);
 

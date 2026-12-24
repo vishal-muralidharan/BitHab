@@ -6,6 +6,7 @@ import { useOnSignOut } from '../hooks/useOnSignOut';
 import { useReadStatus } from '../hooks/useReadStatus';
 import { assertWithinLimit } from '../utils/docSize';
 import { formatLocalDateStr, parseLocalDateStr } from '../utils/date';
+import { logError } from '../utils/reportError';
 
 const ScheduleContext = createContext();
 
@@ -293,7 +294,7 @@ export function ScheduleProvider({ children }) {
           }
         }
       } catch (error) {
-        console.error('Error loading schedule data initial fetch:', error);
+        logError('Error loading schedule data initial fetch:', error);
         if (isMounted) markFailed(currentUser.uid);
       } finally {
         if (isMounted) setLoading(false);
@@ -328,7 +329,7 @@ export function ScheduleProvider({ children }) {
       }
       if (isMounted) setLoading(false);
     }, (error) => {
-      console.error('Error in ScheduleContext onSnapshot listener:', error);
+      logError('Error in ScheduleContext onSnapshot listener:', error);
       if (isMounted) setLoading(false);
     });
 
@@ -396,7 +397,7 @@ export function ScheduleProvider({ children }) {
         if (mutationSeqRef.current === seq) {
           applyLocalState(prevState);
         }
-        console.error('Error saving schedule data:', error);
+        logError('Error saving schedule data:', error);
         throw error;
       })
       .finally(() => {
