@@ -33,7 +33,12 @@ describe('Reminders Page', () => {
       openBtn.click();
     });
 
-    expect(screen.getByText('Add New Reminder', { selector: '#datetime-modal-title' })).toBeInTheDocument();
+    const dialog = screen.getByRole('dialog', { name: 'Add New Reminder' });
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await act(async () => {
+      openBtn.click();
+    });
 
     const input = screen.getByPlaceholderText('What would you like to be reminded about?');
     fireEvent.change(input, { target: { value: 'Annual Doctor Checkup' } });

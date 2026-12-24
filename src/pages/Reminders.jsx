@@ -4,6 +4,8 @@ import { useAsyncAction } from '../hooks/useAsyncAction';
 import { formatLocalDateStr, formatReminderWhen } from '../utils/date';
 import { userMessageFor } from '../utils/docSize';
 import { logError } from '../utils/reportError';
+import Modal from '../components/common/Modal';
+import ConfirmModal from '../components/common/ConfirmModal';
 
 export default function Reminders() {
   const { reminders, loading, addReminder, editReminder, deleteReminder } = useReminders();
@@ -245,16 +247,8 @@ export default function Reminders() {
 
       {/* DateTime Picker Modal (Add Reminder) */}
       {showAddModal && (
-        <div 
-          id="datetime-picker-modal" 
-          className="modal"
-          onClick={(e) => {
-            if (e.target.id === 'datetime-picker-modal') setShowAddModal(false);
-          }}
-        >
-          <div className="modal-content datetime-picker-content">
-            <h3 id="datetime-modal-title">Add New Reminder</h3>
-            <br />
+        <Modal title="Add New Reminder" onClose={() => setShowAddModal(false)}>
+          <div className="custom-modal-body datetime-picker-content" style={{ minWidth: 0, maxWidth: 'none' }}>
             {validationError && (
               <div className="form-error">
                 <i className="fas fa-exclamation-circle"></i>
@@ -349,21 +343,13 @@ export default function Reminders() {
               </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Edit Reminder Modal */}
       {editingReminder && (
-        <div 
-          id="edit-reminder-modal" 
-          className="modal"
-          onClick={(e) => {
-            if (e.target.id === 'edit-reminder-modal') setEditingReminder(null);
-          }}
-        >
-          <div className="modal-content datetime-picker-content">
-            <h3>Edit Reminder</h3>
-            <br />
+        <Modal title="Edit Reminder" onClose={() => setEditingReminder(null)}>
+          <div className="custom-modal-body datetime-picker-content" style={{ minWidth: 0, maxWidth: 'none' }}>
             {editValidationError && (
               <div className="form-error">
                 <i className="fas fa-exclamation-circle"></i>
@@ -458,27 +444,20 @@ export default function Reminders() {
               </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Confirmation Modal */}
-      {confirmDialog && (
-        <div 
-          id="confirmation-modal" 
-          className="modal"
-          onClick={(e) => {
-            if (e.target.id === 'confirmation-modal') setConfirmDialog(null);
-          }}
-        >
-          <div className="modal-content">
-            <p id="confirmation-message">{confirmDialog.message}</p>
-            <div className="confirmation-buttons">
-              <button id="confirm-yes" className="btn-confirm" onClick={confirmDialog.onConfirm}>Yes</button>
-              <button id="confirm-no" className="btn-cancel" onClick={() => setConfirmDialog(null)}>No</button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmModal
+        isOpen={Boolean(confirmDialog)}
+        title="Confirm"
+        message={confirmDialog?.message}
+        confirmLabel="Yes"
+        cancelLabel="No"
+        onConfirm={confirmDialog?.onConfirm}
+        onCancel={() => setConfirmDialog(null)}
+        isDanger
+      />
     </>
   );
 }
