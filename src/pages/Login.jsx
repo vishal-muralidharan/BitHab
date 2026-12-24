@@ -109,7 +109,9 @@ export default function Login() {
             </div>
             
             <form id="login-form" onSubmit={handleSubmit}>
+                <label htmlFor="login-email" className="visually-hidden">Email</label>
                 <input 
+                  id="login-email"
                   type="email" 
                   placeholder="Email" 
                   required 
@@ -117,7 +119,9 @@ export default function Login() {
                   value={email}
                   onChange={e => setEmail(e.target.value)}
                 />
+                <label htmlFor="login-password" className="visually-hidden">Password</label>
                 <input 
+                  id="login-password"
                   type="password" 
                   placeholder="Password" 
                   required 

@@ -89,7 +89,9 @@ export default function Register() {
           </div>
           
           <form id="register-form" onSubmit={handleSubmit}>
+              <label htmlFor="register-email" className="visually-hidden">Email</label>
               <input 
+                id="register-email"
                 type="email" 
                 placeholder="Email" 
                 required 
@@ -97,7 +99,9 @@ export default function Register() {
                 value={email}
                 onChange={e => setEmail(e.target.value)}
               />
+              <label htmlFor="register-password" className="visually-hidden">Password</label>
               <input 
+                id="register-password"
                 type="password" 
                 placeholder="Password" 
                 required 
@@ -105,7 +109,9 @@ export default function Register() {
                 value={password}
                 onChange={e => setPassword(e.target.value)}
               />
+              <label htmlFor="register-confirm-password" className="visually-hidden">Confirm password</label>
               <input 
+                id="register-confirm-password"
                 type="password" 
                 placeholder="Confirm Password" 
                 required 
