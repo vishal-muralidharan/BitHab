@@ -174,4 +174,18 @@ describe('FocusContext', () => {
 
     expect(focus).toMatchObject({ subjects: [], tasks: [], completedTasks: {}, targetDuration: null, selectedSubject: '', status: 'loading' });
   });
+
+  it.each([
+    ['Asia/Kolkata', 0, 30],
+    ['America/Los_Angeles', 23, 30]
+  ])('stores a session under the local day in %s', async (zone, hour, minute) => {
+    vi.stubEnv('TZ', zone);
+    await renderProvider();
+
+    const endedAtMs = new Date(2026, 0, 14, hour, minute).getTime();
+    await act(() => focus.recordSession({ durationMs: 30 * 60000, endedAtMs, targetMinutes: 25 }));
+
+    expect(addDoc.mock.calls[0][1].date).toBe('2026-01-14');
+    vi.unstubAllEnvs();
+  });
 });
