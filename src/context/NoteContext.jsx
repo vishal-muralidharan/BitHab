@@ -277,7 +277,7 @@ export function NoteProvider({ children }) {
       await deleteDoc(doc(db, 'users', currentUser.uid, 'notes', oldDate));
     } catch (deleteError) {
       setError('The note was moved, but its old copy could not be removed, so it may come back.');
-      console.error("Error removing the old copy of a moved note:", deleteError);
+      logError("Error removing the old copy of a moved note:", deleteError);
     }
   }
 
@@ -429,7 +429,7 @@ export function NoteProvider({ children }) {
           await deleteDoc(doc(db, 'users', currentUser.uid, ...path));
         } catch (deleteError) {
           setError(userMessageFor(deleteError, 'Failed to delete note. Please try again.'));
-          console.error("Error deleting note:", deleteError);
+          logError("Error deleting note:", deleteError);
           throw deleteError;
         }
       }
