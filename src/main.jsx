@@ -20,8 +20,10 @@ import './assets/css/management.css'
 import './assets/css/schedule.css'
 import './assets/css/legal.css'
 import App from './App.jsx'
-import { registerGlobalErrorHandlers } from './utils/reportError'
+import { registerGlobalErrorHandlers, setErrorReporter } from './utils/reportError'
+import { createSentryReporter } from './utils/sentryReporter'
 
+if (import.meta.env.SENTRY_DSN) setErrorReporter(createSentryReporter(import.meta.env.SENTRY_DSN))
 registerGlobalErrorHandlers()
 
 createRoot(document.getElementById('root')).render(

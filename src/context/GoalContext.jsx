@@ -6,6 +6,7 @@ import { useOnSignOut } from '../hooks/useOnSignOut';
 import { useReadStatus } from '../hooks/useReadStatus';
 import { createId } from '../utils/id';
 import { useSerializedDocField } from '../hooks/useSerializedDocField';
+import { logError } from '../utils/reportError';
 
 const GoalContext = createContext();
 
@@ -45,7 +46,7 @@ export function GoalProvider({ children }) {
               lastUpdatedBy: 'react_goals_page'
             }, { merge: true });
           } catch (error) {
-            console.error("Error saving goals:", error);
+            logError("Error saving goals:", error);
             throw error;
           }
         }
@@ -75,7 +76,7 @@ export function GoalProvider({ children }) {
       try {
         receive(await getDoc(userDocRef));
       } catch (error) {
-        console.error("Error loading goals initial fetch:", error);
+        logError("Error loading goals initial fetch:", error);
         if (isMounted) markFailed(currentUser.uid);
       } finally {
         if (isMounted) setLoading(false);
@@ -88,7 +89,7 @@ export function GoalProvider({ children }) {
       receive(docSnap);
       if (isMounted) setLoading(false);
     }, (error) => {
-      console.error("Error in GoalContext onSnapshot listener:", error);
+      logError("Error in GoalContext onSnapshot listener:", error);
       if (isMounted) setLoading(false);
     });
 
