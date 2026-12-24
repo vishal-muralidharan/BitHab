@@ -124,4 +124,26 @@ describe('AuthContext', () => {
 
     expect(screen.getByTestId('consent')).toHaveTextContent('false');
   });
+
+  it('shows a loading message until Firebase says who is signed in, and only then the children', async () => {
+    let report;
+    vi.mocked(auth.onAuthStateChanged).mockImplementationOnce((_, callback) => {
+      report = callback;
+      return () => {};
+    });
+
+    render(
+      <AuthProvider>
+        <AuthConsumer />
+      </AuthProvider>
+    );
+
+    expect(screen.getByRole('status')).toHaveTextContent('Loading...');
+    expect(screen.queryByTestId('user-email')).not.toBeInTheDocument();
+
+    await act(async () => { report(null); });
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByTestId('user-email')).toHaveTextContent('logged-out');
+  });
 });
