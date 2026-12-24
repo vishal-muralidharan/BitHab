@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { logError } from '../../utils/reportError';
 
 export default function Header() {
   const { logout } = useAuth();
@@ -41,7 +42,7 @@ export default function Header() {
       await logout();
       navigate('/login');
     } catch (error) {
-      console.error('Failed to log out', error);
+      logError('Failed to log out', error);
     }
   }
 

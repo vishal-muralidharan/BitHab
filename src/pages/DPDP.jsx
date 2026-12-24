@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { exportUserData } from '../api/user';
+import { logError } from '../utils/reportError';
 
 export default function DPDPPage() {
   const [downloadStatus, setDownloadStatus] = useState('idle'); // 'idle' | 'loading' | 'success' | 'error'
@@ -28,7 +29,7 @@ export default function DPDPPage() {
       setDownloadStatus('success');
       setTimeout(() => setDownloadStatus('idle'), 4000);
     } catch (err) {
-      console.error('Data export error:', err);
+      logError('Data export error:', err);
       setErrorMessage(err.message || 'Failed to export your data. Please try again.');
       setDownloadStatus('error');
     }

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { CURRENT_TERMS_VERSION } from '../../config/legal';
+import { logError } from '../../utils/reportError';
 
 export default function TermsAgreementModal() {
   const { currentUser, agreedToTerms, acceptTerms } = useAuth();
@@ -23,7 +24,7 @@ export default function TermsAgreementModal() {
       setError('');
       await acceptTerms(CURRENT_TERMS_VERSION);
     } catch (err) {
-      console.error('Failed to record terms agreement:', err);
+      logError('Failed to record terms agreement:', err);
       setError('Failed to record consent. Please try again.');
       setLoading(false);
     }

@@ -3,6 +3,7 @@ import { useReminders } from '../context/ReminderContext';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { formatReminderWhen } from '../utils/date';
 import { userMessageFor } from '../utils/docSize';
+import { logError } from '../utils/reportError';
 
 export default function Reminders() {
   const { reminders, loading, addReminder, editReminder, deleteReminder } = useReminders();
@@ -101,7 +102,7 @@ export default function Reminders() {
       setText('');
       setValidationError(null);
     } catch (error) {
-      console.error("Failed to add reminder:", error);
+      logError("Failed to add reminder:", error);
       setValidationError(userMessageFor(error, 'Failed to save reminder. Please try again.'));
     }
   };
@@ -142,7 +143,7 @@ export default function Reminders() {
       setEditingReminder(null);
       setEditValidationError(null);
     } catch (error) {
-      console.error("Failed to edit reminder:", error);
+      logError("Failed to edit reminder:", error);
       setEditValidationError(userMessageFor(error, 'Failed to save changes. Please try again.'));
     }
   };

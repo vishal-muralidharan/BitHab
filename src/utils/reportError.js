@@ -25,3 +25,9 @@ export function registerGlobalErrorHandlers(target = window) {
     reportError(event.reason, { source: 'unhandledrejection' });
   });
 }
+
+/** Log a handled failure and report it. The label must be fixed text: it is sent as the source of the error. */
+export function logError(label, err) {
+  console.error(label, err);
+  reportError(err, { source: label.replace(/:$/, '') });
+}
