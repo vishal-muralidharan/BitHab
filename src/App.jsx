@@ -40,9 +40,7 @@ const TermsAndConditionsPage = lazy(() => import('./pages/TermsAndConditions'));
 
 function Spinner() {
   return (
-    <div className="auth-loading">
-      <div className="loading-spinner" />
-    </div>
+    <div className="auth-loading" role="status">Loading...</div>
   );
 }
 
