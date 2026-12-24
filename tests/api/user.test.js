@@ -3,7 +3,7 @@ import * as firestore from 'firebase/firestore';
 import { exportUserData, deleteUserAccount } from '../../src/api/user';
 import { auth } from '../../src/config/firebase';
 
-// Every root-document field listed in docs/data-inventory.md section 1.
+// Every root-document field listed in docs/data-inventory.md section 2.
 const rootDoc = {
   agreed_to_terms: true,
   agreed_to_terms_at: '2026-10-24T10:00:00.000Z',
@@ -20,6 +20,8 @@ const rootDoc = {
   lists: [{ id: 'l1', title: 'Todo', type: 'todo', items: [] }],
   focusData: { subjects: ['Math'], tasks: ['Homework'], completedTasks: {}, targetDuration: 30 },
   focusLogs: [{ activityId: 'a1', duration: 600 }],
+  dailyNotes: { '2025-01-02': 'plain text note', '2025-01-03': { note: 'object note', isFavorite: true } },
+  generalNotes: { 'old-1': { title: 'Old', content: 'z' } },
   lastUpdatedBy: 'internal-device-id',
 };
 
@@ -44,6 +46,8 @@ describe('exportUserData', () => {
     expect(payload.schedule_patterns).toEqual(rootDoc.schedulePatterns);
     expect(payload.logs.calendar_logs).toEqual(rootDoc.logs);
     expect(payload.notes.legacy_notes).toEqual(rootDoc.notes);
+    expect(payload.notes.legacy_daily_notes).toEqual(rootDoc.dailyNotes);
+    expect(payload.notes.legacy_general_notes).toEqual(rootDoc.generalNotes);
     expect(payload.lists).toEqual(rootDoc.lists);
     expect(payload.focus_data).toEqual(rootDoc.focusData);
     expect(payload.focus_logs).toEqual(rootDoc.focusLogs);
@@ -68,6 +72,7 @@ describe('exportUserData', () => {
     const empty = await exportUserData();
     expect(empty.profile).toMatchObject({ theme: 'oceanic-depths', isDarkMode: false, last_updated: null });
     expect(empty.focus_logs).toEqual([]);
+    expect(empty.notes).toMatchObject({ legacy_daily_notes: {}, legacy_general_notes: {} });
   });
 
   it('throws and names every sub-collection that could not be read', async () => {
