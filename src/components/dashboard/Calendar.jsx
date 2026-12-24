@@ -1,4 +1,53 @@
+import { useMemo } from 'react';
 import { formatLocalDateStr } from '../../utils/date';
+
+/** The dots of one day: logged, scheduled or missed, for every activity or only the chosen one. */
+function dotsForDate(dateStr, { activities, selectedActivityId, schedules, logs, skipped, todayStr }) {
+  const loggedIds = new Set(logs[dateStr] || []);
+  const scheduledIds = new Set(schedules[dateStr] || []);
+  const skippedIds = new Set(skipped[dateStr] || []);
+  if (loggedIds.size === 0 && scheduledIds.size === 0) return [];
+
+  const dots = [];
+  const activitiesToConsider = selectedActivityId
+    ? activities.filter(a => a.id === selectedActivityId)
+    : activities;
+
+  activitiesToConsider.forEach(activity => {
+    if (activity.subActivities && activity.subActivities.length > 0) {
+      let anySubLogged = false;
+      activity.subActivities.forEach(sub => {
+        const color = sub.color || 'var(--accent-primary)';
+        if (loggedIds.has(sub.id)) {
+          anySubLogged = true;
+          dots.push({ color, variant: 'logged' });
+        } else if (scheduledIds.has(sub.id) && !skippedIds.has(sub.id)) {
+          dots.push({ color, variant: dateStr < todayStr ? 'missed' : 'scheduled' });
+        }
+      });
+
+      if (
+        scheduledIds.has(activity.id) &&
+        !skippedIds.has(activity.id) &&
+        !loggedIds.has(activity.id) &&
+        !anySubLogged
+      ) {
+        dots.push({
+          color: 'var(--accent-primary)',
+          variant: dateStr < todayStr ? 'missed' : 'scheduled'
+        });
+      }
+    } else if (loggedIds.has(activity.id)) {
+      dots.push({ color: 'var(--accent-primary)', variant: 'logged' });
+    } else if (scheduledIds.has(activity.id) && !skippedIds.has(activity.id)) {
+      dots.push({
+        color: 'var(--accent-primary)',
+        variant: dateStr < todayStr ? 'missed' : 'scheduled'
+      });
+    }
+  });
+  return dots;
+}
 
 /**
  * The month grid of the Dashboard, with a dot for each scheduled, missed or logged activity of a day.
@@ -19,53 +68,22 @@ export default function Calendar({
 }) {
   const todayStr = formatLocalDateStr();
 
-  // Activity dots helper for a date (supports filtering by selected activity)
+  // Worked out once per change of the data, not for each of the 42 cells on every render
+  const year = date.getFullYear();
+  const month = date.getMonth();
+  const dotsByDate = useMemo(() => {
+    const data = { activities, selectedActivityId, schedules, logs, skipped, todayStr };
+    // Only the 6 weeks on screen, however much history there is
+    const start = 1 - new Date(year, month, 1).getDay();
+    return new Map(Array.from({ length: 42 }, (_, i) => {
+      const dateStr = formatLocalDateStr(new Date(year, month, start + i));
+      return [dateStr, dotsForDate(dateStr, data)];
+    }));
+  }, [year, month, activities, selectedActivityId, schedules, logs, skipped, todayStr]);
+
   const getDotsForDate = (dateStr) => {
-    const loggedIds = new Set(logs[dateStr] || []);
-    const scheduledIds = new Set(schedules[dateStr] || []);
-    const skippedIds = new Set(skipped[dateStr] || []);
-    if (loggedIds.size === 0 && scheduledIds.size === 0) return null;
-
-    const dots = [];
-    const activitiesToConsider = selectedActivityId
-      ? activities.filter(a => a.id === selectedActivityId)
-      : activities;
-
-    activitiesToConsider.forEach(activity => {
-      if (activity.subActivities && activity.subActivities.length > 0) {
-        let anySubLogged = false;
-        activity.subActivities.forEach(sub => {
-          const color = sub.color || 'var(--accent-primary)';
-          if (loggedIds.has(sub.id)) {
-            anySubLogged = true;
-            dots.push({ color, variant: 'logged' });
-          } else if (scheduledIds.has(sub.id) && !skippedIds.has(sub.id)) {
-            dots.push({ color, variant: dateStr < todayStr ? 'missed' : 'scheduled' });
-          }
-        });
-
-        if (
-          scheduledIds.has(activity.id) &&
-          !skippedIds.has(activity.id) &&
-          !loggedIds.has(activity.id) &&
-          !anySubLogged
-        ) {
-          dots.push({
-            color: 'var(--accent-primary)',
-            variant: dateStr < todayStr ? 'missed' : 'scheduled'
-          });
-        }
-      } else if (loggedIds.has(activity.id)) {
-        dots.push({ color: 'var(--accent-primary)', variant: 'logged' });
-      } else if (scheduledIds.has(activity.id) && !skippedIds.has(activity.id)) {
-        dots.push({
-          color: 'var(--accent-primary)',
-          variant: dateStr < todayStr ? 'missed' : 'scheduled'
-        });
-      }
-    });
-
-    if (dots.length === 0) return null;
+    const dots = dotsByDate.get(dateStr);
+    if (!dots || dots.length === 0) return null;
 
     return (
       <div className="calendar-dots">
@@ -84,8 +102,6 @@ export default function Calendar({
     );
   };
 
-  const year = date.getFullYear();
-  const month = date.getMonth();
   const monthName = date.toLocaleString('default', { month: 'long' });
 
   const firstDay = new Date(year, month, 1).getDay();
