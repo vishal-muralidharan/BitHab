@@ -133,15 +133,6 @@ export function ReminderProvider({ children }) {
     }));
   }
 
-  function toggleCompleted(reminderId) {
-    return commitRemindersUpdate(prev => prev.map(r => {
-      if (r.id === reminderId) {
-        return { ...r, completed: !r.completed };
-      }
-      return r;
-    }));
-  }
-
   function deleteReminder(reminderId) {
     return commitRemindersUpdate(prev => prev.filter(r => r.id !== reminderId));
   }
@@ -153,7 +144,6 @@ export function ReminderProvider({ children }) {
     addReminder: (...args) => whenReady(() => addReminder(...args)),
     editReminder: (...args) => whenReady(() => editReminder(...args)),
     deleteReminder: (...args) => whenReady(() => deleteReminder(...args)),
-    toggleCompleted: (...args) => whenReady(() => toggleCompleted(...args)),
     saveReminders: (...args) => whenReady(() => saveReminders(...args))
   };
 

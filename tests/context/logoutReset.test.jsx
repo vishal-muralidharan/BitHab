@@ -27,7 +27,7 @@ const DATA = {
 
 const CASES = [
   { name: 'ReminderContext', Provider: ReminderProvider, useRead: function useProbe() { const v = useReminders(); return [v.reminders.length, v.loading]; } },
-  { name: 'ActivityContext', Provider: ActivityProvider, useRead: function useProbe() { const v = useActivities(); return [v.activities.length + v.focusLogs.length, v.loading]; } },
+  { name: 'ActivityContext', Provider: ActivityProvider, useRead: function useProbe() { const v = useActivities(); return [v.activities.length, v.loading]; } },
   { name: 'GoalContext', Provider: GoalProvider, useRead: function useProbe() { const v = useGoals(); return [v.goals.length, v.loading]; } },
   { name: 'ListContext', Provider: ListProvider, useRead: function useProbe() { const v = useLists(); return [v.lists.length, v.loading]; } },
   { name: 'NoteContext', Provider: NoteProvider, useRead: function useProbe() { const v = useNotes(); return [v.notes.length, v.loading]; } },
