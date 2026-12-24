@@ -5,6 +5,8 @@ import { useSchedule } from '../context/ScheduleContext';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { NotLoadedError } from '../hooks/useReadStatus';
 import { logError } from '../utils/reportError';
+import Modal from '../components/common/Modal';
+import ConfirmModal from '../components/common/ConfirmModal';
 
 // A button that keeps the look of the text it replaced
 const bareButton = { background: 'none', border: 'none', padding: 0, color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer' };
@@ -289,9 +291,8 @@ export default function Activities() {
 
       {/* Edit Activity Modal */}
       {editingActivity && (
-        <div id="edit-activity-modal" className="modal">
-          <div className="modal-content">
-            <h3>Edit Activity</h3>
+        <Modal title="Edit Activity" onClose={() => setEditingActivity(null)}>
+          <div className="custom-modal-body">
             <div className="edit-form">
               <label htmlFor="edit-activity-name">Activity Name:</label>
               <input 
@@ -308,14 +309,13 @@ export default function Activities() {
               </div>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Edit Sub-Activity Modal */}
       {editingSubActivity && (
-        <div id="edit-subactivity-modal" className="modal">
-          <div className="modal-content">
-            <h3>Edit Sub-Activity</h3>
+        <Modal title="Edit Sub-Activity" onClose={() => setEditingSubActivity(null)}>
+          <div className="custom-modal-body">
             <div className="edit-form">
               <label htmlFor="edit-subactivity-name">Sub-Activity Name:</label>
               <input 
@@ -339,21 +339,20 @@ export default function Activities() {
               </div>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Confirmation Modal */}
-      {confirmDialog && (
-        <div id="confirmation-modal" className="modal">
-          <div className="modal-content">
-            <p id="confirmation-message">{confirmDialog.message}</p>
-            <div className="confirmation-buttons">
-              <button id="confirm-yes" className="btn-confirm" onClick={confirmDialog.onConfirm}>Yes</button>
-              <button id="confirm-no" className="btn-cancel" onClick={() => setConfirmDialog(null)}>No</button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmModal
+        isOpen={Boolean(confirmDialog)}
+        title="Confirm"
+        message={confirmDialog?.message}
+        confirmLabel="Yes"
+        cancelLabel="No"
+        onConfirm={confirmDialog?.onConfirm}
+        onCancel={() => setConfirmDialog(null)}
+        isDanger
+      />
     </>
   );
 }
