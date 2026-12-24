@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
+import ConfirmModal from '../components/common/ConfirmModal';
 import { useNotes } from '../context/NoteContext';
 import { userMessageFor } from '../utils/docSize';
-import ConfirmModal from '../components/common/ConfirmModal';
 
 /**
  * Adjusts a note textarea's height to fit all of its content.
