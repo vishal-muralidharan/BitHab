@@ -688,4 +688,35 @@ describe('Dashboard Page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss error' }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
+
+  it('titles the calendar "All Activities" until one activity is chosen', async () => {
+    const activities = [{ id: 'a1', name: 'Meditation' }, { id: 'a2', name: 'Exercise' }];
+    getDoc.mockResolvedValue({ exists: () => true, data: () => ({ activities }) });
+    onSnapshot.mockImplementation((_ref, callback) => {
+      callback({ exists: () => true, data: () => ({ activities }) });
+      return vi.fn();
+    });
+    renderDashboard();
+    await act(async () => {});
+
+    expect(document.getElementById('calendar-title')).toHaveTextContent('All Activities');
+  });
+
+  it.each([
+    ['Previous month', -84],
+    ['Next month', 48]
+  ])('keeps the shown year in the picker after many clicks on %s', async (button, months) => {
+    renderDashboard();
+    await act(async () => {});
+
+    for (let i = 0; i < Math.abs(months); i++) {
+      fireEvent.click(screen.getByRole('button', { name: button }));
+    }
+    fireEvent.click(document.querySelector('.date-display'));
+
+    const shown = new Date();
+    shown.setDate(1);
+    shown.setMonth(shown.getMonth() + months);
+    expect(document.getElementById('year-select')).toHaveValue(String(shown.getFullYear()));
+  });
 });

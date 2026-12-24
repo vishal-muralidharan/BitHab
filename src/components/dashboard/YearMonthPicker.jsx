@@ -8,8 +8,14 @@ export default function YearMonthPicker({ initialDate, initialActivityId, activi
   const [pickerYear, setPickerYear] = useState(() => initialDate.getFullYear());
   const [pickerMonth, setPickerMonth] = useState(() => initialDate.getMonth());
   const [pickerActivityId, setPickerActivityId] = useState(initialActivityId || '');
-  // Read once: the year list runs from five years back to two ahead
-  const [currentYear] = useState(() => new Date().getFullYear());
+  // Read once: the year list runs from five years back to two ahead, stretched to the year the calendar shows
+  const [years] = useState(() => {
+    const currentYear = new Date().getFullYear();
+    const shownYear = initialDate.getFullYear();
+    const first = Math.min(currentYear - 5, shownYear);
+    const last = Math.max(currentYear + 2, shownYear);
+    return Array.from({ length: last - first + 1 }, (_, i) => first + i);
+  });
 
   // Escape closes the month picker
   useEffect(() => {
@@ -76,7 +82,7 @@ export default function YearMonthPicker({ initialDate, initialActivityId, activi
               value={pickerYear}
               onChange={(e) => setPickerYear(Number(e.target.value))}
             >
-              {Array.from({ length: 8 }, (_, i) => currentYear - 5 + i).map(y => (
+              {years.map(y => (
                 <option key={y} value={y}>{y}</option>
               ))}
             </select>
