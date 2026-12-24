@@ -107,6 +107,35 @@ describe('DeepFocus Page', () => {
     expect(screen.getByText('40:00')).toBeInTheDocument();
   });
 
+  it('shows the completion notice in a dialog that Escape closes, recording the session once', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    try {
+      render(
+        <MemoryRouter initialEntries={['/deep-focus']}>
+          <AuthProvider><FocusProvider>
+            <DeepFocus />
+          </FocusProvider></AuthProvider>
+        </MemoryRouter>
+      );
+      await act(async () => {});
+      await act(async () => {
+        document.getElementById('deep-primary-btn').click();
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(25 * 60 * 1000 + 1000);
+      });
+
+      const dialog = screen.getByRole('dialog', { name: 'Deep Work Session Completed!' });
+      expect(screen.getByRole('button', { name: 'OK' })).toHaveFocus();
+
+      fireEvent.keyDown(dialog, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(addDoc).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('navigates back to /focus when exit button is clicked', async () => {
     render(
       <MemoryRouter initialEntries={['/deep-focus']}>

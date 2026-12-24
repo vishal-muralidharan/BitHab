@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import Modal from '../common/Modal';
 
 /**
  * Dialog to jump to a month and filter the calendar by one activity. Mounted only while it is open,
@@ -11,62 +12,14 @@ export default function YearMonthPicker({ initialDate, initialActivityId, activi
   // Read once: the year list runs from five years back to two ahead
   const [currentYear] = useState(() => new Date().getFullYear());
 
-  // Escape closes the month picker
-  useEffect(() => {
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
-
   const handleApplyYearMonth = () => {
     const newDate = new Date(parseInt(pickerYear, 10), parseInt(pickerMonth, 10), 1);
     onApply(newDate, pickerActivityId || null);
   };
 
   return (
-    <section 
-      id="year-month-picker-modal" 
-      className="modal"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Choose month, year and activity"
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        width: '100%',
-        height: '100%',
-        backgroundColor: 'rgba(0, 0, 0, 0.65)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 1000,
-        backdropFilter: 'blur(4px)'
-      }}
-      onClick={(e) => {
-        if (e.target.id === 'year-month-picker-modal') {
-          onClose();
-        }
-      }}
-    >
-      <div 
-        className="modal-content"
-        style={{
-          backgroundColor: 'var(--surface-color)',
-          color: 'var(--text-primary)',
-          borderRadius: 'var(--radius)',
-          border: '1px solid var(--border-color)',
-          boxShadow: 'var(--shadow)',
-          padding: '1.75rem',
-          maxWidth: '480px',
-          width: '90%'
-        }}
-      >
-        <h3 style={{ margin: '0 0 1.25rem 0', fontSize: '1.15rem', fontWeight: 600, textAlign: 'center' }}>
-          Select Year, Month, and Activity
-        </h3>
+    <Modal title="Select Year, Month, and Activity" onClose={onClose}>
+      <div id="year-month-picker-modal" className="custom-modal-body">
         <div className="year-month-picker">
           <div className="year-picker-section">
             <label htmlFor="year-select">Year:</label>
@@ -119,20 +72,13 @@ export default function YearMonthPicker({ initialDate, initialActivityId, activi
           </button>
           <button 
             id="cancel-year-month" 
-            className="btn-cancel header-btn"
+            className="btn-cancel header-btn year-month-cancel"
             onClick={() => onClose()}
-            style={{
-              backgroundColor: 'var(--bg-secondary)',
-              color: 'var(--text-primary)',
-              border: '1px solid var(--border-color)',
-              padding: '0.6rem 1.25rem',
-              cursor: 'pointer'
-            }}
           >
             Cancel
           </button>
         </div>
       </div>
-    </section>
+    </Modal>
   );
 }

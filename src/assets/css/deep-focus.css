@@ -1019,3 +1019,11 @@
   border-color: rgba(255, 255, 255, 0.4);
 }
 
+/* Completion notice in the shared dialog: theme colours, not the white-on-black of the timer behind it */
+.deep-work-mode .custom-modal {
+  color: var(--text-primary);
+}
+
+#completion-dialog {
+  text-align: center;
+}

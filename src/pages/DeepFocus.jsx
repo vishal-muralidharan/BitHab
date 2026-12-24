@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useFocus } from '../context/FocusContext';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { logError } from '../utils/reportError';
+import Modal from '../components/common/Modal';
 import { isFullscreenActive, requestBrowserFullscreen, exitBrowserFullscreen } from '../utils/fullscreen';
 
 export default function DeepFocus() {
@@ -571,22 +572,22 @@ export default function DeepFocus() {
 
       {/* Completion Dialog */}
       {showCompleteDialog && (
-        <div id="completion-dialog" className="session-complete">
-          <div className="session-complete-icon">🎉</div>
-          <div className="session-complete-title">
-            Deep Work Session Completed!
+        <Modal title="Deep Work Session Completed!" onClose={() => setShowCompleteDialog(false)}>
+          <div id="completion-dialog" className="custom-modal-body">
+            <div className="session-complete-icon" aria-hidden="true">🎉</div>
+            <div className="session-complete-text">
+              Great job staying focused.
+            </div>
+            <button 
+              id="completion-ok-btn"
+              className="session-complete-ok"
+              onClick={() => setShowCompleteDialog(false)}
+              autoFocus
+            >
+              OK
+            </button>
           </div>
-          <div className="session-complete-text">
-            Great job staying focused.
-          </div>
-          <button 
-            id="completion-ok-btn"
-            className="session-complete-ok"
-            onClick={() => setShowCompleteDialog(false)}
-          >
-            OK
-          </button>
-        </div>
+        </Modal>
       )}
 
       {/* Compulsory Fullscreen Enforcement Overlay */}

@@ -2591,3 +2591,16 @@ body.index-page .content {
         gap: 1rem !important;
     }
 }
+
+/* Month and activity picker in the shared dialog */
+#year-month-picker-modal .year-month-picker {
+  margin-top: 0;
+}
+
+.modal-actions .btn-cancel.year-month-cancel {
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  padding: 0.6rem 1.25rem;
+  cursor: pointer;
+}
