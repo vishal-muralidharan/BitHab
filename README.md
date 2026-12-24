@@ -2,17 +2,19 @@
 
 Personal habit and productivity tracking web application with interactive calendar scheduling, hierarchical goals, and customizable focus sessions.
 
-![BitHab Dashboard](src/assets/hero.png)
+**Live app:** https://bithab.netlify.app
 
 ## Features
 
-- 📅 **3-column dashboard** combines a multi-calendar scheduler, daily notes editor, and active goals in one unified view.
-- 🎯 **Hierarchical goal tracking** breaks ambitions into subgoals with visual progress bars and milestone indicators.
-- ⏰ **Timely reminders** notify you of scheduled events with custom dates, recurring intervals, and instant editing modals.
-- 📝 **Markdown daily notes** provide fast note taking with search and instant tagging for quick retrieval.
-- ⏱️ **Deep focus sessions** offer customizable countdown timers, fullscreen mode, and detailed productivity logs.
-- 🎨 **6 adaptive themes** support light and dark modes with customizable color palettes.
-- 🔒 **DPDP-compliant data rights** guarantee complete data ownership with single-click JSON export and permanent account deletion.
+- 📅 **Dashboard** with an activity calendar, a note for the day, goals and upcoming reminders.
+- 🔁 **Activities** with sub-activities, daily logging and weekly, monthly or every-N-days schedules.
+- 🎯 **Goals** broken into subgoals that you tick off.
+- ⏰ **Reminders** with a date and time, listed as upcoming or past. BitHab does not send notifications.
+- 📝 **Notes**, one per day or general.
+- ✅ **Lists**: checklist, to-do, numbered or bulleted.
+- ⏱️ **Focus** with subjects and tasks, a full screen countdown timer and analytics of past sessions.
+- 🎨 **6 themes**, each in light and dark.
+- 🔒 **Your data**: export it as JSON, or delete your account.
 
 ## Tech Stack
 
@@ -87,18 +89,12 @@ Every command matches a script in `package.json` or a command on the project car
 
 ## Tests
 
-The project uses Vitest with React Testing Library and JSDOM. It includes 28 test files and 87 test cases covering components, context providers, and page flows.
+The project uses Vitest with React Testing Library and JSDOM, covering components, context providers and page flows.
 
 Run the test suite:
 
 ```bash
 npm run test
-```
-
-Or run:
-
-```bash
-npm test
 ```
 
 Run the linter:
@@ -112,17 +108,20 @@ npm run lint
 ```text
 BitHab/
 ├── config/             # Build-time Firebase configuration generator
-├── docs/               # Architecture and data documentation
+├── docs/               # Data inventory and audit notes
 ├── netlify/
-│   └── functions/      # Serverless functions for account deletion
+│   ├── functions/      # Serverless function for account deletion
+│   └── lib/            # Error reporting for the function
 ├── public/             # Static web assets and redirect rules
 ├── src/
 │   ├── api/            # API client helpers
 │   ├── assets/         # CSS design tokens, global styles, and images
-│   ├── components/     # Reusable UI and layout components
+│   ├── components/     # Reusable UI, layout and dashboard components
 │   ├── config/         # Firebase client initialization
 │   ├── context/        # React context providers for app state
+│   ├── hooks/          # Shared React hooks
 │   ├── pages/          # Application route views
+│   ├── utils/          # Dates, ids and error reporting
 │   ├── App.jsx         # Root router component
 │   └── main.jsx        # Application entry point
 ├── tests/              # Vitest test suites and setup files
