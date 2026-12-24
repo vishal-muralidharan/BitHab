@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback, useRef, Fragment } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef, Fragment, useMemo } from 'react';
 import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, GoogleAuthProvider, signInWithPopup, sendPasswordResetEmail } from 'firebase/auth';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../config/firebase';
@@ -140,19 +140,21 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  const value = {
-    currentUser,
-    loading,
-    agreedToTerms,
-    termsVersion,
-    consentPending,
-    login,
-    signup,
-    logout,
-    signInWithGoogle,
-    resetPassword,
-    acceptTerms
-  };
+  // One object until the data changes, so consumers are not redrawn for nothing. The functions captured here
+  // read only refs, setters and the listed values
+  const value = useMemo(() => ({
+      currentUser,
+      loading,
+      agreedToTerms,
+      termsVersion,
+      consentPending,
+      login,
+      signup,
+      logout,
+      signInWithGoogle,
+      resetPassword,
+      acceptTerms
+  }), [currentUser, loading, agreedToTerms, termsVersion, consentPending, acceptTerms]);
 
   return (
     <AuthContext.Provider value={value}>

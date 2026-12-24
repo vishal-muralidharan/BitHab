@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState, useMemo } from 'react';
 import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
@@ -201,20 +201,24 @@ export function GoalProvider({ children }) {
     }));
   }
 
-  const value = {
-    status,
-    goals,
-    loading,
-    addGoal: (...args) => whenReady(() => addGoal(...args)),
-    toggleGoal: (...args) => whenReady(() => toggleGoal(...args)),
-    editGoal: (...args) => whenReady(() => editGoal(...args)),
-    deleteGoal: (...args) => whenReady(() => deleteGoal(...args)),
-    addSubgoal: (...args) => whenReady(() => addSubgoal(...args)),
-    toggleSubgoal: (...args) => whenReady(() => toggleSubgoal(...args)),
-    editSubgoal: (...args) => whenReady(() => editSubgoal(...args)),
-    deleteSubgoal: (...args) => whenReady(() => deleteSubgoal(...args)),
-    saveGoals: (...args) => whenReady(() => saveGoals(...args))
-  };
+  // One object until the data changes, so consumers are not redrawn for nothing. The functions captured here
+  // read only refs, setters and the listed values
+  /* eslint-disable react-hooks/exhaustive-deps -- the functions change only with the listed values */
+  const value = useMemo(() => ({
+      status,
+      goals,
+      loading,
+      addGoal: (...args) => whenReady(() => addGoal(...args)),
+      toggleGoal: (...args) => whenReady(() => toggleGoal(...args)),
+      editGoal: (...args) => whenReady(() => editGoal(...args)),
+      deleteGoal: (...args) => whenReady(() => deleteGoal(...args)),
+      addSubgoal: (...args) => whenReady(() => addSubgoal(...args)),
+      toggleSubgoal: (...args) => whenReady(() => toggleSubgoal(...args)),
+      editSubgoal: (...args) => whenReady(() => editSubgoal(...args)),
+      deleteSubgoal: (...args) => whenReady(() => deleteSubgoal(...args)),
+      saveGoals: (...args) => whenReady(() => saveGoals(...args))
+  }), [currentUser, status, goals, loading]);
+  /* eslint-enable react-hooks/exhaustive-deps */
 
   return (
     <GoalContext.Provider value={value}>
