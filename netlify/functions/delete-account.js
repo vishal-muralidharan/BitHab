@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
 import admin from 'firebase-admin';
+import { flushLogs, sendLog } from '../lib/sentry.js';
 
 const REQUIRED_KEYS = ['project_id', 'client_email', 'private_key'];
 
 /** One JSON line per event, so the function log can be searched. */
 function logEvent(level, event, details = {}) {
   console[level](JSON.stringify({ level, event, ...details }));
+  sendLog(level, event, details);
 }
 
 /** A stable stand-in for a uid, so the logs do not hold the uid itself. */
@@ -64,6 +66,14 @@ const MAX_SIGN_IN_AGE_SECONDS = 300;
  * Deletes user's Firestore data and Auth record using Firebase Admin SDK
  */
 export const handler = async (event) => {
+  try {
+    return await deleteAccount(event);
+  } finally {
+    await flushLogs();
+  }
+};
+
+async function deleteAccount(event) {
   // 1. Accept POST requests only
   if (event.httpMethod !== 'POST') {
     return {
@@ -166,4 +176,4 @@ export const handler = async (event) => {
       message: 'Account and associated personal data deleted successfully.'
     })
   };
-};
+}

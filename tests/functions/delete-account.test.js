@@ -36,6 +36,9 @@ vi.mock('firebase-admin', () => {
   return { default: admin };
 });
 
+const sentry = vi.hoisted(() => ({ sendLog: vi.fn(), flushLogs: vi.fn(async () => {}) }));
+vi.mock('../../netlify/lib/sentry.js', () => sentry);
+
 const { default: adminMock } = await import('firebase-admin');
 const { handler } = await import('../../netlify/functions/delete-account.js');
 
@@ -55,6 +58,8 @@ describe('delete-account function', () => {
     process.env.FIREBASE_SERVICE_ACCOUNT = JSON.stringify(fakeAccount);
     delete process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
     adminMock.initializeApp.mockClear();
+    sentry.sendLog.mockClear();
+    sentry.flushLogs.mockClear();
     adminMock.credential.cert.mockClear();
     calls.length = 0;
     state.apps = [];
@@ -282,6 +287,20 @@ describe('delete-account function', () => {
       { level: 'error', event: 'data-delete-failed', user: expect.stringMatching(/^[0-9a-f]{16}$/), error: 'permission-denied' },
     ]);
     expect(JSON.stringify(console.error.mock.calls)).not.toContain('user-1');
+  });
+
+  it('sends each log line and flushes before it answers, on success and on failure', async () => {
+    await handler(post());
+    expect(sentry.sendLog.mock.calls.map(([level, event]) => [level, event])).toEqual([
+      ['info', 'data-deleted'],
+      ['info', 'auth-user-deleted'],
+    ]);
+    expect(sentry.flushLogs).toHaveBeenCalledTimes(1);
+
+    state.recursiveDelete.mockRejectedValue(new Error('firestore down'));
+    await handler(post());
+    expect(sentry.sendLog).toHaveBeenLastCalledWith('error', 'data-delete-failed', expect.any(Object));
+    expect(sentry.flushLogs).toHaveBeenCalledTimes(2);
   });
 
   it('returns 500 when the Auth user cannot be deleted after the data was erased', async () => {
