@@ -38,7 +38,7 @@ This document lists the personal and application data **BitHab** stores, field b
 
 ### Fields that older versions wrote
 
-The app still reads these and no longer writes them.
+The app still reads these and no longer writes them. No version in this repository wrote `dailyNotes` or `generalNotes`; they are read and exported if present.
 
 | Field | Read by | Export | Deletion |
 | :--- | :--- | :--- | :--- |
