@@ -29,7 +29,7 @@ Personal habit and productivity tracking web application with interactive calend
 
 ### Prerequisites
 
-- Node.js version 20 or later
+- Node.js version 24 or later
 - npm
 
 ### Install
