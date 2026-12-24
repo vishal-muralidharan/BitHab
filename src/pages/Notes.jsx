@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import ConfirmModal from '../components/common/ConfirmModal';
 import { useNotes } from '../context/NoteContext';
 import { userMessageFor } from '../utils/docSize';
 import { formatLocalDateStr } from '../utils/date';
@@ -375,17 +376,16 @@ export default function Notes() {
       </div>
 
       {/* Confirmation Modal */}
-      {confirmDialog && (
-        <div id="confirmation-modal" className="modal">
-          <div className="modal-content">
-            <p id="confirmation-message">{confirmDialog.message}</p>
-            <div className="confirmation-buttons">
-              <button id="confirm-yes" className="btn-confirm" onClick={confirmDialog.onConfirm}>Yes</button>
-              <button id="confirm-no" className="btn-cancel" onClick={() => setConfirmDialog(null)}>No</button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmModal
+        isOpen={Boolean(confirmDialog)}
+        title="Confirm"
+        message={confirmDialog?.message}
+        confirmLabel="Yes"
+        cancelLabel="No"
+        onConfirm={confirmDialog?.onConfirm}
+        onCancel={() => setConfirmDialog(null)}
+        isDanger
+      />
     </>
   );
 }
