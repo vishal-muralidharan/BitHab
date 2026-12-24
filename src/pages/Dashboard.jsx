@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useActivities } from '../context/ActivityContext';
 import { useGoals } from '../context/GoalContext';
 import { useNotes } from '../context/NoteContext';
@@ -9,14 +8,15 @@ import ActivitiesCard from '../components/dashboard/ActivitiesCard';
 import Calendar from '../components/dashboard/Calendar';
 import YearMonthPicker from '../components/dashboard/YearMonthPicker';
 import NotesCard from '../components/dashboard/NotesCard';
+import GoalsCard from '../components/dashboard/GoalsCard';
+import RemindersCard from '../components/dashboard/RemindersCard';
 import { useDailyNoteDraft } from '../hooks/useDailyNoteDraft';
 import { useNow } from '../hooks/useNow';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { isElementOverflowing } from '../utils/dom';
-import { formatLocalDateStr, formatOrdinalDay, formatReminderWhen } from '../utils/date';
+import { formatLocalDateStr, formatOrdinalDay } from '../utils/date';
 
 export default function Dashboard() {
-  const navigate = useNavigate();
   const { activities, loading: activitiesLoading } = useActivities();
   const { goals, loading: goalsLoading, toggleGoal } = useGoals();
   const { notes, status: notesStatus, addNote, updateNote } = useNotes();
@@ -146,44 +146,6 @@ export default function Dashboard() {
 
   const formatDateForNotes = (ds) => (ds === formatLocalDateStr() ? 'Today' : formatDateForInline(ds));
 
-  const isReminderExpired = (dateStr, timeStr) => {
-    try {
-      const reminderDateTime = new Date(`${dateStr}T${timeStr}`);
-      return reminderDateTime < new Date();
-    } catch {
-      return false;
-    }
-  };
-
-  // Goals to show
-  const activeGoals = goals.filter(g => !g.completed);
-  const completedGoals = goals.filter(g => g.completed);
-  const goalsToShow = goalsExpanded
-    ? [...activeGoals, ...completedGoals]
-    : (isMobileViewport ? activeGoals.slice(0, 4) : activeGoals);
-
-  // Reminders to show
-  const sortedReminders = [...reminders].sort((a, b) => {
-    const dateTimeA = new Date(`${a.date}T${a.time}`);
-    const dateTimeB = new Date(`${b.date}T${b.time}`);
-    return dateTimeA - dateTimeB;
-  });
-  const now = today;
-  const futureReminders = sortedReminders.filter(r => new Date(`${r.date}T${r.time}`) >= now);
-  const pastReminders = sortedReminders.filter(r => new Date(`${r.date}T${r.time}`) < now).reverse();
-
-  let remindersToShow;
-  if (remindersExpanded) {
-    remindersToShow = sortedReminders;
-  } else if (isMobileViewport) {
-    remindersToShow = futureReminders.slice(0, 2);
-    if (remindersToShow.length < 2 && pastReminders.length > 0) {
-      remindersToShow.push(...pastReminders.slice(0, 2 - remindersToShow.length));
-    }
-  } else {
-    remindersToShow = [...futureReminders, ...pastReminders];
-  }
-
   // Track mobile breakpoint so card lists only truncate when unbounded on small screens
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
@@ -247,8 +209,6 @@ export default function Dashboard() {
   ]);
 
   const showNotesBtn = overflowState.notes;
-  const showGoalsBtn = goalsExpanded || completedGoals.length > 0 || (isMobileViewport ? activeGoals.length > 4 : overflowState.goals);
-  const showRemindersBtn = remindersExpanded || (isMobileViewport ? sortedReminders.length > 2 : overflowState.reminders);
 
   // Currently logged and scheduled IDs for selectedDateStr
   const currentLoggedIds = new Set(selectedDateStr ? (logs[selectedDateStr] || []) : []);
@@ -347,119 +307,27 @@ export default function Dashboard() {
 
       {/* Right Column: Goals and Reminders */}
       <div className="right-column">
-        {/* Goals Component */}
-        <section 
-          className="goals-component"
-          onClick={(e) => {
-            if (e.target.closest('.show-all-btn, .goal-item, button')) return;
-            navigate('/goals');
-          }}
-          style={{ cursor: 'pointer' }}
-        >
-          <div className="section-header">
-            <h2><button type="button" className="section-title-link" onClick={(e) => { e.stopPropagation(); navigate('/goals'); }}>Goals</button></h2>
-            {showGoalsBtn && (
-              <button 
-                className={`show-all-btn ${goalsExpanded ? 'expanded' : ''}`}
-                id="goals-show-all" 
-                title={goalsExpanded ? 'Collapse' : 'Show all'}
-                aria-label={goalsExpanded ? 'Collapse' : 'Show all'}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setGoalsExpanded(!goalsExpanded);
-                }}
-              >
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <path d="M8 10L4 6h8l-4 4z" fill="currentColor"/>
-                </svg>
-              </button>
-            )}
-          </div>
-          <ul ref={goalListRef} id="goal-list" className={`goal-list ${goalsExpanded ? 'expanded' : ''}`}>
-            {goalsLoading ? (
-              <p style={{ padding: '0 1rem', opacity: 0.7 }}>Loading goals...</p>
-            ) : activeGoals.length === 0 && completedGoals.length === 0 ? (
-              <p style={{ padding: '0 1rem', opacity: 0.7 }}>Add a goal to get started.</p>
-            ) : activeGoals.length === 0 && !goalsExpanded ? (
-              <p style={{ padding: '0 1rem', opacity: 0.7 }}>All goals completed! 🎉</p>
-            ) : (
-              goalsToShow.map(goal => (
-                <li 
-                  key={goal.id} 
-                  className={`goal-item ${goal.completed ? 'completed' : 'pending'}`}
-                  data-id={goal.id}
-                >
-                  <button
-                    type="button"
-                    className="goal-item-toggle"
-                    aria-pressed={Boolean(goal.completed)}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      run(() => toggleGoal(goal.id), 'Could not update the goal. Please try again.');
-                    }}
-                    title={goal.completed ? "Click to mark as pending" : "Click to mark as completed"}
-                  >
-                    <span style={{ textDecoration: goal.completed ? 'line-through' : 'none' }}>
-                      {goal.name || goal.title}
-                    </span>
-                  </button>
-                </li>
-              ))
-            )}
-          </ul>
-        </section>
+        <GoalsCard
+          goals={goals}
+          loading={goalsLoading}
+          isMobileViewport={isMobileViewport}
+          expanded={goalsExpanded}
+          onExpandedChange={setGoalsExpanded}
+          overflowing={overflowState.goals}
+          listRef={goalListRef}
+          onToggle={(id) => run(() => toggleGoal(id), 'Could not update the goal. Please try again.')}
+        />
 
-        {/* Reminders Component */}
-        <section 
-          className="reminders-component"
-          onClick={(e) => {
-            if (e.target.closest('.show-all-btn, .reminder-preview-item, button')) return;
-            navigate('/reminders');
-          }}
-          style={{ cursor: 'pointer' }}
-        >
-          <div className="section-header">
-            <h2><button type="button" className="section-title-link" onClick={(e) => { e.stopPropagation(); navigate('/reminders'); }}>Reminders</button></h2>
-            {showRemindersBtn && (
-              <button 
-                className={`show-all-btn ${remindersExpanded ? 'expanded' : ''}`}
-                id="reminders-show-all" 
-                title={remindersExpanded ? 'Collapse' : 'Show all'}
-                aria-label={remindersExpanded ? 'Collapse' : 'Show all'}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setRemindersExpanded(!remindersExpanded);
-                }}
-              >
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <path d="M8 10L4 6h8l-4 4z" fill="currentColor"/>
-                </svg>
-              </button>
-            )}
-          </div>
-          <div ref={remindersListRef} id="reminders-preview" className={`reminders-preview ${remindersExpanded ? 'expanded' : ''}`}>
-            {remindersLoading ? (
-              <p style={{ padding: '0 1rem', opacity: 0.7 }}>Loading reminders...</p>
-            ) : remindersToShow.length === 0 ? (
-              <p style={{ padding: '0 1rem', opacity: 0.7 }}>No reminders set.</p>
-            ) : (
-              remindersToShow.map(reminder => {
-                const expired = isReminderExpired(reminder.date, reminder.time);
-                return (
-                  <button
-                    type="button"
-                    key={reminder.id}
-                    className={`reminder-preview-item ${expired ? 'expired' : ''}`}
-                    onClick={() => navigate('/reminders')}
-                  >
-                    <div className="reminder-preview-title">{reminder.text}</div>
-                    <div className="reminder-preview-time">{formatReminderWhen(reminder.date, reminder.time)}</div>
-                  </button>
-                );
-              })
-            )}
-          </div>
-        </section>
+        <RemindersCard
+          reminders={reminders}
+          loading={remindersLoading}
+          now={today}
+          isMobileViewport={isMobileViewport}
+          expanded={remindersExpanded}
+          onExpandedChange={setRemindersExpanded}
+          overflowing={overflowState.reminders}
+          listRef={remindersListRef}
+        />
       </div>
 
       {/* Year/Month/Activity Picker Modal */}
