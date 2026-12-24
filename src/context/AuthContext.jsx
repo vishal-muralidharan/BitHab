@@ -3,6 +3,7 @@ import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndP
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../config/firebase';
 import { CURRENT_TERMS_VERSION } from '../config/legal';
+import { logError } from '../utils/reportError';
 
 const AuthContext = createContext();
 
@@ -43,7 +44,7 @@ export function AuthProvider({ children }) {
       setAgreedToTerms(true);
       setTermsVersion(version);
     } catch (err) {
-      console.error('Failed to set initial terms consent on signup:', err);
+      logError('Failed to set initial terms consent on signup:', err);
     }
   }
 
@@ -122,7 +123,7 @@ export function AuthProvider({ children }) {
             }
           })
           .catch((err) => {
-            console.error('Profile fetch error:', err);
+            logError('Profile fetch error:', err);
             if (isMounted && currentUidRef.current === user.uid) {
               setUserProfile(null);
               setAgreedToTerms(false);

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { exportUserData } from '../api/user';
+import { logError } from '../utils/reportError';
 
 export default function DPDPPage() {
   const [downloadStatus, setDownloadStatus] = useState('idle'); // 'idle' | 'loading' | 'success' | 'error'
@@ -28,7 +29,7 @@ export default function DPDPPage() {
       setDownloadStatus('success');
       setTimeout(() => setDownloadStatus('idle'), 4000);
     } catch (err) {
-      console.error('Data export error:', err);
+      logError('Data export error:', err);
       setErrorMessage(err.message || 'Failed to export your data. Please try again.');
       setDownloadStatus('error');
     }
@@ -118,7 +119,7 @@ export default function DPDPPage() {
               <span>Focus & Productivity</span>
             </h3>
             <p className="dpdp-data-card-desc">
-              Timer session logs, duration tallies, mode presets (Pomodoro, Short Break, Long Break), and focus completion analytics.
+              Timer session logs, duration tallies, focus subjects and tasks, your chosen timer length, and focus completion analytics.
             </p>
           </div>
         </div>
@@ -161,7 +162,7 @@ export default function DPDPPage() {
               <span>Right to Withdraw Consent</span>
             </h3>
             <p className="dpdp-right-desc">
-              You may withdraw your consent for data processing at any point. Withdrawal is made as easy as giving consent: deleting your account permanently removes all personal records from our databases.
+              You may withdraw your consent for data processing at any point. Withdrawal is made as easy as giving consent: deleting your account permanently erases your personal records from our databases. If the deletion does not complete, you are told so and can try again.
             </p>
           </div>
 
