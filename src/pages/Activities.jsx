@@ -6,6 +6,9 @@ import { useAsyncAction } from '../hooks/useAsyncAction';
 import { NotLoadedError } from '../hooks/useReadStatus';
 import { logError } from '../utils/reportError';
 
+// A button that keeps the look of the text it replaced
+const bareButton = { background: 'none', border: 'none', padding: 0, color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer' };
+
 export default function Activities() {
   const [newActivityName, setNewActivityName] = useState('');
   const { 
@@ -198,10 +201,11 @@ export default function Activities() {
               return (
                 <li key={activity.id} className={`activity-item ${isExpanded ? 'expanded' : ''}`} data-id={activity.id}>
                   <div className="activity-main" onClick={() => toggleExpand(activity.id)} style={{ cursor: 'pointer' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5em', flex: 1 }}>
-                      <span style={{ fontSize: '0.8rem', userSelect: 'none' }}>{isExpanded ? '▼' : '►'}</span>
+                    {/* The row handles the click, so Enter or Space on this button expands it too */}
+                    <button type="button" aria-expanded={isExpanded} style={{ ...bareButton, display: 'flex', alignItems: 'center', gap: '0.5em', flex: 1 }}>
+                      <span style={{ fontSize: '0.8rem', userSelect: 'none' }} aria-hidden="true">{isExpanded ? '▼' : '►'}</span>
                       <span className="activity-name">{activity.name}</span>
-                    </div>
+                    </button>
                     <div className="activity-actions" onClick={e => e.stopPropagation()}>
                       <button 
                         className="edit-btn edit-activity-btn" 

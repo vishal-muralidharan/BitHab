@@ -5,6 +5,9 @@ import BottomNav from '../components/layout/BottomNav';
 import { useFocus } from '../context/FocusContext';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 
+// A button that keeps the look of the text it replaced
+const bareButton = { background: 'none', border: 'none', padding: 0, color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer' };
+
 const MOTIVATIONAL_QUOTES = [
   { text: "Focus is the key to all achievement.", author: "Anonymous" },
   { text: "Concentration is the secret of strength.", author: "Ralph Waldo Emerson" },
@@ -131,9 +134,9 @@ export default function Focus() {
                   onChange={e => setSubjectInput(e.target.value)}
                   onKeyDown={e => { if (e.key === 'Enter') handleAddSubject(); }}
                 />
-                <span className="add-icon" id="add-subject" role="button" tabIndex="0" aria-label="Add subject" onClick={handleAddSubject}>
+                <button type="button" className="add-icon" id="add-subject" aria-label="Add subject" onClick={handleAddSubject}>
                   <i className="fas fa-plus" aria-hidden="true"></i>
-                </span>
+                </button>
               </div>
               <div className="subjects-list" id="subjects-list" style={{ marginTop: '15px' }}>
                 {subjects.map(s => {
@@ -144,7 +147,8 @@ export default function Focus() {
                       className={`subject-item ${isSelected ? 'selected' : ''}`}
                       onClick={() => setSelectedSubject(isSelected ? '' : s)}
                     >
-                      <span className="subject-item-text" style={{ fontWeight: isSelected ? '600' : '400' }}>{s}</span>
+                      {/* The row handles the click, so Enter or Space on this button selects too */}
+                      <button type="button" className="subject-item-text" aria-pressed={isSelected} style={{ ...bareButton, flex: 1, opacity: 1, fontWeight: isSelected ? '600' : '400' }}>{s}</button>
                       <button 
                         aria-label="Delete subject"
                         className="delete-item-btn"
@@ -195,9 +199,9 @@ export default function Focus() {
                   onChange={e => setTaskInput(e.target.value)}
                   onKeyDown={e => { if (e.key === 'Enter') handleAddTask(); }}
                 />
-                <span className="add-icon" id="add-task" role="button" tabIndex="0" aria-label="Add task" onClick={handleAddTask}>
+                <button type="button" className="add-icon" id="add-task" aria-label="Add task" onClick={handleAddTask}>
                   <i className="fas fa-plus" aria-hidden="true"></i>
-                </span>
+                </button>
               </div>
               <div className="tasks-list" id="tasks-list" style={{ marginTop: '15px' }}>
                 {tasks.map(t => {
@@ -212,6 +216,7 @@ export default function Focus() {
                           type="checkbox" 
                           checked={isDone} 
                           onChange={() => handleToggleTask(t)}
+                          aria-label={t}
                         />
                         <span className="task-item-text">
                           {t}

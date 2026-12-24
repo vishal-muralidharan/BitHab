@@ -1,5 +1,6 @@
 import { render, screen, act, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import userEvent from '@testing-library/user-event';
 import Activities from '../../src/pages/Activities';
 import { ActivityProvider } from '../../src/context/ActivityContext';
 import { AuthProvider } from '../../src/context/AuthContext';
@@ -98,6 +99,33 @@ describe('Activities Page', () => {
     });
 
     expect(screen.getByText('Trail Running')).toBeInTheDocument();
+  });
+
+  it('opens and closes an activity with the keyboard alone', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/activities']}>
+        <AuthProvider>
+          <ActivityProvider>
+            <Activities />
+          </ActivityProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    await act(async () => {});
+
+    fireEvent.change(screen.getByPlaceholderText('Add new activity'), { target: { value: 'Meditation' } });
+    await user.click(screen.getByRole('button', { name: 'Add activity' }));
+
+    const row = await screen.findByRole('button', { name: 'Meditation' });
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+    row.focus();
+    await user.keyboard('{Enter}');
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByPlaceholderText('Add sub-activity')).toBeInTheDocument();
+
+    await user.keyboard(' ');
+    expect(row).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('deletes an activity after confirming dialog', async () => {
