@@ -9,6 +9,7 @@ import {
   formatLocalDateStr,
   computeActivityProgress
 } from '../context/ScheduleContext';
+import '../assets/css/schedule.css';
 
 const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH_DATES = Array.from({ length: 31 }, (_, idx) => idx + 1);
