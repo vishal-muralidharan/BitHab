@@ -93,7 +93,7 @@ export default function PrivacyPage() {
           <ul>
             <li><strong>Encryption in Transit:</strong> All communications between your browser, Netlify edge servers, and Google Cloud Firestore are encrypted using modern Transport Layer Security (TLS 1.2 / 1.3).</li>
             <li><strong>Owner-Only Security Rules:</strong> Cloud Firestore security rules strictly enforce that only the authenticated user matching the document owner ID (`request.auth.uid == userId`) can read or write their personal collections.</li>
-            <li><strong>Server-Side Deletion:</strong> Account deletion is mediated by an authenticated serverless backend executing with elevated privileges to guarantee complete cleanup of user records.</li>
+            <li><strong>Server-Side Deletion:</strong> Account deletion runs on an authenticated server function, which erases your stored data before it removes your sign-in record.</li>
             <li>[TODO: confirm any additional security certifications or measures].</li>
           </ul>
         </section>
