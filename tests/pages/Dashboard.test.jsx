@@ -647,7 +647,7 @@ describe('Dashboard Page', () => {
       expect(titleBtn).toHaveAttribute('aria-haspopup', 'dialog');
       titleBtn.focus();
       await user.keyboard('{Enter}');
-      const dialog = screen.getByRole('dialog', { name: /choose month/i });
+      const dialog = screen.getByRole('dialog', { name: /select year, month/i });
       expect(dialog).toHaveAttribute('aria-modal', 'true');
 
       await user.keyboard('{Escape}');
