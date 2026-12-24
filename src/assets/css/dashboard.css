@@ -92,7 +92,7 @@ body.index-page .content {
     flex-direction: column;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1025px) {
     body.index-page {
         overflow: hidden;
     }
