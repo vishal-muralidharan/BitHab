@@ -580,10 +580,10 @@ describe('Dashboard Page', () => {
       renderDashboard();
       await act(async () => {});
       const list = () => document.getElementById('reminders-list') || document.body;
-      expect(within(list()).getByText('Stand up call')).toBeInTheDocument();
-      const before = document.body.innerHTML;
+      const item = () => within(list()).getByRole('button', { name: /Stand up call/ });
+      expect(item()).not.toHaveClass('expired');
       await act(async () => { vi.setSystemTime(new Date('2026-12-05T11:00:00')); vi.advanceTimersByTime(61000); });
-      expect(document.body.innerHTML).not.toBe(before);
+      expect(item()).toHaveClass('expired');
     } finally {
       vi.useRealTimers();
     }
