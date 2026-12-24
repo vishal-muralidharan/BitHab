@@ -1,52 +1,81 @@
 # BitHab Personal Data Inventory
 
-This document defines the exhaustive inventory of all personal and application data collected, processed, and stored by **BitHab**. It serves as the single source of truth for the Privacy Policy, Digital Personal Data Protection (DPDP) Act disclosures, and the user data export tool.
+This document lists the personal and application data **BitHab** stores, field by field. It is the reference for the Privacy Policy, the Digital Personal Data Protection (DPDP) Act disclosures and the data export. Update it when a write in `src/` changes.
+
+"Export" is the key in the file made by `exportUserData()` (`src/api/user.js`). "Deletion" is what the `delete-account` function removes: it recursively deletes `users/{userId}` with every sub-collection, then the Firebase Authentication record.
 
 ---
 
-## 1. Data Classification & Firestore Storage Mapping
+## 1. Account and consent
 
-| Category | Storage Path | Field Details | Purpose | Retention |
+| Field | Type | Stored in | Written by | Export | Deletion |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `uid` | string | Firebase Auth | Firebase Auth | `user_id` | Yes |
+| `email`, `displayName`, `photoURL` | string | Firebase Auth | Firebase Auth (`displayName` and `photoURL` come from Google) | `profile.email`, `profile.display_name`, `profile.photo_url` | Yes |
+| `providerId` | string | Firebase Auth | Firebase Auth | `profile.provider_ids` | Yes |
+| `agreed_to_terms` | boolean | `users/{userId}` | `src/context/AuthContext.jsx` | `profile.agreed_to_terms` | Yes |
+| `agreed_to_terms_at` | timestamp | `users/{userId}` | `src/context/AuthContext.jsx` | `profile.agreed_to_terms_at` | Yes |
+| `terms_version` | string | `users/{userId}` | `src/context/AuthContext.jsx` | `profile.terms_version` | Yes |
+
+## 2. User document: `users/{userId}`
+
+| Field | Type and contents | Written by | Export | Deletion |
 | :--- | :--- | :--- | :--- | :--- |
-| **Authentication & Profile** | Firebase Auth & `/users/{userId}` | `uid`, `email`, `displayName`, `photoURL`, `providerId`<br>• `agreed_to_terms` (boolean)<br>• `agreed_to_terms_at` (timestamp)<br>• `terms_version` (string) | Account creation, authentication, session security, affirmative legal consent | Retained until user deletes account |
-| **Preferences & Theme** | `/users/{userId}` & `localStorage` (`bithab-theme-preferences`) | • `theme` (string, e.g. `'oceanic-depths'`)<br>• `isDarkMode` (boolean)<br>• `lastUpdated` (number) | UI appearance, dark/light mode persistence | Retained until user deletes account |
-| **Activities & Habits** | `/users/{userId}` (`activities`) | Array of activities:<br>• `id` (string)<br>• `name` (string)<br>• `subActivities` (`id`, `name`, `color` hex) | Habit catalog and custom subcategory tracking | Retained until user deletes account or item |
-| **Goals & Milestones** | `/users/{userId}` (`goals`) | Array of goals:<br>• `id` (string)<br>• `name` / legacy `title` (string)<br>• `completed` (boolean)<br>• `subgoals` (`id`, `name`, `completed`) | Goal management and task breakdown | Retained until user deletes account or item |
-| **Reminders** | `/users/{userId}` (`reminders`) | Array of reminders:<br>• `id` (string)<br>• `text` (string)<br>• `date` ("YYYY-MM-DD")<br>• `time` ("HH:mm")<br>• `completed` (boolean)<br>• `createdAt` (number) | In-app schedule reminders (no external push/email) | Retained until user deletes account or item |
-| **Schedules & Logs** | `/users/{userId}` (`schedules`, `logs`) & `/users/{userId}/logs/{dateStr}` | • `schedules`: Record<DateStr, Array<string>><br>• `logs`: Record<DateStr, Array<string>><br>• Subcollection docs: `activityIds`, `completed`, `updatedAt` | Daily habit tracking, planned schedules, and calendar heatmaps | Retained until user deletes account |
-| **Notes** | `/users/{userId}/notes/{dateStr}` & `/users/{userId}/generalNotes/{noteId}` & `/users/{userId}.notes` | • Daily notes: `content`, `date`, `isFavorite`, `updatedAt`<br>• General notes: `id`, `title`, `content`, `isFavorite`, `updatedAt` | Personal daily reflection and markdown notes | Retained until user deletes account or item |
-| **Lists** | `/users/{userId}` (`lists`) | Array of lists:<br>• `id` (string)<br>• `title` (string)<br>• `type` (`checklist` \| `todo` \| `numbered` \| `bulleted`)<br>• `items` (`id`, `text`, `completed`) | Checklists, todo items, and bullet points | Retained until user deletes account or item |
-| **Focus Sessions & Analytics** | `/users/{userId}` (`focusData`) & `/users/{userId}/focusSessions/{sessionId}` | • `focusData`: `subjects`, `tasks`, `completedTasks`, `targetDuration`<br>• `focusSessions`: `userId`, `startTime`, `endTime`, `duration` (min), `subject`, `goalId`, `deep`, `targetDuration`, `completed`, `date`, `createdAt` | Focus timer, deep focus sessions, productivity analytics | Retained until user deletes account |
+| `themePreferences` | `currentTheme` (string), `isDarkMode` (boolean), `lastUpdated` (number) | `src/context/ThemeContext.jsx` | `profile.theme`, `profile.isDarkMode`, `profile.last_updated` | Yes |
+| `activities` | array: `id`, `name`, `createdAt` (number), `subActivities` (`id`, `name`, `color`) | `src/context/ActivityContext.jsx` | `activities` | Yes |
+| `focusLogs` | array: `id`, `activityId`, `duration` (seconds), `timestamp` (number). No page adds to it today; older accounts may hold entries | `src/context/ActivityContext.jsx` | `focus_logs` | Yes |
+| `goals` | array: `id`, `name`, `title`, `completed`, `createdAt`, `subgoals` (`id`, `name`, `completed`, `createdAt`). Older goals may also hold `current` and `target` | `src/context/GoalContext.jsx` | `goals` | Yes |
+| `reminders` | array: `id`, `text`, `date` (`YYYY-MM-DD`), `time` (`HH:mm`), `completed`, `createdAt` | `src/context/ReminderContext.jsx` | `reminders` | Yes |
+| `lists` | array: `id`, `title`, `type` (`checklist`, `todo`, `numbered`, `bulleted`), `createdAt`, `items` (`id`, `text`, `completed`) | `src/context/ListContext.jsx` | `lists` | Yes |
+| `schedules` | map of date to activity and sub-activity ids | `src/context/ScheduleContext.jsx` | `schedules` | Yes |
+| `logs` | map of date to completed ids | `src/context/ScheduleContext.jsx` | `logs.calendar_logs` | Yes |
+| `scheduleSkipped` | map of date to skipped ids | `src/context/ScheduleContext.jsx` | `schedule_skipped` | Yes |
+| `schedulePatterns` | map of id to `type` (`weekly`, `monthly`, `interval`), `weekdays`, `monthDays`, `everyDays`, `startDate`, `endDate`, `updatedAt` | `src/context/ScheduleContext.jsx` | `schedule_patterns` | Yes |
+| `notes` | array: `id`, `type` (`daily`, `general`), `title`, `date`, `content`, `favorite`, `isFavorite`, `createdAt`, `updatedAt` | `src/context/NoteContext.jsx` | `notes.legacy_notes` | Yes |
+| `focusData` | `subjects` (array), `tasks` (array), `completedTasks` (map), `targetDuration` (minutes) | `src/context/FocusContext.jsx` | `focus_data` | Yes |
+| `lastUpdated` | number, time of the last write | most contexts | Not exported | Yes |
+| `lastUpdatedBy` | string, which part of the app wrote last | goals, reminders and notes contexts | Not exported | Yes |
 
----
+### Fields that older versions wrote
 
-## 2. In-App vs External Data Processing
+The app still reads these and no longer writes them.
 
-- **Third-Party Data Processors:**
-  1. **Google Firebase / Google Cloud:** Provides Firebase Authentication and Cloud Firestore databases.
-  2. **Netlify:** Hosts web application static assets and executes serverless API functions (`delete-account`).
-- **No Third-Party Analytics / Tracking:** BitHab does not use Google Analytics, cookies for marketing, tracking pixels, or third-party advertising SDKs.
-- **In-App Reminders:** All reminders operate purely in-app through Firestore listeners; no external push notifications, emails, or SMS messages are dispatched.
-- **Client Storage:** `localStorage` is used solely for the active visual theme (`bithab-theme-preferences`).
+| Field | Read by | Export | Deletion |
+| :--- | :--- | :--- | :--- |
+| `dailyNotes`, `generalNotes` (maps on the user document) | `src/context/NoteContext.jsx` | **Not exported** unless the notes were also copied into `notes` | Yes |
+| `theme`, `isDarkMode` (on the user document) | `src/api/user.js` only | Used when `themePreferences` is absent | Yes |
 
----
+## 3. Sub-collections of `users/{userId}`
 
-## 3. Data Export Scope & Exclusions
+| Path | Fields | Written by | Export | Deletion |
+| :--- | :--- | :--- | :--- | :--- |
+| `notes/{date}` | `note`, `content`, `date`, `type`, `favorite`, `updatedAt` | `src/context/NoteContext.jsx` (also deletes) | `notes.daily_notes` | Yes |
+| `generalNotes/{noteId}` | `title`, `note`, `content`, `type`, `favorite`, `updatedAt` | `src/context/NoteContext.jsx` (also deletes) | `notes.general_notes` | Yes |
+| `logs/{date}` | `loggedSubActivityIds` (array), `lastUpdated` | `src/context/ScheduleContext.jsx` | `logs.daily_log_documents` | Yes |
+| `focusSessions/{sessionId}` | `userId`, `startTime`, `endTime`, `duration` (minutes), `subject`, `goalId` (holds a task name), `deep`, `targetDuration`, `completed`, `date`, `createdAt` | `src/context/FocusContext.jsx` | `focus_sessions` | Yes |
 
-When executing `exportUserData(uid)`:
-- **Included Collections/Documents:** User profile document, activities, goals, reminders, schedules, logs, daily notes, general notes, lists, focus data, and focus sessions.
-- **Excluded Fields:** Internal metadata attributes such as `lastUpdatedBy`.
-- **Format:** Sanitized JSON (`bithab-data-export-YYYY-MM-DD.json`).
+Older documents in these sub-collections may hold further fields. The export includes every field of each document.
 
----
+## 4. Stored in the browser
 
-## 4. Account Deletion Scope
+| Item | Contents | Written by | Removed |
+| :--- | :--- | :--- | :--- |
+| `localStorage` `bithab-theme-preferences` | `currentTheme`, `isDarkMode`, `updatedAt` | `src/context/ThemeContext.jsx` | On account deletion, on this device only (`src/pages/Settings.jsx`) |
+| Firebase Auth session (browser storage) | sign-in tokens | Firebase SDK | On sign-out |
 
-When a user requests account deletion:
-- Serverless function `delete-account` invokes Firebase Admin SDK to recursively delete:
-  1. `/users/{userId}` root document.
-  2. `/users/{userId}/notes` subcollection.
-  3. `/users/{userId}/generalNotes` subcollection.
-  4. `/users/{userId}/logs` subcollection.
-  5. `/users/{userId}/focusSessions` subcollection.
-  6. The Firebase Authentication user record (`admin.auth().deleteUser(uid)`).
+## 5. Processing
+
+- **Third-party data processors:**
+  1. **Google Firebase / Google Cloud:** Firebase Authentication and Cloud Firestore.
+  2. **Netlify:** hosts the static app and runs the `delete-account` function.
+- **Function logs:** `delete-account` logs events with a shortened hash of the `uid` and an error type. They are kept by Netlify and are not part of the export or of account deletion.
+- **No third-party analytics or tracking:** no analytics service, marketing cookies, tracking pixels or advertising SDKs.
+- **Reminders** run in the app only. No push notifications, emails or SMS messages are sent.
+
+## 6. Export
+
+The export is JSON named `bithab-data-export-YYYY-MM-DD.json`. If any sub-collection cannot be read, the export fails instead of leaving it out.
+
+## 7. Account deletion
+
+The `delete-account` function requires a sign-in from the last five minutes. It deletes the user document and all sub-collections first and the Authentication record only after that succeeds. If the data cannot be erased, the account is kept so the user can try again.
