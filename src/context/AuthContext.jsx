@@ -156,7 +156,10 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider value={value}>
-      {!loading && <Fragment key={accountNumber}>{children}</Fragment>}
+      {/* The data providers below mount only once it is known who is signed in: with no user they count as loaded and empty */}
+      {loading
+        ? <div className="auth-loading" role="status">Loading...</div>
+        : <Fragment key={accountNumber}>{children}</Fragment>}
     </AuthContext.Provider>
   );
 }
