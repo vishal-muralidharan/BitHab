@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import TermsAgreementModal from '../../src/components/layout/TermsAgreementModal';
 import * as authModule from '../../src/context/AuthContext';
+import { CURRENT_TERMS_VERSION } from '../../src/config/legal';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('../../src/context/AuthContext', () => ({
@@ -65,10 +66,31 @@ describe('TermsAgreementModal Component', () => {
     });
   });
 
-  it('does not render modal if user already agreed to terms', () => {
+  it.each([
+    ['an older version', '2000-01-01'],
+    ['no recorded version', null]
+  ])('asks again when the user agreed to %s', (_, termsVersion) => {
     vi.mocked(authModule.useAuth).mockReturnValue({
       currentUser: { uid: 'user-consented' },
       agreedToTerms: true,
+      termsVersion,
+      acceptTerms: vi.fn()
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <TermsAgreementModal />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('does not render modal if user already agreed to the current terms', () => {
+    vi.mocked(authModule.useAuth).mockReturnValue({
+      currentUser: { uid: 'user-consented' },
+      agreedToTerms: true,
+      termsVersion: CURRENT_TERMS_VERSION,
       acceptTerms: vi.fn()
     });
 

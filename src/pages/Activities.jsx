@@ -4,6 +4,7 @@ import { useActivities } from '../context/ActivityContext';
 import { useSchedule } from '../context/ScheduleContext';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { NotLoadedError } from '../hooks/useReadStatus';
+import { logError } from '../utils/reportError';
 
 export default function Activities() {
   const [newActivityName, setNewActivityName] = useState('');
@@ -32,7 +33,7 @@ export default function Activities() {
     try {
       await schedule.purgeTargets(ids);
     } catch (error) {
-      console.error('Failed to clean up schedule data:', error);
+      logError('Failed to clean up schedule data:', error);
     }
   };
 

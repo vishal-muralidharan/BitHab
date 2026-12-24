@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { reportError, setErrorReporter, registerGlobalErrorHandlers } from '../../src/utils/reportError';
+import { logError, reportError, setErrorReporter, registerGlobalErrorHandlers } from '../../src/utils/reportError';
 
 // jsdom has no PromiseRejectionEvent, so a plain event carries the reason
 const eventWith = (type, fields) => Object.assign(new Event(type), fields);
@@ -41,6 +41,19 @@ describe('reportError', () => {
       [reason, { source: 'unhandledrejection' }],
       [error, { source: 'window.onerror' }],
     ]);
+  });
+
+  it('logError writes to the console and hands the error to the reporter', () => {
+    const send = vi.fn();
+    setErrorReporter(send);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const err = new Error('load failed');
+
+    logError('Error loading goals:', err);
+
+    expect(log).toHaveBeenCalledWith('Error loading goals:', err);
+    expect(send).toHaveBeenCalledWith(err, { source: 'Error loading goals' });
+    log.mockRestore();
   });
 
   it('listens on the window by default', () => {
