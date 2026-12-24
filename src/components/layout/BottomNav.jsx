@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { logError } from '../../utils/reportError';
 
 export default function BottomNav() {
   const { logout } = useAuth();
@@ -42,7 +43,7 @@ export default function BottomNav() {
       await logout();
       navigate('/login');
     } catch (error) {
-      console.error('Failed to log out', error);
+      logError('Failed to log out', error);
     }
   }
 

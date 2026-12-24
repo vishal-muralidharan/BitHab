@@ -57,8 +57,11 @@ Configure these environment variables in your environment or local configuration
 - `FIREBASE_PROJECT_ID`
 - `FIREBASE_SERVICE_ACCOUNT`
 - `FIREBASE_STORAGE_BUCKET`
+- `SENTRY_DSN`
 
 `FIREBASE_SERVICE_ACCOUNT` is used only by the account-deletion function. It holds the service-account JSON, which must include `project_id`, `client_email` and `private_key`. Without a valid value, account deletion answers "Server is not configured".
+
+`SENTRY_DSN` is optional. When it is set, client errors and the log lines of the account-deletion function go to Sentry, without personal data. Set it for builds and for functions, in the Production context only. Without it, nothing is sent.
 
 Do not commit secret values or environment files to version control.
 

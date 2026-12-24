@@ -6,6 +6,7 @@ import { useOnSignOut } from '../hooks/useOnSignOut';
 import { useReadStatus } from '../hooks/useReadStatus';
 import { createId } from '../utils/id';
 import { useSerializedDocField } from '../hooks/useSerializedDocField';
+import { logError } from '../utils/reportError';
 
 const ReminderContext = createContext();
 
@@ -44,7 +45,7 @@ export function ReminderProvider({ children }) {
               lastUpdatedBy: 'react_reminders_page'
             }, { merge: true });
           } catch (error) {
-            console.error("Error saving reminders:", error);
+            logError("Error saving reminders:", error);
             throw error;
           }
         }
@@ -74,7 +75,7 @@ export function ReminderProvider({ children }) {
       try {
         receive(await getDoc(userDocRef));
       } catch (error) {
-        console.error("Error loading reminders initial fetch:", error);
+        logError("Error loading reminders initial fetch:", error);
         if (isMounted) markFailed(currentUser.uid);
       } finally {
         if (isMounted) setLoading(false);
@@ -87,7 +88,7 @@ export function ReminderProvider({ children }) {
       receive(docSnap);
       if (isMounted) setLoading(false);
     }, (error) => {
-      console.error("Error in ReminderContext onSnapshot listener:", error);
+      logError("Error in ReminderContext onSnapshot listener:", error);
       if (isMounted) setLoading(false);
     });
 

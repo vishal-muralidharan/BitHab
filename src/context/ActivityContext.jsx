@@ -7,6 +7,7 @@ import { useReadStatus } from '../hooks/useReadStatus';
 import { createId } from '../utils/id';
 import { assertWithinLimit } from '../utils/docSize';
 import { useSerializedDocField } from '../hooks/useSerializedDocField';
+import { logError } from '../utils/reportError';
 
 const ActivityContext = createContext();
 
@@ -30,7 +31,7 @@ export function ActivityProvider({ children }) {
       assertWithinLimit(payload);
       await setDoc(doc(db, 'users', currentUser.uid), payload, { merge: true });
     } catch (error) {
-      console.error(errorLabel, error);
+      logError(errorLabel, error);
       throw error;
     }
   };
@@ -77,7 +78,7 @@ export function ActivityProvider({ children }) {
       try {
         receive(await getDoc(userDocRef));
       } catch (error) {
-        console.error("Error loading activities initial fetch:", error);
+        logError("Error loading activities initial fetch:", error);
         if (isMounted) markFailed(currentUser.uid);
       } finally {
         if (isMounted) setLoading(false);
@@ -90,7 +91,7 @@ export function ActivityProvider({ children }) {
       receive(docSnap);
       if (isMounted) setLoading(false);
     }, (error) => {
-      console.error("Error in ActivityContext onSnapshot listener:", error);
+      logError("Error in ActivityContext onSnapshot listener:", error);
       if (isMounted) setLoading(false);
     });
 

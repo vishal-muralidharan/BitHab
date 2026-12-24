@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useFocus } from '../context/FocusContext';
 import { useAsyncAction } from '../hooks/useAsyncAction';
+import { logError } from '../utils/reportError';
 
 const isFullscreenActive = () => {
   if (typeof document === 'undefined') return false;
@@ -120,7 +121,7 @@ export default function DeepFocus() {
     try {
       await saveSession(durationMs, endedAt);
     } catch (err) {
-      console.error('Failed to record deep focus session:', err);
+      logError('Failed to record deep focus session:', err);
       setFailedSessions(prev => [...prev, { durationMs, endedAt }]);
     }
   }, [currentUser, saveSession]);
@@ -133,7 +134,7 @@ export default function DeepFocus() {
       try {
         await saveSession(session.durationMs, session.endedAt);
       } catch (err) {
-        console.error('Retry of deep focus session failed:', err);
+        logError('Retry of deep focus session failed:', err);
         stillFailed.push(session);
       }
     }

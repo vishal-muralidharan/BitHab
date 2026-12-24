@@ -1,11 +1,15 @@
 import { createHash } from 'node:crypto';
-import admin from 'firebase-admin';
+import { initializeApp, getApps, getApp, cert } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import { getFirestore } from 'firebase-admin/firestore';
+import { flushLogs, sendLog } from '../lib/sentry.js';
 
 const REQUIRED_KEYS = ['project_id', 'client_email', 'private_key'];
 
 /** One JSON line per event, so the function log can be searched. */
 function logEvent(level, event, details = {}) {
   console[level](JSON.stringify({ level, event, ...details }));
+  sendLog(level, event, details);
 }
 
 /** A stable stand-in for a uid, so the logs do not hold the uid itself. */
@@ -48,12 +52,12 @@ function readServiceAccount() {
  * Throws when the credentials are missing or invalid: there is no fallback to default credentials.
  */
 function getFirebaseAdmin() {
-  if (admin.apps.length > 0) {
-    return admin.app();
+  if (getApps().length > 0) {
+    return getApp();
   }
 
-  return admin.initializeApp({
-    credential: admin.credential.cert(readServiceAccount())
+  return initializeApp({
+    credential: cert(readServiceAccount())
   });
 }
 
@@ -64,6 +68,14 @@ const MAX_SIGN_IN_AGE_SECONDS = 300;
  * Deletes user's Firestore data and Auth record using Firebase Admin SDK
  */
 export const handler = async (event) => {
+  try {
+    return await deleteAccount(event);
+  } finally {
+    await flushLogs();
+  }
+};
+
+async function deleteAccount(event) {
   // 1. Accept POST requests only
   if (event.httpMethod !== 'POST') {
     return {
@@ -105,7 +117,7 @@ export const handler = async (event) => {
   let authTime;
   try {
     // checkRevoked = true: a token of a signed-out or revoked session is rejected
-    const decodedToken = await admin.auth().verifyIdToken(idToken, true);
+    const decodedToken = await getAuth().verifyIdToken(idToken, true);
     uid = decodedToken.uid;
     authTime = decodedToken.auth_time;
   } catch (err) {
@@ -130,7 +142,7 @@ export const handler = async (event) => {
   // 3. Delete all Firestore data for user (root profile and subcollections)
   // This step is fatal: if the data cannot be erased, the Auth user is kept so the user can retry
   try {
-    const firestore = admin.firestore();
+    const firestore = getFirestore();
     const userDocRef = firestore.doc(`users/${uid}`);
     await firestore.recursiveDelete(userDocRef);
     logEvent('info', 'data-deleted', { user: hashUid(uid) });
@@ -146,7 +158,7 @@ export const handler = async (event) => {
   // 4. Delete Auth user record
   // Only runs after the data was erased. A failure here is fatal: return 500 so the user retries
   try {
-    await admin.auth().deleteUser(uid);
+    await getAuth().deleteUser(uid);
     logEvent('info', 'auth-user-deleted', { user: hashUid(uid) });
   } catch (err) {
     logEvent('error', 'auth-delete-failed', { user: hashUid(uid), error: errorType(err) });
@@ -166,4 +178,4 @@ export const handler = async (event) => {
       message: 'Account and associated personal data deleted successfully.'
     })
   };
-};
+}

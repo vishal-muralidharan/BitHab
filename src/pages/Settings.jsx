@@ -5,6 +5,7 @@ import { useTheme, THEME_STORAGE_KEY } from '../context/ThemeContext';
 import { GoogleAuthProvider, EmailAuthProvider, reauthenticateWithPopup, reauthenticateWithCredential } from 'firebase/auth';
 import { deleteUserAccount } from '../api/user';
 import ConfirmModal from '../components/common/ConfirmModal';
+import { logError } from '../utils/reportError';
 
 export default function SettingsPage() {
   const { currentUser, logout } = useAuth();
@@ -48,7 +49,7 @@ export default function SettingsPage() {
       await logout();
       navigate('/login');
     } catch (err) {
-      console.error('Failed to log out:', err);
+      logError('Failed to log out:', err);
       setToast({ message: 'Failed to sign out. Please try again.', type: 'error' });
     }
   }
@@ -95,7 +96,7 @@ export default function SettingsPage() {
       }
       await finishDeletion();
     } catch (err) {
-      console.error('Account deletion error:', err);
+      logError('Account deletion error:', err);
       setToast({
         message: err.message || 'Failed to delete account. Please try again.',
         type: 'error'
@@ -116,7 +117,7 @@ export default function SettingsPage() {
       await deleteUserAccount();
       await finishDeletion();
     } catch (err) {
-      console.error('Re-authentication or account deletion error:', err);
+      logError('Re-authentication or account deletion error:', err);
       const wrongPassword = ['auth/wrong-password', 'auth/invalid-credential'].includes(err?.code);
       setReauthError(wrongPassword ? 'That password is not correct.' : (err?.message || 'Failed to delete account. Please try again.'));
       setIsDeleting(false);

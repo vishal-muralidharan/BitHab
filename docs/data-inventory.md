@@ -25,6 +25,12 @@ This document defines the exhaustive inventory of all personal and application d
 - **Third-Party Data Processors:**
   1. **Google Firebase / Google Cloud:** Provides Firebase Authentication and Cloud Firestore databases.
   2. **Netlify:** Hosts web application static assets and executes serverless API functions (`delete-account`).
+  3. **Sentry:** Receives error reports from the browser and log lines from the function, only when `SENTRY_DSN` is set.
+     - Browser: error type and scrubbed message, stack trace, component names, page address without query or hash, user agent. `src/utils/sentryReporter.js` lists every field that is sent.
+     - Function: event name and error code. The hashed uid stays in the Netlify log.
+     - Not attached: uid, email, notes or other typed text, cookies, clicks, console output, session replay.
+     - IP address: Sentry sees it on the connection. The SDK tells Sentry not to store it. Sentry may still derive an approximate location.
+     - Retention: up to 90 days for errors (30 on the Sentry Developer plan, 90 during a trial or on a paid plan), 30 days for logs.
 - **No Third-Party Analytics / Tracking:** BitHab does not use Google Analytics, cookies for marketing, tracking pixels, or third-party advertising SDKs.
 - **In-App Reminders:** All reminders operate purely in-app through Firestore listeners; no external push notifications, emails, or SMS messages are dispatched.
 - **Client Storage:** `localStorage` is used solely for the active visual theme (`bithab-theme-preferences`).
