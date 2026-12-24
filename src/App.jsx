@@ -1,27 +1,8 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Layout from './components/layout/Layout';
 import ErrorBoundary from './components/common/ErrorBoundary';
 
-// Page imports
-import Dashboard from './pages/Dashboard';
-import Activities from './pages/Activities';
-import Goals from './pages/Goals';
-import Notes from './pages/Notes';
-import Reminders from './pages/Reminders';
-import Focus from './pages/Focus';
-import Themes from './pages/Themes';
-import Lists from './pages/Lists';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import Analytics from './pages/Analytics';
-import DeepFocus from './pages/DeepFocus';
-import ScheduleActivities from './pages/ScheduleActivities';
-import SettingsPage from './pages/Settings';
-import DPDPPage from './pages/DPDP';
-import NotFound from './pages/NotFound';
-import PrivacyPage from './pages/Privacy';
-import TermsPage from './pages/Terms';
-import TermsAndConditionsPage from './pages/TermsAndConditions';
 import PublicLegalLayout from './components/layout/PublicLegalLayout';
 import TermsAgreementModal from './components/layout/TermsAgreementModal';
 
@@ -36,15 +17,40 @@ import { ListProvider } from './context/ListContext';
 import { FocusProvider } from './context/FocusContext';
 import { Navigate } from 'react-router-dom';
 
+// Each page is downloaded the first time it is opened
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Activities = lazy(() => import('./pages/Activities'));
+const Goals = lazy(() => import('./pages/Goals'));
+const Notes = lazy(() => import('./pages/Notes'));
+const Reminders = lazy(() => import('./pages/Reminders'));
+const Focus = lazy(() => import('./pages/Focus'));
+const Themes = lazy(() => import('./pages/Themes'));
+const Lists = lazy(() => import('./pages/Lists'));
+const Login = lazy(() => import('./pages/Login'));
+const Register = lazy(() => import('./pages/Register'));
+const Analytics = lazy(() => import('./pages/Analytics'));
+const DeepFocus = lazy(() => import('./pages/DeepFocus'));
+const ScheduleActivities = lazy(() => import('./pages/ScheduleActivities'));
+const SettingsPage = lazy(() => import('./pages/Settings'));
+const DPDPPage = lazy(() => import('./pages/DPDP'));
+const NotFound = lazy(() => import('./pages/NotFound'));
+const PrivacyPage = lazy(() => import('./pages/Privacy'));
+const TermsPage = lazy(() => import('./pages/Terms'));
+const TermsAndConditionsPage = lazy(() => import('./pages/TermsAndConditions'));
+
+function Spinner() {
+  return (
+    <div className="auth-loading">
+      <div className="loading-spinner" />
+    </div>
+  );
+}
+
 function PrivateRoute({ children }) {
   const { currentUser, loading } = useAuth();
   
   if (loading) {
-    return (
-      <div className="auth-loading">
-        <div className="loading-spinner" />
-      </div>
-    );
+    return <Spinner />;
   }
 
   if (!currentUser) {
@@ -68,6 +74,8 @@ function App() {
                     <ThemeProvider>
                       <BrowserRouter>
                         <TermsAgreementModal />
+                        {/* For the pages outside the layout */}
+                        <Suspense fallback={<Spinner />}>
                         <Routes>
               {/* Auth routes without Layout */}
               <Route path="/login" element={<Login />} />
@@ -81,6 +89,8 @@ function App() {
               <Route path="/*" element={
               <PrivateRoute>
                 <Layout>
+                  {/* Inside the layout, so the header and navigation stay while a page loads */}
+                  <Suspense fallback={<Spinner />}>
                   <Routes>
                     <Route path="/" element={<Dashboard />} />
                     <Route path="/activities" element={<Activities />} />
@@ -97,10 +107,12 @@ function App() {
                     <Route path="/dpdp" element={<DPDPPage />} />
                     <Route path="*" element={<NotFound />} />
                   </Routes>
+                  </Suspense>
                 </Layout>
               </PrivateRoute>
             } />
           </Routes>
+                        </Suspense>
                       </BrowserRouter>
                     </ThemeProvider>
                   </FocusProvider>
