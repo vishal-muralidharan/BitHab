@@ -15,10 +15,10 @@ export default function PublicLegalLayout({ children }) {
     <div className="public-legal-layout">
       <header className="public-legal-header">
         <Link to={homePath} className="logo-link" aria-label="BitHab Home">
-          <h1 className="logo">
+          <div className="logo">
             <img src="/assets/images/logo-transparent-light.png" alt="BitHab Logo" className="logo-light" />
             <img src="/assets/images/logo-transparent-dark.png" alt="BitHab Logo" className="logo-dark" />
-          </h1>
+          </div>
         </Link>
 
         <div className="public-legal-actions">

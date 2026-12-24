@@ -280,6 +280,7 @@ export default function Dashboard() {
 
   return (
     <div className={`main-layout ${hasExpandedInteraction ? 'expanded-active' : ''}`}>
+      <h1 className="visually-hidden">Dashboard</h1>
       {actionError && (
         <div style={{ position: 'fixed', top: '4.5rem', left: '50%', transform: 'translateX(-50%)', zIndex: 2000, maxWidth: '90%' }}>
           <div className="lists-error-alert" role="alert">

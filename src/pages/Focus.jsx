@@ -96,6 +96,7 @@ export default function Focus() {
     <div className="focus-mode" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <MobileTopbar />
       <Header />
+      <h1 className="visually-hidden">Focus</h1>
 
       {/* Main Focus Container */}
       <div className="focus-container" id="focus-container" style={{ flex: 1 }}>

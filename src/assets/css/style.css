@@ -157,6 +157,7 @@ input, textarea, select {
   font-family: 'Geist', Arial, sans-serif;
   font-size: 2rem;
   font-weight: 700;
+  line-height: 1.2;
   margin: 0;
   letter-spacing: 1px;
   display: flex;

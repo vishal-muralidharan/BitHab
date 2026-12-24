@@ -13,10 +13,10 @@ export default function MobileTopbar() {
   return (
     <div className="mobile-topbar">
       <Link to="/" className="logo-link">
-        <h1 className="logo">
+        <div className="logo">
           <img src="/assets/images/logo-transparent-light.png" alt="BitHab Logo" className="logo-light" />
           <img src="/assets/images/logo-transparent-dark.png" alt="BitHab Logo" className="logo-dark" />
-        </h1>
+        </div>
       </Link>
       <div className="mobile-actions" style={{ marginLeft: 'auto', display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
         {isFocusPage ? (

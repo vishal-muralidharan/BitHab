@@ -143,13 +143,14 @@ export default function Analytics() {
 
   return (
     <div className="focus-mode" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <h1 className="visually-hidden">Focus Analytics</h1>
       {/* Top Header */}
       <div className="focus-header">
         <Link to="/" className="logo-link focus-logo">
-          <h1 className="logo">
+          <div className="logo">
             <img src="/assets/images/logo-transparent-light.png" alt="BitHab Logo" className="logo-light" />
             <img src="/assets/images/logo-transparent-dark.png" alt="BitHab Logo" className="logo-dark" />
-          </h1>
+          </div>
         </Link>
         <div>
           <Link className="deep-work-btn" to="/focus" title="Back to Focus">

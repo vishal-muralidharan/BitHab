@@ -363,6 +363,7 @@ export default function DeepFocus() {
 
   return (
     <div className="deep-work-mode" id="deep-work-mode">
+      <h1 className="visually-hidden">Deep Focus</h1>
       {/* Header with title and close button */}
       <div className="deep-work-header">
         <div className="deep-work-goal">
