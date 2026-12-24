@@ -7,15 +7,11 @@ import { useReminders } from '../context/ReminderContext';
 import { useSchedule } from '../context/ScheduleContext';
 import Calendar from '../components/dashboard/Calendar';
 import YearMonthPicker from '../components/dashboard/YearMonthPicker';
+import NotesCard from '../components/dashboard/NotesCard';
+import { useDailyNoteDraft } from '../hooks/useDailyNoteDraft';
 import { useNow } from '../hooks/useNow';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { formatLocalDateStr, formatOrdinalDay, formatReminderWhen } from '../utils/date';
-
-const NOTE_PLACEHOLDERS = {
-  loading: 'Loading your notes...',
-  error: 'Your notes could not be loaded. Reload the page to try again.',
-  ready: 'Write your note for this day'
-};
 
 /**
  * Returns true when an element's content vertically overflows its visible box.
@@ -75,6 +71,8 @@ export default function Dashboard() {
 
   const calendarRef = useRef(null);
   const effectiveNoteDate = selectedDateStr || todayStr;
+  const note = useDailyNoteDraft({ date: effectiveNoteDate, notes, addNote, updateNote, run });
+  const noteDraft = note.draft;
 
   // Month navigation
   const prevMonth = () => {
@@ -86,45 +84,10 @@ export default function Dashboard() {
   };
 
   const handleDateClick = async (dateStr) => {
-    if (isEditingNote && noteDraft) {
-      if (currentDailyNote) {
-        if (noteDraft !== currentDailyNote.content) {
-          updateNote(currentDailyNote.id, { content: noteDraft });
-        }
-      } else if (noteDraft.trim()) {
-        addNote(effectiveNoteDate, noteDraft.trim(), 'daily');
-      }
-      setIsEditingNote(false);
-      setTypedNote(null);
-    }
+    note.saveNow();
     // Toggle date selection: click same date to unselect, or select newly clicked date
     setSelectedDateStr(prev => prev === dateStr ? null : dateStr);
   };
-
-  // Find daily note for effectiveNoteDate (selectedDateStr or today)
-  const currentDailyNote = notes.find(n => n.type === 'daily' && n.date === effectiveNoteDate);
-  // null means no unsaved text: the box shows the saved note of the selected day.
-  const [typedNote, setTypedNote] = useState(null);
-  const noteDraft = typedNote !== null ? typedNote : (currentDailyNote ? currentDailyNote.content : '');
-  const [isEditingNote, setIsEditingNote] = useState(false);
-
-  // Keep references for auto-save on unmount/navigation
-  const noteDraftRef = useRef(noteDraft);
-  const currentDailyNoteRef = useRef(currentDailyNote);
-  const effectiveNoteDateRef = useRef(effectiveNoteDate);
-  const isEditingNoteRef = useRef(isEditingNote);
-  // The note functions change on every NoteProvider render, so the unmount effect reads them from refs
-  const addNoteRef = useRef(addNote);
-  const updateNoteRef = useRef(updateNote);
-
-  useEffect(() => {
-    noteDraftRef.current = noteDraft;
-    currentDailyNoteRef.current = currentDailyNote;
-    effectiveNoteDateRef.current = effectiveNoteDate;
-    isEditingNoteRef.current = isEditingNote;
-    addNoteRef.current = addNote;
-    updateNoteRef.current = updateNote;
-  }, [noteDraft, currentDailyNote, effectiveNoteDate, isEditingNote, addNote, updateNote]);
 
   // Unselect date and undo logging state when clicking outside calendar
   useEffect(() => {
@@ -156,39 +119,6 @@ export default function Dashboard() {
       document.removeEventListener('mousedown', handleOutsideClick);
     };
   }, [selectedDateStr]);
-
-  const handleNoteBlur = async () => {
-    setIsEditingNote(false);
-    setTypedNote(null);
-    const draft = noteDraft;
-    const existing = currentDailyNote;
-    if (existing) {
-      if (draft !== existing.content) {
-        await run(() => updateNote(existing.id, { content: draft }), 'Could not save the note. Please try again.');
-      }
-    } else if (draft && draft.trim()) {
-      await run(() => addNote(effectiveNoteDate, draft.trim(), 'daily'), 'Could not save the note. Please try again.');
-    }
-  };
-
-  // Auto-save pending note content if navigating or unmounting
-  useEffect(() => {
-    return () => {
-      const draft = noteDraftRef.current;
-      const existing = currentDailyNoteRef.current;
-      const dateStr = effectiveNoteDateRef.current;
-      const wasEditing = isEditingNoteRef.current;
-      if (wasEditing && draft) {
-        if (existing) {
-          if (draft !== existing.content) {
-            updateNoteRef.current(existing.id, { content: draft });
-          }
-        } else if (draft.trim()) {
-          addNoteRef.current(dateStr, draft.trim(), 'daily');
-        }
-      }
-    };
-  }, []);
 
   // Format date display
   const formatDateHeader = (ds) => {
@@ -573,53 +503,17 @@ export default function Dashboard() {
         </section>
 
         {/* Notes Component */}
-        <section 
-          className={`notes-component ${selectedDateStr ? 'compact-for-logging' : ''}`}
-          onClick={(e) => {
-            if (e.target.closest('.show-all-btn, .notes-editor, textarea, button')) return;
-            navigate('/notes');
-          }}
-          style={{ cursor: 'pointer' }}
-        >
-          <div className="section-header">
-            <h2><button type="button" className="section-title-link" onClick={(e) => { e.stopPropagation(); navigate('/notes'); }}>Notes</button></h2>
-            {showNotesBtn && (
-              <button 
-                className="show-all-btn" 
-                id="notes-show-all" 
-                title="Show all notes"
-                aria-label="Show all notes"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  navigate('/notes');
-                }}
-              >
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <path d="M8 10L4 6h8l-4 4z" fill="currentColor"/>
-                </svg>
-              </button>
-            )}
-          </div>
-          <div id="notes-preview" className="notes-preview">
-            <div className="notes-date-header">
-              📝 Notes for {formatDateForNotes(effectiveNoteDate)}:
-            </div>
-            <div className="notes-editor-container home-notes-editor-container">
-              <textarea 
-                ref={notesEditorRef}
-                className="notes-editor home-notes-editor"
-                // Typing before the saved note arrives would overwrite it on blur
-                disabled={notesStatus !== 'ready'}
-                placeholder={NOTE_PLACEHOLDERS[notesStatus]}
-                value={noteDraft}
-                onFocus={() => setIsEditingNote(true)}
-                onChange={e => setTypedNote(e.target.value)}
-                onBlur={handleNoteBlur}
-                onClick={e => e.stopPropagation()}
-              />
-            </div>
-          </div>
-        </section>
+        <NotesCard
+          compact={Boolean(selectedDateStr)}
+          dateLabel={formatDateForNotes(effectiveNoteDate)}
+          showAllButton={showNotesBtn}
+          status={notesStatus}
+          editorRef={notesEditorRef}
+          draft={noteDraft}
+          onFocus={note.onFocus}
+          onChange={note.onChange}
+          onBlur={note.onBlur}
+        />
       </div>
 
       {/* Center Column: Date and Calendar */}
