@@ -39,7 +39,7 @@ describe('Analytics Page', () => {
 
     expect(screen.getByRole('heading', { level: 3, name: 'Focus Analytics' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 4, name: 'This Week' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 4, name: 'Subject Breakdown' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 4, name: 'Subject Breakdown (last 90 days)' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 4, name: 'Goal Progress' })).toBeInTheDocument();
 
     // Check subjects breakdown rendered
@@ -164,6 +164,71 @@ describe('Analytics Page', () => {
 
       expect(container.querySelector('[data-day="Wed"] .time-label')).toHaveTextContent('45m');
       expect(container.querySelector('#focus-streak')).toHaveTextContent('1 day');
+    });
+  });
+
+  describe('what it downloads', () => {
+    // A Wednesday; 90 days counting this one start on 2025-10-17
+    const NOW = new Date(2026, 0, 14, 12, 0);
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(NOW);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const snapshot = (sessions) => ({
+      forEach: (cb) => sessions.forEach((s, i) => cb({ id: `s${i}`, data: () => s }))
+    });
+
+    // One session a day, the newest one `from` days ago
+    const daily = (count, from = 0) => Array.from({ length: count }, (_, i) => {
+      const day = new Date(NOW);
+      day.setDate(day.getDate() - from - i);
+      return { date: formatLocalDateStr(day), duration: 10 };
+    });
+
+    async function renderWith(recent, longest = []) {
+      vi.spyOn(firestore, 'getDocs')
+        .mockResolvedValueOnce(snapshot(recent))
+        .mockResolvedValueOnce(snapshot(longest));
+      const view = render(
+        <MemoryRouter initialEntries={['/analytics']}>
+          <AuthProvider>
+            <GoalProvider>
+              <Analytics />
+            </GoalProvider>
+          </AuthProvider>
+        </MemoryRouter>
+      );
+      await act(async () => {});
+      return view.container;
+    }
+
+    it('asks for the last 90 days and the single longest session, without a userId filter', async () => {
+      await renderWith([]);
+
+      expect(firestore.where.mock.calls).toEqual([['date', '>=', '2025-10-17']]);
+      expect(firestore.getDocs).toHaveBeenCalledTimes(2);
+    });
+
+    it('shows the longest session ever, also when it is older than the window', async () => {
+      const container = await renderWith(daily(1), [{ date: '2024-03-01', duration: 200 }]);
+
+      expect(container.querySelector('#longest-session')).toHaveTextContent('3h 20m');
+    });
+
+    it.each([
+      ['a streak that fills the window', daily(90), '90+ days'],
+      ['a full window when today has no session yet', daily(89, 1), '89+ days'],
+      ['a streak that ends inside the window', daily(89), '89 days']
+    ])('shows %s', async (_name, recent, expected) => {
+      const container = await renderWith(recent);
+
+      expect(container.querySelector('#focus-streak').textContent).toBe(expected);
     });
   });
 });

@@ -1,77 +1,50 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useGoals } from '../context/GoalContext';
-import { collection, query, where, getDocs } from 'firebase/firestore';
+import { collection, query, where, orderBy, limit, getDocs } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useNow } from '../hooks/useNow';
 import { logError } from '../utils/reportError';
 import { formatLocalDateStr } from '../utils/date';
 
-export default function Analytics() {
-  const { currentUser } = useAuth();
-  const { goals } = useGoals();
+// Older sessions are not downloaded: the week, the month, the subjects and the streak come from these days
+const WINDOW_DAYS = 90;
 
-  const [sessions, setSessions] = useState([]);
-  // 'loading' | 'ready' | 'error': a failed query must not look like "no data yet"
-  const [status, setStatus] = useState('loading');
+const WEEK_DAYS = [
+  { label: 'M', name: 'Mon', dayOffset: 0 },
+  { label: 'T', name: 'Tue', dayOffset: 1 },
+  { label: 'W', name: 'Wed', dayOffset: 2 },
+  { label: 'T', name: 'Thu', dayOffset: 3 },
+  { label: 'F', name: 'Fri', dayOffset: 4 },
+  { label: 'S', name: 'Sat', dayOffset: 5 },
+  { label: 'S', name: 'Sun', dayOffset: 6 },
+];
 
-  // Bumped by the Retry button to read the sessions again
-  const [reloadKey, setReloadKey] = useState(0);
+function daysBefore(date, count) {
+  const day = new Date(date);
+  day.setDate(day.getDate() - count);
+  return day;
+}
 
-  useEffect(() => {
-    async function loadSessions() {
-      if (!currentUser) return;
+async function readSessions(sessionsQuery) {
+  const snap = await getDocs(sessionsQuery);
+  const sessions = [];
+  snap.forEach(docSnap => {
+    sessions.push({ id: docSnap.id, ...docSnap.data() });
+  });
+  return sessions;
+}
 
-      try {
-        const q = query(
-          collection(db, 'users', currentUser.uid, 'focusSessions'),
-          where('userId', '==', currentUser.uid)
-        );
-        const snap = await getDocs(q);
-        const loaded = [];
-        snap.forEach(docSnap => {
-          loaded.push({ id: docSnap.id, ...docSnap.data() });
-        });
-        setSessions(loaded);
-        setStatus('ready');
-      } catch (err) {
-        logError('Failed to load focus sessions for analytics:', err);
-        setStatus('error');
-      }
-    }
+/** What the page shows about focus sessions. `since` is the oldest day that was downloaded. */
+function summarize({ sessions, longestEver, since }, todayStr) {
+  // Midday, so that a daylight-saving change cannot move a date
+  const today = new Date(`${todayStr}T12:00:00`);
 
-    loadSessions();
-  }, [currentUser, reloadKey]);
-
-  const retryLoad = () => {
-    setStatus('loading');
-    setReloadKey(key => key + 1);
-  };
-
-  // Calculate current week (Monday to Sunday)
-  const now = useNow();
-  const currentDayOfWeek = now.getDay(); // 0 is Sunday, 1 is Monday...
-  // Distance to Monday (if Sunday (0), distance is -6; else 1 - currentDayOfWeek)
-  const diffToMonday = currentDayOfWeek === 0 ? -6 : 1 - currentDayOfWeek;
-  const monday = new Date(now);
-  monday.setDate(now.getDate() + diffToMonday);
-  monday.setHours(0, 0, 0, 0);
-
-  const weekDayDefs = [
-    { label: 'M', name: 'Mon', dayOffset: 0 },
-    { label: 'T', name: 'Tue', dayOffset: 1 },
-    { label: 'W', name: 'Wed', dayOffset: 2 },
-    { label: 'T', name: 'Thu', dayOffset: 3 },
-    { label: 'F', name: 'Fri', dayOffset: 4 },
-    { label: 'S', name: 'Sat', dayOffset: 5 },
-    { label: 'S', name: 'Sun', dayOffset: 6 },
-  ];
-
-  const weekChartData = weekDayDefs.map(def => {
-    const d = new Date(monday);
-    d.setDate(monday.getDate() + def.dayOffset);
-    const dateStr = formatLocalDateStr(d);
+  // Current week, Monday to Sunday
+  const monday = daysBefore(today, (today.getDay() + 6) % 7);
+  const weekChartData = WEEK_DAYS.map(def => {
+    const dateStr = formatLocalDateStr(daysBefore(monday, -def.dayOffset));
 
     // Sum minutes for this date
     const daySessions = sessions.filter(s => s.date === dateStr);
@@ -97,42 +70,78 @@ export default function Analytics() {
   const subjectEntries = Object.entries(subjectTotals).sort((a, b) => b[1] - a[1]);
 
   // Productivity Metrics
-  // 1. Longest session
-  const longestSessionMinutes = sessions.reduce((max, s) => Math.max(max, s.duration || 0), 0);
+  // 1. Longest session, ever
+  const longestSessionMinutes = sessions.reduce((max, s) => Math.max(max, s.duration || 0), longestEver);
   const longestSessionStr = longestSessionMinutes >= 60
     ? `${Math.floor(longestSessionMinutes / 60)}h ${longestSessionMinutes % 60}m`
     : `${longestSessionMinutes}m`;
 
-  // 2. Focus Streak
-  const uniqueDates = Array.from(new Set(sessions.map(s => s.date))).sort().reverse();
+  // 2. Focus Streak. It is only active if logged today or yesterday
+  const dates = new Set(sessions.map(s => s.date));
+  let day = dates.has(todayStr) ? today : daysBefore(today, 1);
   let streak = 0;
-  if (uniqueDates.length > 0) {
-    const todayStr = formatLocalDateStr(now);
-    const yesterday = new Date(now);
-    yesterday.setDate(now.getDate() - 1);
-    const yesterdayStr = formatLocalDateStr(yesterday);
-
-    // Can only have active streak if logged today or yesterday
-    if (uniqueDates.includes(todayStr) || uniqueDates.includes(yesterdayStr)) {
-      let checkDate = uniqueDates.includes(todayStr) ? new Date(now) : yesterday;
-      while (true) {
-        const checkStr = formatLocalDateStr(checkDate);
-        if (uniqueDates.includes(checkStr)) {
-          streak++;
-          checkDate.setDate(checkDate.getDate() - 1);
-        } else {
-          break;
-        }
-      }
-    }
+  while (dates.has(formatLocalDateStr(day))) {
+    streak++;
+    day = daysBefore(day, 1);
   }
+  // Counted back past the oldest day that was read, so the real streak may be longer
+  const streakStr = streak > 0 && formatLocalDateStr(day) < since
+    ? `${streak}+ days`
+    : `${streak} ${streak === 1 ? 'day' : 'days'}`;
 
   // 3. Total This Month
-  const currentYearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const currentYearMonth = todayStr.slice(0, 7);
   const monthMinutes = sessions
     .filter(s => s.date && s.date.startsWith(currentYearMonth))
     .reduce((acc, s) => acc + (s.duration || 0), 0);
   const monthTotalStr = `${(monthMinutes / 60).toFixed(1)}h`;
+
+  return { weekChartData, maxMinutesInWeek, subjectEntries, longestSessionStr, streakStr, monthTotalStr };
+}
+
+export default function Analytics() {
+  const { currentUser } = useAuth();
+  const { goals } = useGoals();
+
+  const [loaded, setLoaded] = useState({ sessions: [], longestEver: 0, since: '' });
+  // 'loading' | 'ready' | 'error': a failed query must not look like "no data yet"
+  const [status, setStatus] = useState('loading');
+
+  // Bumped by the Retry button to read the sessions again
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    async function loadSessions() {
+      if (!currentUser) return;
+
+      try {
+        const sessionsRef = collection(db, 'users', currentUser.uid, 'focusSessions');
+        const since = formatLocalDateStr(daysBefore(new Date(), WINDOW_DAYS - 1));
+        // The recent sessions and the one longest ever, however long the history is
+        const [recent, longest] = await Promise.all([
+          readSessions(query(sessionsRef, where('date', '>=', since), orderBy('date'))),
+          readSessions(query(sessionsRef, orderBy('duration', 'desc'), limit(1)))
+        ]);
+        setLoaded({ sessions: recent, longestEver: longest[0]?.duration || 0, since });
+        setStatus('ready');
+      } catch (err) {
+        logError('Failed to load focus sessions for analytics:', err);
+        setStatus('error');
+      }
+    }
+
+    loadSessions();
+  }, [currentUser, reloadKey]);
+
+  const retryLoad = () => {
+    setStatus('loading');
+    setReloadKey(key => key + 1);
+  };
+
+  const todayStr = formatLocalDateStr(useNow());
+  const {
+    weekChartData, maxMinutesInWeek, subjectEntries, longestSessionStr, streakStr, monthTotalStr
+  } = useMemo(() => summarize(loaded, todayStr), [loaded, todayStr]);
 
   // 4. Completion Rate
   let completionRate = 0;
@@ -202,7 +211,7 @@ export default function Analytics() {
 
             {/* Subject Breakdown */}
             <div className="analytics-section">
-              <h4>Subject Breakdown</h4>
+              <h4>Subject Breakdown (last {WINDOW_DAYS} days)</h4>
               <div className="subject-stats" id="subject-stats">
                 {subjectEntries.length > 0 ? (
                   subjectEntries.map(([subject, minutes]) => (
@@ -257,7 +266,7 @@ export default function Analytics() {
                 </div>
                 <div className="metric-card">
                   <span className="metric-label">Focus Streak</span>
-                  <span className="metric-value" id="focus-streak">{streak} {streak === 1 ? 'day' : 'days'}</span>
+                  <span className="metric-value" id="focus-streak">{streakStr}</span>
                 </div>
                 <div className="metric-card">
                   <span className="metric-label">Total This Month</span>
