@@ -42,17 +42,10 @@ export function ActivityProvider({ children }) {
     sanitize: (raw) => (Array.isArray(raw) ? raw : []),
     persist: currentUser ? (next) => writeField('activities', next, "Error saving activities:") : null
   });
-  // Read only: nothing writes focus logs any more, but older accounts still have them stored
-  const { value: focusLogs, applyRemote: applyRemoteFocusLogs, reset: resetFocusLogs } = useSerializedDocField({
-    initialValue: [],
-    sanitize: (raw) => (Array.isArray(raw) ? raw : [])
-  });
-
   // Load activities from Firebase with real-time onSnapshot listener
   // Nobody signed in: clear the state while rendering, not in an effect.
   useOnSignOut(currentUser, () => {
     resetActivities();
-    resetFocusLogs();
     setLoading(false);
   });
 
@@ -67,7 +60,6 @@ export function ActivityProvider({ children }) {
       if (docSnap.exists()) {
         const data = docSnap.data();
         if (data.activities) applyRemoteActivities(data.activities);
-        if (data.focusLogs) applyRemoteFocusLogs(data.focusLogs);
       }
       // Only the server's answer counts: a cached document can be empty or partial
       if (!docSnap.metadata?.fromCache && !activitiesPending()) markReady(currentUser.uid);
@@ -99,7 +91,7 @@ export function ActivityProvider({ children }) {
       isMounted = false;
       if (typeof unsubscribe === 'function') unsubscribe();
     };
-  }, [currentUser, applyRemoteActivities, applyRemoteFocusLogs, activitiesPending, markReady, markFailed]);
+  }, [currentUser, applyRemoteActivities, activitiesPending, markReady, markFailed]);
 
   // Save activities to Firebase
   function saveActivities(newActivities) {
@@ -173,7 +165,6 @@ export function ActivityProvider({ children }) {
   const value = {
     status,
     activities,
-    focusLogs,
     loading,
     addActivity: (...args) => whenReady(() => addActivity(...args)),
     editActivity: (...args) => whenReady(() => editActivity(...args)),
