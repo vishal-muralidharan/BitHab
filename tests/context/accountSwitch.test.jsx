@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { render, screen, act, fireEvent } from '@testing-library/react';
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import * as firebaseAuth from 'firebase/auth';
 import { getDoc, setDoc, addDoc, onSnapshot } from 'firebase/firestore';
 import App from '../../src/App';
@@ -84,6 +84,14 @@ const shown = () => JSON.stringify([
   store.activity.activities, store.activity.focusLogs, store.goal.goals, store.note.notes,
   store.reminder.reminders, store.schedule.schedules, store.list.lists, store.focus.subjects
 ]);
+
+// The pages load on demand: fetch the ones these tests open before they start
+beforeAll(() => Promise.all([
+  import('../../src/pages/Dashboard'),
+  import('../../src/pages/DeepFocus'),
+  import('../../src/pages/Login'),
+  import('../../src/pages/Register')
+]));
 
 describe('changing accounts', () => {
   beforeEach(() => {

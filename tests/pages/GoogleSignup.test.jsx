@@ -1,5 +1,5 @@
 import { render, screen, act, fireEvent } from '@testing-library/react';
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import * as firebaseAuth from 'firebase/auth';
 import { getDoc, setDoc } from 'firebase/firestore';
 import App from '../../src/App';
@@ -16,6 +16,12 @@ async function signUpWithGoogle({ tick }) {
   if (tick) fireEvent.click(screen.getByRole('checkbox'));
   await act(async () => { document.getElementById('google-signin-btn').click(); });
 }
+
+// The pages load on demand: fetch the ones these tests open before they start
+beforeAll(() => Promise.all([
+  import('../../src/pages/Dashboard'),
+  import('../../src/pages/Register')
+]));
 
 describe('signing up with Google', () => {
   beforeEach(() => {
