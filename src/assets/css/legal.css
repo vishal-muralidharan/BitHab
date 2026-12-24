@@ -541,6 +541,11 @@ body:not(.dark) .public-legal-header .logo-light,
   overflow-y: auto;
 }
 
+/* It takes focus only so that the keyboard starts inside the dialog */
+.terms-modal-card:focus {
+  outline: none;
+}
+
 .terms-modal-title {
   font-size: 1.5rem;
   font-weight: 700;

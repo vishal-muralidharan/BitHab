@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { CURRENT_TERMS_VERSION } from '../../config/legal';
 import { useOnSignOut } from '../../hooks/useOnSignOut';
+import { keepTabInside } from '../../utils/focusTrap';
 import { logError } from '../../utils/reportError';
 
 export default function TermsAgreementModal() {
-  const { currentUser, agreedToTerms, termsVersion, acceptTerms, logout } = useAuth();
+  const { currentUser, agreedToTerms, termsVersion, consentPending, acceptTerms, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [agreed, setAgreed] = useState(false);
@@ -25,7 +26,20 @@ export default function TermsAgreementModal() {
   // delete the account there
   const bypassRoutes = ['/login', '/register', '/terms', '/terms-and-conditions', '/privacy', '/settings', '/dpdp'];
   const hasCurrentConsent = agreedToTerms && termsVersion === CURRENT_TERMS_VERSION;
-  if (!currentUser || hasCurrentConsent || bypassRoutes.includes(location.pathname)) {
+  const open = Boolean(currentUser) && !consentPending && !hasCurrentConsent && !bypassRoutes.includes(location.pathname);
+
+  // The page behind stays on screen, so focus moves into the dialog and Tab stays there. Escape does not close it
+  const cardRef = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const card = cardRef.current;
+    card.focus();
+    const onKeyDown = (e) => keepTabInside(e, card);
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [open]);
+
+  if (!open) {
     return null;
   }
 
@@ -56,7 +70,7 @@ export default function TermsAgreementModal() {
 
   return (
     <div className="terms-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="terms-modal-title">
-      <div className="terms-modal-card">
+      <div className="terms-modal-card" ref={cardRef} tabIndex={-1}>
         <h2 id="terms-modal-title" className="terms-modal-title">
           <i className="fas fa-shield-alt" aria-hidden="true"></i>
           <span>Updated Terms & Privacy Policy</span>
