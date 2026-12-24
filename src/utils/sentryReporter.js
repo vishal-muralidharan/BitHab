@@ -37,7 +37,8 @@ function keepSafeFields(event) {
     },
     request: event.request && {
       url: event.request.url?.split(/[?#]/)[0],
-      headers: event.request.headers,
+      // Named here as well as in init, so the previous page address cannot go out as Referer
+      headers: { 'User-Agent': event.request.headers?.['User-Agent'] },
     },
   };
 }
