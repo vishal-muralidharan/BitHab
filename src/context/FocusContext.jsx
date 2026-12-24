@@ -5,6 +5,7 @@ import { useAuth } from './AuthContext';
 import { useOnSignOut } from '../hooks/useOnSignOut';
 import { useSerializedDocField } from '../hooks/useSerializedDocField';
 import { logError } from '../utils/reportError';
+import { formatLocalDateStr } from '../utils/date';
 
 const FocusContext = createContext();
 
@@ -132,7 +133,7 @@ export function FocusProvider({ children }) {
       deep: true,
       targetDuration: targetMinutes || 25,
       completed: durationMs >= targetMinutes * 60 * 1000,
-      date: endedAt.toISOString().split('T')[0],
+      date: formatLocalDateStr(endedAt),
       createdAt: new Date().toISOString()
     });
   }, [currentUser, getValue]);

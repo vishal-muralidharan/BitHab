@@ -3,7 +3,8 @@ import { MemoryRouter } from 'react-router-dom';
 import Analytics from '../../src/pages/Analytics';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { GoalProvider } from '../../src/context/GoalContext';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { formatLocalDateStr } from '../../src/utils/date';
 import * as firestore from 'firebase/firestore';
 
 describe('Analytics Page', () => {
@@ -12,7 +13,7 @@ describe('Analytics Page', () => {
   });
 
   it('renders analytics charts, goal progress, and session summary metrics', async () => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = formatLocalDateStr();
     const mockSessions = [
       { id: 's1', date: todayStr, duration: 45, subject: 'Math', completed: true },
       { id: 's2', date: todayStr, duration: 30, subject: 'Physics', completed: true }
@@ -110,7 +111,7 @@ describe('Analytics Page', () => {
 
     it('shows an alert with Retry, not "No data available", when the query fails, and recovers on Retry', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
-      const todayStr = new Date().toISOString().split('T')[0];
+      const todayStr = formatLocalDateStr();
       const getDocs = vi.spyOn(firestore, 'getDocs');
       getDocs.mockRejectedValueOnce(new Error('query failed'));
 
@@ -130,6 +131,39 @@ describe('Analytics Page', () => {
 
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       expect(screen.getByText('Math')).toBeInTheDocument();
+    });
+  });
+
+  describe.each([
+    ['Asia/Kolkata', 0, 30],
+    ['America/Los_Angeles', 23, 30]
+  ])('in %s at %i:%i', (zone, hour, minute) => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+    });
+
+    it('counts a session of today under today, and in the streak', async () => {
+      vi.stubEnv('TZ', zone);
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 0, 14, hour, minute)); // a Wednesday
+      vi.spyOn(firestore, 'getDocs').mockResolvedValueOnce({
+        forEach: (cb) => cb({ id: 's1', data: () => ({ date: '2026-01-14', duration: 45, subject: 'Math' }) })
+      });
+
+      const { container } = render(
+        <MemoryRouter initialEntries={['/analytics']}>
+          <AuthProvider>
+            <GoalProvider>
+              <Analytics />
+            </GoalProvider>
+          </AuthProvider>
+        </MemoryRouter>
+      );
+      await act(async () => {});
+
+      expect(container.querySelector('[data-day="Wed"] .time-label')).toHaveTextContent('45m');
+      expect(container.querySelector('#focus-streak')).toHaveTextContent('1 day');
     });
   });
 });
