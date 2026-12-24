@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
-import admin from 'firebase-admin';
+import { initializeApp, getApps, getApp, cert } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import { getFirestore } from 'firebase-admin/firestore';
 import { flushLogs, sendLog } from '../lib/sentry.js';
 
 const REQUIRED_KEYS = ['project_id', 'client_email', 'private_key'];
@@ -50,12 +52,12 @@ function readServiceAccount() {
  * Throws when the credentials are missing or invalid: there is no fallback to default credentials.
  */
 function getFirebaseAdmin() {
-  if (admin.apps.length > 0) {
-    return admin.app();
+  if (getApps().length > 0) {
+    return getApp();
   }
 
-  return admin.initializeApp({
-    credential: admin.credential.cert(readServiceAccount())
+  return initializeApp({
+    credential: cert(readServiceAccount())
   });
 }
 
@@ -115,7 +117,7 @@ async function deleteAccount(event) {
   let authTime;
   try {
     // checkRevoked = true: a token of a signed-out or revoked session is rejected
-    const decodedToken = await admin.auth().verifyIdToken(idToken, true);
+    const decodedToken = await getAuth().verifyIdToken(idToken, true);
     uid = decodedToken.uid;
     authTime = decodedToken.auth_time;
   } catch (err) {
@@ -140,7 +142,7 @@ async function deleteAccount(event) {
   // 3. Delete all Firestore data for user (root profile and subcollections)
   // This step is fatal: if the data cannot be erased, the Auth user is kept so the user can retry
   try {
-    const firestore = admin.firestore();
+    const firestore = getFirestore();
     const userDocRef = firestore.doc(`users/${uid}`);
     await firestore.recursiveDelete(userDocRef);
     logEvent('info', 'data-deleted', { user: hashUid(uid) });
@@ -156,7 +158,7 @@ async function deleteAccount(event) {
   // 4. Delete Auth user record
   // Only runs after the data was erased. A failure here is fatal: return 500 so the user retries
   try {
-    await admin.auth().deleteUser(uid);
+    await getAuth().deleteUser(uid);
     logEvent('info', 'auth-user-deleted', { user: hashUid(uid) });
   } catch (err) {
     logEvent('error', 'auth-delete-failed', { user: hashUid(uid), error: errorType(err) });

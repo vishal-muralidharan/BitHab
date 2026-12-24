@@ -10,36 +10,38 @@ const state = {
   hasRecursiveDelete: true,
 };
 
-vi.mock('firebase-admin', () => {
-  const admin = {
-    get apps() {
-      return state.apps;
-    },
-    app: () => ({}),
-    initializeApp: vi.fn(() => {
-      state.apps.push({});
-      return {};
-    }),
-    credential: { cert: vi.fn((c) => c) },
-    auth: () => ({
-      verifyIdToken: (...a) => state.verifyIdToken(...a),
-      deleteUser: (...a) => state.deleteUser(...a),
-    }),
-    firestore: () => {
-      const fs = {
-        doc: vi.fn((p) => ({ path: p, delete: (...a) => state.docDelete(...a) })),
-      };
-      if (state.hasRecursiveDelete) fs.recursiveDelete = (...a) => state.recursiveDelete(...a);
-      return fs;
-    },
-  };
-  return { default: admin };
-});
+vi.mock('firebase-admin/app', () => ({
+  getApps: () => state.apps,
+  getApp: () => ({}),
+  initializeApp: vi.fn(() => {
+    state.apps.push({});
+    return {};
+  }),
+  cert: vi.fn((c) => c),
+}));
 
 const sentry = vi.hoisted(() => ({ sendLog: vi.fn(), flushLogs: vi.fn(async () => {}) }));
 vi.mock('../../netlify/lib/sentry.js', () => sentry);
 
-const { default: adminMock } = await import('firebase-admin');
+vi.mock('firebase-admin/auth', () => ({
+  getAuth: () => ({
+    verifyIdToken: (...a) => state.verifyIdToken(...a),
+    deleteUser: (...a) => state.deleteUser(...a),
+  }),
+}));
+
+vi.mock('firebase-admin/firestore', () => ({
+  getFirestore: () => {
+    const fs = {
+      doc: vi.fn((p) => ({ path: p, delete: (...a) => state.docDelete(...a) })),
+    };
+    if (state.hasRecursiveDelete) fs.recursiveDelete = (...a) => state.recursiveDelete(...a);
+    return fs;
+  },
+}));
+
+const { initializeApp, cert } = await import('firebase-admin/app');
+const adminMock = { initializeApp, credential: { cert } };
 const { handler } = await import('../../netlify/functions/delete-account.js');
 
 const ENV_KEYS = ['FIREBASE_SERVICE_ACCOUNT', 'FIREBASE_SERVICE_ACCOUNT_KEY'];
