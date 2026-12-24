@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { exportUserData } from '../api/user';
 import { logError } from '../utils/reportError';
+import { formatLocalDateStr } from '../utils/date';
 
 export default function DPDPPage() {
   const [downloadStatus, setDownloadStatus] = useState('idle'); // 'idle' | 'loading' | 'success' | 'error'
@@ -17,7 +18,7 @@ export default function DPDPPage() {
       const blob = new Blob([jsonString], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       
-      const dateStr = new Date().toISOString().split('T')[0];
+      const dateStr = formatLocalDateStr();
       const link = document.createElement('a');
       link.href = url;
       link.download = `bithab-data-export-${dateStr}.json`;

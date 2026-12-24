@@ -14,9 +14,7 @@ export function useAuth() {
 export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [userProfile, setUserProfile] = useState(null);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
-  const [agreedToTermsAt, setAgreedToTermsAt] = useState(null);
   const [termsVersion, setTermsVersion] = useState(null);
   // True from sign-in until the stored consent is read, so that nobody is asked before it is known
   const [consentPending, setConsentPending] = useState(false);
@@ -94,9 +92,7 @@ export function AuthProvider({ children }) {
       if (user) {
         if (lastUidRef.current && lastUidRef.current !== user.uid) {
           setAccountNumber(number => number + 1);
-          setUserProfile(null);
           setAgreedToTerms(false);
-          setAgreedToTermsAt(null);
           setTermsVersion(null);
         }
         lastUidRef.current = user.uid;
@@ -115,14 +111,10 @@ export function AuthProvider({ children }) {
             // data() is undefined when the document does not exist
             const data = snapshot && typeof snapshot.data === 'function' ? snapshot.data() : undefined;
             if (data) {
-              setUserProfile(data);
               setAgreedToTerms(Boolean(data.agreed_to_terms));
-              setAgreedToTermsAt(data.agreed_to_terms_at || null);
               setTermsVersion(data.terms_version || null);
             } else {
-              setUserProfile(null);
               setAgreedToTerms(false);
-              setAgreedToTermsAt(null);
               setTermsVersion(null);
             }
           })
@@ -131,15 +123,12 @@ export function AuthProvider({ children }) {
             if (isMounted && currentUidRef.current === user.uid) {
               // Not knowing is not consent: the dialog asks
               setConsentPending(false);
-              setUserProfile(null);
               setAgreedToTerms(false);
             }
           });
       } else {
         if (isMounted) {
-          setUserProfile(null);
           setAgreedToTerms(false);
-          setAgreedToTermsAt(null);
           setTermsVersion(null);
         }
       }
@@ -154,9 +143,7 @@ export function AuthProvider({ children }) {
   const value = {
     currentUser,
     loading,
-    userProfile,
     agreedToTerms,
-    agreedToTermsAt,
     termsVersion,
     consentPending,
     login,
@@ -169,7 +156,10 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider value={value}>
-      {!loading && <Fragment key={accountNumber}>{children}</Fragment>}
+      {/* The data providers below mount only once it is known who is signed in: with no user they count as loaded and empty */}
+      {loading
+        ? <div className="auth-loading" role="status">Loading...</div>
+        : <Fragment key={accountNumber}>{children}</Fragment>}
     </AuthContext.Provider>
   );
 }

@@ -294,4 +294,33 @@ describe('NoteContext', () => {
     expect(ctx.notes).toHaveLength(0);
     expect(ctx.error).toContain('almost at the storage limit');
   });
+
+  it.each([
+    ['Asia/Kolkata', 0, 30],
+    ['America/Los_Angeles', 23, 30]
+  ])('dates a new daily note with the local day in %s', async (zone, hour, minute) => {
+    vi.stubEnv('TZ', zone);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 0, 14, hour, minute));
+    let api;
+    function Probe() {
+      const value = useNotes();
+      useEffect(() => { api = value; });
+      return null;
+    }
+    render(
+      <AuthProvider>
+        <NoteProvider>
+          <Probe />
+        </NoteProvider>
+      </AuthProvider>
+    );
+    await act(async () => {});
+
+    await act(async () => { await api.addNote(undefined, 'Late night', 'daily'); });
+
+    expect(api.notes.find(n => n.content === 'Late night').date).toBe('2026-01-14');
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
 });

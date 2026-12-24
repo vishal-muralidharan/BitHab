@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { render, screen, act, fireEvent } from '@testing-library/react';
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import * as firebaseAuth from 'firebase/auth';
 import { getDoc, setDoc, addDoc, onSnapshot } from 'firebase/firestore';
 import App from '../../src/App';
@@ -81,9 +81,17 @@ async function renderApp(path) {
 }
 
 const shown = () => JSON.stringify([
-  store.activity.activities, store.activity.focusLogs, store.goal.goals, store.note.notes,
+  store.activity.activities, store.goal.goals, store.note.notes,
   store.reminder.reminders, store.schedule.schedules, store.list.lists, store.focus.subjects
 ]);
+
+// The pages load on demand: fetch the ones these tests open before they start
+beforeAll(() => Promise.all([
+  import('../../src/pages/Dashboard'),
+  import('../../src/pages/DeepFocus'),
+  import('../../src/pages/Login'),
+  import('../../src/pages/Register')
+]));
 
 describe('changing accounts', () => {
   beforeEach(() => {
@@ -236,10 +244,10 @@ describe('changing accounts', () => {
       await act(async () => { finishA(snapshot({ agreed_to_terms: true, terms_version: 'a' })); });
 
       expect(auth.agreedToTerms).toBe(false);
-      expect(auth.userProfile.terms_version).toBe('b');
+      expect(auth.termsVersion).toBe('b');
     });
 
-    it('holds no consent or profile of the first account while the second is being read', async () => {
+    it('holds no consent of the first account while the second is being read', async () => {
       getDoc.mockReset().mockImplementation((ref) => (ref.id === 'user-a'
         ? Promise.resolve(snapshot({ agreed_to_terms: true, terms_version: 'a' }))
         : new Promise(() => {})));
@@ -248,7 +256,7 @@ describe('changing accounts', () => {
 
       await signIn(userB);
 
-      expect([auth.agreedToTerms, auth.userProfile, auth.termsVersion, auth.agreedToTermsAt]).toEqual([false, null, null, null]);
+      expect([auth.agreedToTerms, auth.termsVersion]).toEqual([false, null]);
     });
 
     it('does not mark the second account as agreed when the first one\'s accept finishes late', async () => {

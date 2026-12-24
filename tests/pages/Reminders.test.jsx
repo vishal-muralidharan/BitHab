@@ -33,7 +33,12 @@ describe('Reminders Page', () => {
       openBtn.click();
     });
 
-    expect(screen.getByText('Add New Reminder', { selector: '#datetime-modal-title' })).toBeInTheDocument();
+    const dialog = screen.getByRole('dialog', { name: 'Add New Reminder' });
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await act(async () => {
+      openBtn.click();
+    });
 
     const input = screen.getByPlaceholderText('What would you like to be reminded about?');
     fireEvent.change(input, { target: { value: 'Annual Doctor Checkup' } });
@@ -220,5 +225,33 @@ describe('Reminders Page', () => {
     expect(screen.queryByText(/Are you sure you want to delete this reminder?/i)).not.toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('Could not delete reminder. Please try again.');
     expect(screen.getByText('Water Fern')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['Asia/Kolkata', 0, 30],
+    ['America/Los_Angeles', 23, 30]
+  ])('offers the local tomorrow and today in %s', async (zone, hour, minute) => {
+    vi.stubEnv('TZ', zone);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 0, 14, hour, minute));
+    render(
+      <MemoryRouter initialEntries={['/reminders']}>
+        <AuthProvider>
+          <ReminderProvider>
+            <Reminders />
+          </ReminderProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    await act(async () => {});
+
+    fireEvent.click(screen.getByRole('button', { name: /Add New Reminder/i }));
+    const dateInput = screen.getByLabelText('Date:');
+    expect(dateInput).toHaveValue('2026-01-15');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+    expect(dateInput).toHaveValue('2026-01-14');
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
   });
 });

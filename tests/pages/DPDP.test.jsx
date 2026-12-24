@@ -28,6 +28,8 @@ describe('DPDP Page', () => {
     // Mock URL.createObjectURL and revokeObjectURL
     window.URL.createObjectURL = vi.fn(() => 'blob:mock-url');
     window.URL.revokeObjectURL = vi.fn();
+    // jsdom cannot follow a download link, so catch the click and check what it would save
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
     render(<DPDPPage />, { route: '/dpdp' });
 
@@ -37,6 +39,9 @@ describe('DPDP Page', () => {
     await waitFor(() => {
       expect(userApi.exportUserData).toHaveBeenCalled();
     });
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    expect(click.mock.contexts[0].download).toMatch(/^bithab-data-export-\d{4}-\d{2}-\d{2}\.json$/);
+    click.mockRestore();
   });
 
   it('shows the error and downloads nothing when the export fails', async () => {

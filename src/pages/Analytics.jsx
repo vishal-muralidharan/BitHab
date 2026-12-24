@@ -6,6 +6,7 @@ import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useNow } from '../hooks/useNow';
 import { logError } from '../utils/reportError';
+import { formatLocalDateStr } from '../utils/date';
 
 export default function Analytics() {
   const { currentUser } = useAuth();
@@ -70,7 +71,7 @@ export default function Analytics() {
   const weekChartData = weekDayDefs.map(def => {
     const d = new Date(monday);
     d.setDate(monday.getDate() + def.dayOffset);
-    const dateStr = d.toISOString().split('T')[0];
+    const dateStr = formatLocalDateStr(d);
 
     // Sum minutes for this date
     const daySessions = sessions.filter(s => s.date === dateStr);
@@ -106,16 +107,16 @@ export default function Analytics() {
   const uniqueDates = Array.from(new Set(sessions.map(s => s.date))).sort().reverse();
   let streak = 0;
   if (uniqueDates.length > 0) {
-    const todayStr = now.toISOString().split('T')[0];
+    const todayStr = formatLocalDateStr(now);
     const yesterday = new Date(now);
     yesterday.setDate(now.getDate() - 1);
-    const yesterdayStr = yesterday.toISOString().split('T')[0];
+    const yesterdayStr = formatLocalDateStr(yesterday);
 
     // Can only have active streak if logged today or yesterday
     if (uniqueDates.includes(todayStr) || uniqueDates.includes(yesterdayStr)) {
       let checkDate = uniqueDates.includes(todayStr) ? new Date(now) : yesterday;
       while (true) {
-        const checkStr = checkDate.toISOString().split('T')[0];
+        const checkStr = formatLocalDateStr(checkDate);
         if (uniqueDates.includes(checkStr)) {
           streak++;
           checkDate.setDate(checkDate.getDate() - 1);

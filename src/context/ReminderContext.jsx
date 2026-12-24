@@ -7,6 +7,7 @@ import { useReadStatus } from '../hooks/useReadStatus';
 import { createId } from '../utils/id';
 import { useSerializedDocField } from '../hooks/useSerializedDocField';
 import { logError } from '../utils/reportError';
+import { formatLocalDateStr } from '../utils/date';
 
 const ReminderContext = createContext();
 
@@ -16,7 +17,7 @@ export function useReminders() {
 
 function normalizeReminders(rawReminders) {
   if (!Array.isArray(rawReminders)) return [];
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = formatLocalDateStr();
   return rawReminders.map(r => ({
     ...r,
     text: r.text || '',
@@ -104,7 +105,7 @@ export function ReminderProvider({ children }) {
 
   function addReminder(text, date, time) {
     const today = new Date();
-    const defaultDate = date || today.toISOString().split('T')[0];
+    const defaultDate = date || formatLocalDateStr(today);
     const defaultTime = time || '09:00';
 
     const newReminder = {
@@ -133,15 +134,6 @@ export function ReminderProvider({ children }) {
     }));
   }
 
-  function toggleCompleted(reminderId) {
-    return commitRemindersUpdate(prev => prev.map(r => {
-      if (r.id === reminderId) {
-        return { ...r, completed: !r.completed };
-      }
-      return r;
-    }));
-  }
-
   function deleteReminder(reminderId) {
     return commitRemindersUpdate(prev => prev.filter(r => r.id !== reminderId));
   }
@@ -153,7 +145,6 @@ export function ReminderProvider({ children }) {
     addReminder: (...args) => whenReady(() => addReminder(...args)),
     editReminder: (...args) => whenReady(() => editReminder(...args)),
     deleteReminder: (...args) => whenReady(() => deleteReminder(...args)),
-    toggleCompleted: (...args) => whenReady(() => toggleCompleted(...args)),
     saveReminders: (...args) => whenReady(() => saveReminders(...args))
   };
 
