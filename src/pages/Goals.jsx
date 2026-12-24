@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useGoals } from '../context/GoalContext';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { createId } from '../utils/id';
+import Modal from '../components/common/Modal';
+import ConfirmModal from '../components/common/ConfirmModal';
 
 // A button that keeps the look of the text it replaced
 const bareButton = { background: 'none', border: 'none', padding: 0, color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer' };
@@ -315,9 +317,8 @@ export default function Goals() {
 
       {/* Edit Goal Modal */}
       {editingGoal && (
-        <div id="edit-goal-modal" className="modal">
-          <div className="modal-content">
-            <h3>Edit Goal</h3>
+        <Modal title="Edit Goal" onClose={() => setEditingGoal(null)}>
+          <div className="custom-modal-body">
             <div className="edit-form">
               <label htmlFor="edit-goal-name">Goal Name:</label>
               <input 
@@ -375,21 +376,20 @@ export default function Goals() {
               </div>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Confirmation Modal */}
-      {confirmDialog && (
-        <div id="confirmation-modal" className="modal">
-          <div className="modal-content">
-            <p id="confirmation-message">{confirmDialog.message}</p>
-            <div className="confirmation-buttons">
-              <button id="confirm-yes" className="btn-confirm" onClick={confirmDialog.onConfirm}>Yes</button>
-              <button id="confirm-no" className="btn-cancel" onClick={() => setConfirmDialog(null)}>No</button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmModal
+        isOpen={Boolean(confirmDialog)}
+        title="Confirm"
+        message={confirmDialog?.message}
+        confirmLabel="Yes"
+        cancelLabel="No"
+        onConfirm={confirmDialog?.onConfirm}
+        onCancel={() => setConfirmDialog(null)}
+        isDanger
+      />
     </>
   );
 }
