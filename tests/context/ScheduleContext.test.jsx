@@ -356,3 +356,34 @@ describe('ScheduleContext', () => {
     expect(ctx.schedules['2026-10-23'] || []).toHaveLength(0);
   });
 });
+
+describe('monthly patterns in short months, and the length limit', () => {
+  const monthly = (monthDays, extra = {}) => generatePatternDates({
+    type: 'monthly', monthDays, startDate: '2026-01-01', endDate: '2026-04-30', ...extra
+  });
+
+  it('falls on the last day of a month that lacks the chosen day', () => {
+    expect(monthly([31], { useLastDay: true })).toEqual(['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30']);
+  });
+
+  it('adds that last day once when two chosen days are missing', () => {
+    expect(monthly([30, 31], { useLastDay: true }).filter(d => d.startsWith('2026-02'))).toEqual(['2026-02-28']);
+  });
+
+  it('uses the 29th in a leap year', () => {
+    expect(generatePatternDates({
+      type: 'monthly', monthDays: [30], useLastDay: true, startDate: '2028-02-01', endDate: '2028-02-29'
+    })).toEqual(['2028-02-29']);
+  });
+
+  it('keeps skipping the month for a pattern saved without the choice', () => {
+    expect(monthly([31])).toEqual(['2026-01-31', '2026-03-31']);
+  });
+
+  it('stops 731 days after the start date', () => {
+    const dates = generatePatternDates({ type: 'interval', everyDays: 1, startDate: '2026-01-01', endDate: '2029-01-01' });
+
+    expect(dates).toHaveLength(732);
+    expect(dates.at(-1)).toBe('2028-01-02');
+  });
+});

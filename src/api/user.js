@@ -148,7 +148,10 @@ export async function exportUserData() {
     notes: {
       daily_notes: dailyNotes,
       general_notes: generalNotes,
-      legacy_notes: rootData.notes || []
+      legacy_notes: rootData.notes || [],
+      // NoteContext still reads these maps, so whatever is stored in them is exported as it is.
+      legacy_daily_notes: rootData.dailyNotes || {},
+      legacy_general_notes: rootData.generalNotes || {}
     },
     lists: rootData.lists || [],
     focus_data: rootData.focusData || {},

@@ -1,19 +1,17 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useActivities } from '../context/ActivityContext';
 import { useGoals } from '../context/GoalContext';
 import { useNotes } from '../context/NoteContext';
 import { useReminders } from '../context/ReminderContext';
 import { useSchedule } from '../context/ScheduleContext';
+import Calendar from '../components/dashboard/Calendar';
+import YearMonthPicker from '../components/dashboard/YearMonthPicker';
+import NotesCard from '../components/dashboard/NotesCard';
+import { useDailyNoteDraft } from '../hooks/useDailyNoteDraft';
 import { useNow } from '../hooks/useNow';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { formatLocalDateStr, formatOrdinalDay, formatReminderWhen } from '../utils/date';
-
-const NOTE_PLACEHOLDERS = {
-  loading: 'Loading your notes...',
-  error: 'Your notes could not be loaded. Reload the page to try again.',
-  ready: 'Write your note for this day'
-};
 
 /**
  * Returns true when an element's content vertically overflows its visible box.
@@ -60,38 +58,21 @@ export default function Dashboard() {
   const goalListRef = useRef(null);
   const remindersListRef = useRef(null);
 
-  // Year/Month/Activity modal state
   const [showYearMonthPicker, setShowYearMonthPicker] = useState(false);
-  const [pickerYear, setPickerYear] = useState(today.getFullYear());
-  const [pickerMonth, setPickerMonth] = useState(today.getMonth());
-  const [pickerActivityId, setPickerActivityId] = useState('');
+  const openYearMonthPicker = () => setShowYearMonthPicker(true);
+  const closeYearMonthPicker = useCallback(() => setShowYearMonthPicker(false), []);
 
-  const openYearMonthPicker = () => {
-    setPickerYear(currentCalendarDate.getFullYear());
-    setPickerMonth(currentCalendarDate.getMonth());
-    setPickerActivityId(selectedActivityId || '');
-    setShowYearMonthPicker(true);
-  };
-
-  const handleApplyYearMonth = () => {
-    const selectedYear = parseInt(pickerYear, 10);
-    const selectedMonth = parseInt(pickerMonth, 10);
-    const newDate = new Date(selectedYear, selectedMonth, 1);
+  const handleApplyYearMonth = (newDate, activityId) => {
     setCurrentCalendarDate(newDate);
-
-    if (pickerActivityId) {
-      setSelectedActivityId(pickerActivityId);
-    } else {
-      setSelectedActivityId(null);
-    }
-
-    setSelectedDateStr(formatLocalDateStr(new Date(selectedYear, selectedMonth, 1)));
-
+    setSelectedActivityId(activityId);
+    setSelectedDateStr(formatLocalDateStr(newDate));
     setShowYearMonthPicker(false);
   };
 
   const calendarRef = useRef(null);
   const effectiveNoteDate = selectedDateStr || todayStr;
+  const note = useDailyNoteDraft({ date: effectiveNoteDate, notes, addNote, updateNote, run });
+  const noteDraft = note.draft;
 
   // Month navigation
   const prevMonth = () => {
@@ -103,55 +84,10 @@ export default function Dashboard() {
   };
 
   const handleDateClick = async (dateStr) => {
-    if (isEditingNote && noteDraft) {
-      if (currentDailyNote) {
-        if (noteDraft !== currentDailyNote.content) {
-          updateNote(currentDailyNote.id, { content: noteDraft });
-        }
-      } else if (noteDraft.trim()) {
-        addNote(effectiveNoteDate, noteDraft.trim(), 'daily');
-      }
-      setIsEditingNote(false);
-      setTypedNote(null);
-    }
+    note.saveNow();
     // Toggle date selection: click same date to unselect, or select newly clicked date
     setSelectedDateStr(prev => prev === dateStr ? null : dateStr);
   };
-
-  // Find daily note for effectiveNoteDate (selectedDateStr or today)
-  const currentDailyNote = notes.find(n => n.type === 'daily' && n.date === effectiveNoteDate);
-  // null means no unsaved text: the box shows the saved note of the selected day.
-  const [typedNote, setTypedNote] = useState(null);
-  const noteDraft = typedNote !== null ? typedNote : (currentDailyNote ? currentDailyNote.content : '');
-  const [isEditingNote, setIsEditingNote] = useState(false);
-
-  // Keep references for auto-save on unmount/navigation
-  const noteDraftRef = useRef(noteDraft);
-  const currentDailyNoteRef = useRef(currentDailyNote);
-  const effectiveNoteDateRef = useRef(effectiveNoteDate);
-  const isEditingNoteRef = useRef(isEditingNote);
-  // The note functions change on every NoteProvider render, so the unmount effect reads them from refs
-  const addNoteRef = useRef(addNote);
-  const updateNoteRef = useRef(updateNote);
-
-  // Escape closes the month picker
-  useEffect(() => {
-    if (!showYearMonthPicker) return undefined;
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') setShowYearMonthPicker(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showYearMonthPicker]);
-
-  useEffect(() => {
-    noteDraftRef.current = noteDraft;
-    currentDailyNoteRef.current = currentDailyNote;
-    effectiveNoteDateRef.current = effectiveNoteDate;
-    isEditingNoteRef.current = isEditingNote;
-    addNoteRef.current = addNote;
-    updateNoteRef.current = updateNote;
-  }, [noteDraft, currentDailyNote, effectiveNoteDate, isEditingNote, addNote, updateNote]);
 
   // Unselect date and undo logging state when clicking outside calendar
   useEffect(() => {
@@ -183,39 +119,6 @@ export default function Dashboard() {
       document.removeEventListener('mousedown', handleOutsideClick);
     };
   }, [selectedDateStr]);
-
-  const handleNoteBlur = async () => {
-    setIsEditingNote(false);
-    setTypedNote(null);
-    const draft = noteDraft;
-    const existing = currentDailyNote;
-    if (existing) {
-      if (draft !== existing.content) {
-        await run(() => updateNote(existing.id, { content: draft }), 'Could not save the note. Please try again.');
-      }
-    } else if (draft && draft.trim()) {
-      await run(() => addNote(effectiveNoteDate, draft.trim(), 'daily'), 'Could not save the note. Please try again.');
-    }
-  };
-
-  // Auto-save pending note content if navigating or unmounting
-  useEffect(() => {
-    return () => {
-      const draft = noteDraftRef.current;
-      const existing = currentDailyNoteRef.current;
-      const dateStr = effectiveNoteDateRef.current;
-      const wasEditing = isEditingNoteRef.current;
-      if (wasEditing && draft) {
-        if (existing) {
-          if (draft !== existing.content) {
-            updateNoteRef.current(existing.id, { content: draft });
-          }
-        } else if (draft.trim()) {
-          addNoteRef.current(dateStr, draft.trim(), 'daily');
-        }
-      }
-    };
-  }, []);
 
   // Format date display
   const formatDateHeader = (ds) => {
@@ -258,202 +161,6 @@ export default function Dashboard() {
     } catch {
       return false;
     }
-  };
-
-  // Activity dots helper for a date (supports filtering by selected activity)
-  const getDotsForDate = (dateStr) => {
-    const loggedIds = new Set(logs[dateStr] || []);
-    const scheduledIds = new Set(schedules[dateStr] || []);
-    const skippedIds = new Set(skipped[dateStr] || []);
-    if (loggedIds.size === 0 && scheduledIds.size === 0) return null;
-
-    const dots = [];
-    const activitiesToConsider = selectedActivityId
-      ? activities.filter(a => a.id === selectedActivityId)
-      : activities;
-
-    activitiesToConsider.forEach(activity => {
-      if (activity.subActivities && activity.subActivities.length > 0) {
-        let anySubLogged = false;
-        activity.subActivities.forEach(sub => {
-          const color = sub.color || 'var(--accent-primary)';
-          if (loggedIds.has(sub.id)) {
-            anySubLogged = true;
-            dots.push({ color, variant: 'logged' });
-          } else if (scheduledIds.has(sub.id) && !skippedIds.has(sub.id)) {
-            dots.push({ color, variant: dateStr < todayStr ? 'missed' : 'scheduled' });
-          }
-        });
-
-        if (
-          scheduledIds.has(activity.id) &&
-          !skippedIds.has(activity.id) &&
-          !loggedIds.has(activity.id) &&
-          !anySubLogged
-        ) {
-          dots.push({
-            color: 'var(--accent-primary)',
-            variant: dateStr < todayStr ? 'missed' : 'scheduled'
-          });
-        }
-      } else if (loggedIds.has(activity.id)) {
-        dots.push({ color: 'var(--accent-primary)', variant: 'logged' });
-      } else if (scheduledIds.has(activity.id) && !skippedIds.has(activity.id)) {
-        dots.push({
-          color: 'var(--accent-primary)',
-          variant: dateStr < todayStr ? 'missed' : 'scheduled'
-        });
-      }
-    });
-
-    if (dots.length === 0) return null;
-
-    return (
-      <div className="calendar-dots">
-        {dots.slice(0, 4).map((dot, idx) => (
-          <span
-            key={idx}
-            className={`calendar-dot ${dot.variant === 'logged' ? '' : `${dot.variant}-dot`}`}
-            style={
-              dot.variant === 'logged'
-                ? { backgroundColor: dot.color }
-                : (dot.variant === 'scheduled' ? { borderColor: dot.color } : undefined)
-            }
-          ></span>
-        ))}
-      </div>
-    );
-  };
-
-  // Calendar render
-  const renderCalendar = () => {
-    const year = currentCalendarDate.getFullYear();
-    const month = currentCalendarDate.getMonth();
-    const monthName = currentCalendarDate.toLocaleString('default', { month: 'long' });
-
-    const firstDay = new Date(year, month, 1).getDay();
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const prevMonthLastDate = new Date(year, month, 0);
-    const prevMonthDays = prevMonthLastDate.getDate();
-
-    const todayStr = formatLocalDateStr();
-
-    const cells = [];
-
-    // Weekdays
-    const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    const weekdayHeaders = weekdays.map(day => (
-      <div key={`weekday-${day}`} className="weekday">{day}</div>
-    ));
-
-    const formatDayLabel = (d) => d.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-
-    // Previous month days
-    for (let i = firstDay; i > 0; i--) {
-      const day = prevMonthDays - i + 1;
-      const prevDate = new Date(year, month - 1, day);
-      const dateStr = formatLocalDateStr(prevDate);
-      cells.push(
-        <button
-          type="button"
-          key={`prev-${day}`}
-          className="calendar-day other-month"
-          aria-label={formatDayLabel(prevDate)}
-          aria-pressed={dateStr === selectedDateStr}
-          onClick={() => handleDateClick(dateStr)}
-        >
-          <span className="calendar-date-num">{day}</span>
-          {getDotsForDate(dateStr)}
-        </button>
-      );
-    }
-
-    // Current month days
-    for (let day = 1; day <= daysInMonth; day++) {
-      const dateStr = formatLocalDateStr(new Date(year, month, day));
-      const isToday = dateStr === todayStr;
-      const isSelected = selectedDateStr && dateStr === selectedDateStr;
-
-      let dayClasses = 'calendar-day';
-      if (isToday) dayClasses += ' today';
-      if (isSelected) dayClasses += ' selected';
-
-      cells.push(
-        <button
-          type="button"
-          key={`curr-${day}`}
-          className={dayClasses}
-          aria-label={formatDayLabel(new Date(year, month, day))}
-          aria-pressed={Boolean(isSelected)}
-          aria-current={isToday ? 'date' : undefined}
-          onClick={() => handleDateClick(dateStr)}
-        >
-          <span className="calendar-date-num">{day}</span>
-          {getDotsForDate(dateStr)}
-        </button>
-      );
-    }
-
-    // Next month days
-    const totalCells = 42;
-    const remainingCells = totalCells - (firstDay + daysInMonth);
-    for (let i = 1; i <= remainingCells; i++) {
-      const nextDate = new Date(year, month + 1, i);
-      const dateStr = formatLocalDateStr(nextDate);
-      cells.push(
-        <button
-          type="button"
-          key={`next-${i}`}
-          className="calendar-day other-month"
-          aria-label={formatDayLabel(nextDate)}
-          aria-pressed={dateStr === selectedDateStr}
-          onClick={() => handleDateClick(dateStr)}
-        >
-          <span className="calendar-date-num">{i}</span>
-          {getDotsForDate(dateStr)}
-        </button>
-      );
-    }
-
-    const selectedActivity = activities.find(a => a.id === selectedActivityId);
-    const currentActivityTitle = selectedActivity 
-      ? selectedActivity.name 
-      : (activities.length > 0 ? activities[0].name : 'All Activities');
-
-    return (
-      <section className="calendar-view" id="calendar-view" ref={calendarRef}>
-        <div className="calendar-header">
-          <button id="prev-month" className="calendar-nav-btn" onClick={prevMonth} aria-label="Previous month">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M10 12L6 8l4-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-            </svg>
-          </button>
-          <div 
-            className="calendar-title-container clickable" 
-            title="Click to choose other months and activities"
-            style={{ cursor: 'pointer', position: 'relative' }}
-          >
-            <h2 className="calendar-title" id="calendar-title">
-              <button type="button" className="calendar-title-btn" onClick={openYearMonthPicker} aria-haspopup="dialog">
-                {currentActivityTitle}
-              </button>
-            </h2>
-            <span className="calendar-subtitle" style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: '500' }}>
-              {monthName} {year}
-            </span>
-          </div>
-          <button id="next-month" className="calendar-nav-btn" onClick={nextMonth} aria-label="Next month">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M6 4l4 4-4 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-            </svg>
-          </button>
-        </div>
-        <div className="calendar-grid" id="calendar-grid">
-          {weekdayHeaders}
-          {cells}
-        </div>
-      </section>
-    );
   };
 
   // Activities to show
@@ -796,53 +503,17 @@ export default function Dashboard() {
         </section>
 
         {/* Notes Component */}
-        <section 
-          className={`notes-component ${selectedDateStr ? 'compact-for-logging' : ''}`}
-          onClick={(e) => {
-            if (e.target.closest('.show-all-btn, .notes-editor, textarea, button')) return;
-            navigate('/notes');
-          }}
-          style={{ cursor: 'pointer' }}
-        >
-          <div className="section-header">
-            <h2><button type="button" className="section-title-link" onClick={(e) => { e.stopPropagation(); navigate('/notes'); }}>Notes</button></h2>
-            {showNotesBtn && (
-              <button 
-                className="show-all-btn" 
-                id="notes-show-all" 
-                title="Show all notes"
-                aria-label="Show all notes"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  navigate('/notes');
-                }}
-              >
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <path d="M8 10L4 6h8l-4 4z" fill="currentColor"/>
-                </svg>
-              </button>
-            )}
-          </div>
-          <div id="notes-preview" className="notes-preview">
-            <div className="notes-date-header">
-              📝 Notes for {formatDateForNotes(effectiveNoteDate)}:
-            </div>
-            <div className="notes-editor-container home-notes-editor-container">
-              <textarea 
-                ref={notesEditorRef}
-                className="notes-editor home-notes-editor"
-                // Typing before the saved note arrives would overwrite it on blur
-                disabled={notesStatus !== 'ready'}
-                placeholder={NOTE_PLACEHOLDERS[notesStatus]}
-                value={noteDraft}
-                onFocus={() => setIsEditingNote(true)}
-                onChange={e => setTypedNote(e.target.value)}
-                onBlur={handleNoteBlur}
-                onClick={e => e.stopPropagation()}
-              />
-            </div>
-          </div>
-        </section>
+        <NotesCard
+          compact={Boolean(selectedDateStr)}
+          dateLabel={formatDateForNotes(effectiveNoteDate)}
+          showAllButton={showNotesBtn}
+          status={notesStatus}
+          editorRef={notesEditorRef}
+          draft={noteDraft}
+          onFocus={note.onFocus}
+          onChange={note.onChange}
+          onBlur={note.onBlur}
+        />
       </div>
 
       {/* Center Column: Date and Calendar */}
@@ -863,7 +534,20 @@ export default function Dashboard() {
           </div>
         </button>
 
-        {renderCalendar()}
+        <Calendar
+          date={currentCalendarDate}
+          selectedDateStr={selectedDateStr}
+          selectedActivityId={selectedActivityId}
+          calendarRef={calendarRef}
+          activities={activities}
+          schedules={schedules}
+          logs={logs}
+          skipped={skipped}
+          onSelect={handleDateClick}
+          onPrev={prevMonth}
+          onNext={nextMonth}
+          onOpenPicker={openYearMonthPicker}
+        />
       </div>
 
       {/* Right Column: Goals and Reminders */}
@@ -985,119 +669,13 @@ export default function Dashboard() {
 
       {/* Year/Month/Activity Picker Modal */}
       {showYearMonthPicker && (
-        <section 
-          id="year-month-picker-modal" 
-          className="modal"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Choose month, year and activity"
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            width: '100%',
-            height: '100%',
-            backgroundColor: 'rgba(0, 0, 0, 0.65)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 1000,
-            backdropFilter: 'blur(4px)'
-          }}
-          onClick={(e) => {
-            if (e.target.id === 'year-month-picker-modal') {
-              setShowYearMonthPicker(false);
-            }
-          }}
-        >
-          <div 
-            className="modal-content"
-            style={{
-              backgroundColor: 'var(--surface-color)',
-              color: 'var(--text-primary)',
-              borderRadius: 'var(--radius)',
-              border: '1px solid var(--border-color)',
-              boxShadow: 'var(--shadow)',
-              padding: '1.75rem',
-              maxWidth: '480px',
-              width: '90%'
-            }}
-          >
-            <h3 style={{ margin: '0 0 1.25rem 0', fontSize: '1.15rem', fontWeight: 600, textAlign: 'center' }}>
-              Select Year, Month, and Activity
-            </h3>
-            <div className="year-month-picker">
-              <div className="year-picker-section">
-                <label htmlFor="year-select">Year:</label>
-                <select 
-                  id="year-select" 
-                  className="picker-select"
-                  value={pickerYear}
-                  onChange={(e) => setPickerYear(Number(e.target.value))}
-                >
-                  {(() => {
-                    const currentY = new Date().getFullYear();
-                    const opts = [];
-                    for (let y = currentY - 5; y <= currentY + 2; y++) {
-                      opts.push(<option key={y} value={y}>{y}</option>);
-                    }
-                    return opts;
-                  })()}
-                </select>
-              </div>
-              <div className="month-picker-section">
-                <label htmlFor="month-select">Month:</label>
-                <select 
-                  id="month-select" 
-                  className="picker-select"
-                  value={pickerMonth}
-                  onChange={(e) => setPickerMonth(Number(e.target.value))}
-                >
-                  {['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'].map((name, idx) => (
-                    <option key={name} value={idx}>{name}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="activity-picker-section">
-                <label htmlFor="activity-select">Activity:</label>
-                <select 
-                  id="activity-select" 
-                  className="picker-select"
-                  value={pickerActivityId}
-                  onChange={(e) => setPickerActivityId(e.target.value)}
-                >
-                  <option value="">All Activities</option>
-                  {activities.map(act => (
-                    <option key={act.id} value={act.id}>{act.name}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <div className="modal-actions">
-              <button 
-                id="apply-year-month" 
-                className="btn-confirm header-btn year-month-apply"
-                onClick={handleApplyYearMonth}
-              >
-                Apply
-              </button>
-              <button 
-                id="cancel-year-month" 
-                className="btn-cancel header-btn"
-                onClick={() => setShowYearMonthPicker(false)}
-                style={{
-                  backgroundColor: 'var(--bg-secondary)',
-                  color: 'var(--text-primary)',
-                  border: '1px solid var(--border-color)',
-                  padding: '0.6rem 1.25rem',
-                  cursor: 'pointer'
-                }}
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </section>
+        <YearMonthPicker
+          initialDate={currentCalendarDate}
+          initialActivityId={selectedActivityId}
+          activities={activities}
+          onApply={handleApplyYearMonth}
+          onClose={closeYearMonthPicker}
+        />
       )}
     </div>
   );

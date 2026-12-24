@@ -18,6 +18,8 @@ export function AuthProvider({ children }) {
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [agreedToTermsAt, setAgreedToTermsAt] = useState(null);
   const [termsVersion, setTermsVersion] = useState(null);
+  // True from sign-in until the stored consent is read, so that nobody is asked before it is known
+  const [consentPending, setConsentPending] = useState(false);
   // Goes up when a different account signs in. Everything below is keyed on it, so it is built again
   // and no state, pending write or unsaved text of the previous account is left to save into this one.
   const [accountNumber, setAccountNumber] = useState(0);
@@ -100,6 +102,7 @@ export function AuthProvider({ children }) {
         lastUidRef.current = user.uid;
       }
       setCurrentUser(user);
+      setConsentPending(Boolean(user));
       setLoading(false);
 
       if (user) {
@@ -108,6 +111,7 @@ export function AuthProvider({ children }) {
         getDoc(userRef)
           .then((snapshot) => {
             if (!isMounted || currentUidRef.current !== user.uid) return;
+            setConsentPending(false);
             // data() is undefined when the document does not exist
             const data = snapshot && typeof snapshot.data === 'function' ? snapshot.data() : undefined;
             if (data) {
@@ -125,6 +129,8 @@ export function AuthProvider({ children }) {
           .catch((err) => {
             logError('Profile fetch error:', err);
             if (isMounted && currentUidRef.current === user.uid) {
+              // Not knowing is not consent: the dialog asks
+              setConsentPending(false);
               setUserProfile(null);
               setAgreedToTerms(false);
             }
@@ -152,6 +158,7 @@ export function AuthProvider({ children }) {
     agreedToTerms,
     agreedToTermsAt,
     termsVersion,
+    consentPending,
     login,
     signup,
     logout,
