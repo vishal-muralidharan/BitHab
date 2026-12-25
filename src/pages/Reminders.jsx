@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useReminders } from '../context/ReminderContext';
 import { useAsyncAction } from '../hooks/useAsyncAction';
-import { formatLocalDateStr, formatReminderWhen } from '../utils/date';
+import { formatLocalDateStr, formatReminderWhen, nextTimeToday } from '../utils/date';
 import { userMessageFor } from '../utils/docSize';
 import { logError } from '../utils/reportError';
 import Modal from '../components/common/Modal';
@@ -58,13 +58,7 @@ export default function Reminders() {
     const targetDate = new Date();
     targetDate.setDate(targetDate.getDate() + days);
 
-    let timeValue = '09:00';
-    if (days === 0) {
-      const now = new Date();
-      const nextHour = (now.getHours() + 1) % 24;
-      timeValue = `${nextHour.toString().padStart(2, '0')}:00`;
-    }
-
+    const timeValue = days === 0 ? nextTimeToday() : '09:00';
     const dateValue = formatLocalDateStr(targetDate);
 
     if (isEdit) {
