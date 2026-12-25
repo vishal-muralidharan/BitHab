@@ -228,5 +228,6 @@ Ideas that are not approved:
 - Focus page: a very long subject name without spaces pushes its delete button off a 320 px screen.
 - Reminders page: the calendar and clock icons in the date and time fields are hard to see in dark mode.
 - Edit Goal dialog: the button that adds a subgoal reaches past the other fields on a 320 px screen.
+- Small grey text has a contrast of about 4.1:1 on some cards in two light themes; 4.5:1 is the minimum.
 - Two notes with different text stored for one day: only one is shown (new ones can no longer be made).
 - Security headers, Firestore rules tests and tighter rules (SEC-003, TEST-002, SEC-004).
