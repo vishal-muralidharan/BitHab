@@ -42,7 +42,7 @@ These hold for every item:
 | 25 | L8 | One home for notes | L | L5 | Done | [171](https://github.com/vishal-muralidharan/BitHab/pull/171) |
 | 26 | L9 | One home for logs | M | L8 | Done | [172](https://github.com/vishal-muralidharan/BitHab/pull/172) |
 | 27 | L10 | Restore from an export file | L | L8, L9 | Done | [173](https://github.com/vishal-muralidharan/BitHab/pull/173) |
-| 28 | L11 | Tighter database rules | M | L7, L8, L9 | Done | |
+| 28 | L11 | Tighter database rules | M | L7, L8, L9 | Done | [174](https://github.com/vishal-muralidharan/BitHab/pull/174) |
 | - | L12 | Push alerts while the app is closed | L | Owner setup | Blocked | |
 | - | X7 | Legal placeholders and wrong claims | S | Owner facts | Blocked | |
 
