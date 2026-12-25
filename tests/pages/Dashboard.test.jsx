@@ -96,6 +96,25 @@ describe('Dashboard Page', () => {
     expect(screen.getByTestId('notes-page')).toBeInTheDocument();
   });
 
+  it('keeps the selected day when a reminder alert is clicked', async () => {
+    renderDashboard();
+    await act(async () => {});
+    const today = () => document.querySelector('.calendar-day.today');
+    expect(today()).toHaveAttribute('aria-pressed', 'true');
+
+    // The alerts are drawn next to the page, not in it
+    const alert = document.createElement('div');
+    alert.className = 'reminder-alerts';
+    alert.appendChild(document.createElement('button'));
+    document.body.appendChild(alert);
+    fireEvent.mouseDown(alert.firstChild);
+    expect(today()).toHaveAttribute('aria-pressed', 'true');
+
+    alert.remove();
+    fireEvent.mouseDown(document.body);
+    expect(today()).toHaveAttribute('aria-pressed', 'false');
+  });
+
   it('renders inline logging interface for today by default on load, unselects on outside click, and switches date on calendar click', async () => {
     renderDashboard();
 

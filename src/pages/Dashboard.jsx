@@ -106,6 +106,11 @@ export default function Dashboard() {
         return;
       }
 
+      // A reminder alert lies over the page and is not about the selected date
+      if (e.target.closest('.reminder-alerts')) {
+        return;
+      }
+
       // Otherwise, unselect date, undo logging state, and show all activities
       setSelectedDateStr(null);
       setInlineLoggingExpanded(false);
