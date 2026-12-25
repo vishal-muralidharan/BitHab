@@ -15,7 +15,7 @@ These hold for every item:
 
 | # | ID | Name | Size | Depends on | Status | PR |
 |---|---|---|---|---|---|---|
-| 1 | X1 | Deep Focus without fullscreen support | S | None | Done | |
+| 1 | X1 | Deep Focus without fullscreen support | S | None | Done | [146](https://github.com/vishal-muralidharan/BitHab/pull/146) |
 | 2 | X2 | Save the chosen focus subject | S | None | Not started | |
 | 3 | X3 | Notes that share a day | M | None | Not started | |
 | 4 | X4 | "Today" reminder button after 23:00 | S | None | Not started | |
