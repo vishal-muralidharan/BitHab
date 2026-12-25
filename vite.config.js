@@ -27,7 +27,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./tests/setup.js'],
     globals: true,
-    exclude: [...configDefaults.exclude, '.agents/**'],
+    // The rule tests need the Firestore emulator: `npm run test:rules`
+    exclude: [...configDefaults.exclude, '.agents/**', 'tests/rules/**'],
     coverage: {
       provider: 'v8',
       include: ['src/**'],

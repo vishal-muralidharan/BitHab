@@ -16,7 +16,8 @@ service cloud.firestore {
       allow delete: if false;
 
       // User-owned subcollections (notes, generalNotes, logs, focusSessions, etc.)
-      match /{allChildren=**} {
+      // `{document=**}` alone would match the user document too and allow its deletion, so the collection is named first
+      match /{subcollection}/{document=**} {
         allow read, write, delete: if isOwner(userId);
       }
     }

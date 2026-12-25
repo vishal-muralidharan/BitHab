@@ -9,7 +9,7 @@ These hold for every item:
 - Loading, empty and error states are shown. A failed save rolls back and shows an alert.
 - It works by keyboard, at 320 px and on desktop, in light and dark.
 - New stored fields are optional, so older data keeps working. They are listed in `docs/data-inventory.md` and covered by the export test.
-- No item needs an index, a paid service or a secret, and only L11 changes the Firestore rules. L12 is the exception, which is why it is blocked.
+- No item needs an index, a paid service or a secret, and only L7 and L11 change the Firestore rules. L12 is the exception, which is why it is blocked.
 
 ## Build order
 
@@ -38,7 +38,7 @@ These hold for every item:
 | 21 | L4 | Contrast of small grey text | S | None | Done | [167](https://github.com/vishal-muralidharan/BitHab/pull/167) |
 | 22 | L5 | Keep both notes that share a day | M | X3 | Done | [168](https://github.com/vishal-muralidharan/BitHab/pull/168) |
 | 23 | L6 | Security headers | S | None | Done | [169](https://github.com/vishal-muralidharan/BitHab/pull/169) |
-| 24 | L7 | Database rule tests | M | None | Not started | |
+| 24 | L7 | Database rule tests | M | None | Done | |
 | 25 | L8 | One home for notes | L | L5 | Not started | |
 | 26 | L9 | One home for logs | M | L8 | Not started | |
 | 27 | L10 | Restore from an export file | L | L8, L9 | Not started | |
@@ -271,9 +271,11 @@ Two entries for one day with different text are both shown, and neither is lost 
 
 ### L7. Database rule tests
 
-- [ ] The owner can read and write their data; another user and a signed-out visitor cannot.
-- [ ] Deleting the user document and using any other path are refused.
-- [ ] The tests run against the local emulator only, by their own command and in CI.
+- [x] The owner can read and write their data; another user and a signed-out visitor cannot.
+- [x] Deleting the user document and using any other path are refused.
+- [x] The tests run against the local emulator only, by their own command and in CI.
+
+The first run found that the owner could delete the user document, although the rules meant to refuse it. That rule is corrected here. The owner publishes it.
 
 ### L8. One home for notes
 

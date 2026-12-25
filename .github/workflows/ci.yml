@@ -25,6 +25,27 @@ jobs:
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
 
+  # Runs the Firestore rules in the local emulator. It never contacts a real project.
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install
+        run: npm ci
+      - name: Database rule tests
+        run: npm run test:rules
+
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15

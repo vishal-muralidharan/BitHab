@@ -167,6 +167,7 @@ structure:
   - vite.config.js
   - netlify.toml
   - firestore.rules
+  - firebase.json
   - .oxlintrc.json
   tests: tests-dir
 rules:

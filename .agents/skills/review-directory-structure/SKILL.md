@@ -2,7 +2,7 @@
 name: review-directory-structure
 description: Use this skill to place new files or move files in bithab. Describes each source layer and the root cleanliness rule.
 ---
-<!-- build-forge:generated v1 body=0bafc35ee8c036f97c1856e495107107987e06be79af9bbbc276b60210593762 -->
+<!-- build-forge:generated v1 body=0daf1d774085d296a6068e4e8d225a2c9dcd3a88d3c835d97c221836fd417dee -->
 
 <!-- Generated from .agents/project-profile.yaml by project-bootstrap. Edit the profile, then re-render. -->
 
@@ -23,7 +23,7 @@ Tests: live in a tests folder.
 
 ## Root
 
-Allowed in the repo root: `index.html`, `vite.config.js`, `netlify.toml`, `firestore.rules`, `.oxlintrc.json`. Put nothing else there.
+Allowed in the repo root: `index.html`, `vite.config.js`, `netlify.toml`, `firestore.rules`, `firebase.json`, `.oxlintrc.json`. Put nothing else there.
 
 ## Before you add a file
 
