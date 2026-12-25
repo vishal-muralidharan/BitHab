@@ -17,6 +17,8 @@ This document lists the personal and application data **BitHab** stores, field b
 | `agreed_to_terms_at` | timestamp | `users/{userId}` | `src/context/AuthContext.jsx` | `profile.agreed_to_terms_at` | Yes |
 | `terms_version` | string | `users/{userId}` | `src/context/AuthContext.jsx` | `profile.terms_version` | Yes |
 
+`system_config/feature_flags` holds no personal data: only which features are on, for everyone (`src/utils/featureFlags.js`).
+
 ## 2. User document: `users/{userId}`
 
 | Field | Type and contents | Written by | Export | Deletion |

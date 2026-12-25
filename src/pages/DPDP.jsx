@@ -5,8 +5,10 @@ import { logError } from '../utils/reportError';
 import { formatLocalDateStr } from '../utils/date';
 import { downloadFile } from '../utils/download';
 import RestoreDataModal from '../components/settings/RestoreDataModal';
+import { useFeatureFlags } from '../context/FeatureFlagContext';
 
 export default function DPDPPage() {
+  const { isEnabled } = useFeatureFlags();
   const [downloadStatus, setDownloadStatus] = useState('idle'); // 'idle' | 'loading' | 'success' | 'error'
   const [errorMessage, setErrorMessage] = useState(null);
   const [isRestoring, setIsRestoring] = useState(false);
@@ -204,10 +206,12 @@ export default function DPDPPage() {
             <span>{downloadStatus === 'loading' ? 'Exporting Data...' : 'Download My Data (.json)'}</span>
           </button>
 
-          <button type="button" className="dpdp-restore-btn" onClick={() => setIsRestoring(true)}>
-            <i className="fas fa-upload" aria-hidden="true"></i>
-            <span>Restore from a File</span>
-          </button>
+          {isEnabled('restoreData') && (
+            <button type="button" className="dpdp-restore-btn" onClick={() => setIsRestoring(true)}>
+              <i className="fas fa-upload" aria-hidden="true"></i>
+              <span>Restore from a File</span>
+            </button>
+          )}
 
           <Link to="/settings" className="dpdp-danger-link" id="dpdp-erase-data-link">
             <i className="fas fa-trash-alt" aria-hidden="true"></i>
@@ -230,7 +234,7 @@ export default function DPDPPage() {
         )}
       </section>
 
-      {isRestoring && <RestoreDataModal onClose={() => setIsRestoring(false)} />}
+      {isRestoring && isEnabled('restoreData') && <RestoreDataModal onClose={() => setIsRestoring(false)} />}
 
       {/* Section 4: Grievance Redressal */}
       <section className="settings-section" aria-labelledby="dpdp-grievance-title">

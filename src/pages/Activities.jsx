@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useActivities } from '../context/ActivityContext';
+import { useFeatureFlags } from '../context/FeatureFlagContext';
 import { useSchedule } from '../context/ScheduleContext';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { useOpenedItem } from '../hooks/useOpenedItem';
@@ -15,6 +16,7 @@ import { withoutPlans } from '../utils/schedule';
 const bareButton = { background: 'none', border: 'none', padding: 0, color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer' };
 
 export default function Activities() {
+  const { isEnabled } = useFeatureFlags();
   const [newActivityName, setNewActivityName] = useState('');
   const { 
     activities: allActivities,
@@ -189,12 +191,16 @@ export default function Activities() {
         <div className="page-header">
           <h1>Activities</h1>
           <div className="page-header-actions">
-            <button className="schedule-link-btn" onClick={() => navigate('/history')}>
-              <i className="fas fa-fire" aria-hidden="true"></i> Streaks and History
-            </button>
-            <button id="open-schedule-btn" className="schedule-link-btn" onClick={() => navigate('/schedule-activities')}>
-              <i className="fas fa-calendar-check"></i> Schedule Activities
-            </button>
+            {isEnabled('history') && (
+              <button className="schedule-link-btn" onClick={() => navigate('/history')}>
+                <i className="fas fa-fire" aria-hidden="true"></i> Streaks and History
+              </button>
+            )}
+            {isEnabled('scheduleActivities') && (
+              <button id="open-schedule-btn" className="schedule-link-btn" onClick={() => navigate('/schedule-activities')}>
+                <i className="fas fa-calendar-check"></i> Schedule Activities
+              </button>
+            )}
           </div>
         </div>
 
@@ -215,7 +221,7 @@ export default function Activities() {
 
         {restoredName && (
           <p className="restored-note" role="status">
-            &quot;{restoredName}&quot; is back, without its old schedule. <Link to="/schedule-activities">Set a new one</Link>
+            &quot;{restoredName}&quot; is back, without its old schedule. {isEnabled('scheduleActivities') && <Link to="/schedule-activities">Set a new one</Link>}
           </p>
         )}
 

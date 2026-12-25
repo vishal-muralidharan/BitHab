@@ -1,7 +1,9 @@
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useTheme } from '../../context/ThemeContext';
+import { useFeatureFlags } from '../../context/FeatureFlagContext';
 
 export default function MobileTopbar() {
+  const { isEnabled } = useFeatureFlags();
   const themeContext = useTheme();
   const isDarkMode = themeContext?.isDarkMode ?? false;
   const toggleDarkMode = themeContext?.toggleDarkMode ?? (() => {});
@@ -21,39 +23,45 @@ export default function MobileTopbar() {
       <div className="mobile-actions" style={{ marginLeft: 'auto', display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
         {isFocusPage ? (
           <>
-            <button 
-              className="theme-toggle-btn" 
-              id="mobile-analytics-toggle"
-              title="Insights" 
-              aria-label="Insights (mobile)"
-              onClick={() => navigate('/analytics')}
-            >
-              <i className="fas fa-chart-bar" aria-hidden="true"></i>
-            </button>
-            <button 
-              className="theme-toggle-btn" 
-              id="mobile-deep-work-toggle" 
-              title="Deep Focus" 
-              aria-label="Deep Focus (mobile)"
-              onClick={async () => {
-                try {
-                  if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-                    await document.documentElement.requestFullscreen();
+            {isEnabled('focusInsights') && (
+              <button 
+                className="theme-toggle-btn" 
+                id="mobile-analytics-toggle"
+                title="Insights" 
+                aria-label="Insights (mobile)"
+                onClick={() => navigate('/analytics')}
+              >
+                <i className="fas fa-chart-bar" aria-hidden="true"></i>
+              </button>
+            )}
+            {isEnabled('deepFocus') && (
+              <button 
+                className="theme-toggle-btn" 
+                id="mobile-deep-work-toggle" 
+                title="Deep Focus" 
+                aria-label="Deep Focus (mobile)"
+                onClick={async () => {
+                  try {
+                    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+                      await document.documentElement.requestFullscreen();
+                    }
+                  } catch (err) {
+                    console.warn('Fullscreen entry from Focus page was ignored or denied:', err);
                   }
-                } catch (err) {
-                  console.warn('Fullscreen entry from Focus page was ignored or denied:', err);
-                }
-                navigate('/deep-focus');
-              }}
-            >
-              <i className="fas fa-spa" aria-hidden="true"></i>
-            </button>
+                  navigate('/deep-focus');
+                }}
+              >
+                <i className="fas fa-spa" aria-hidden="true"></i>
+              </button>
+            )}
           </>
         ) : (
           <>
-            <Link to="/search" className="theme-toggle-btn" title="Search" aria-label="Search (mobile)">
-              <i className="fas fa-search" aria-hidden="true"></i>
-            </Link>
+            {isEnabled('search') && (
+              <Link to="/search" className="theme-toggle-btn" title="Search" aria-label="Search (mobile)">
+                <i className="fas fa-search" aria-hidden="true"></i>
+              </Link>
+            )}
             <Link 
               to="/settings" 
               className="theme-toggle-btn" 

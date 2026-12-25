@@ -25,12 +25,14 @@ if (!fs.existsSync(srcConfigDir)) {
 const srcFirebaseContent = `import { initializeApp } from 'firebase/app';
 import { getFirestore } from 'firebase/firestore';
 import { getAuth } from 'firebase/auth';
+import { connectLocalEmulators, localConfig } from '../utils/emulators';
 
-const firebaseConfig = ${JSON.stringify(firebaseConfig, null, 2)};
+export const firebaseConfig = localConfig(import.meta.env, ${JSON.stringify(firebaseConfig, null, 2)});
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);
 export const auth = getAuth(app);
+connectLocalEmulators(import.meta.env, auth, db);
 `;
 
 fs.writeFileSync(path.join(srcConfigDir, 'firebase.js'), srcFirebaseContent);

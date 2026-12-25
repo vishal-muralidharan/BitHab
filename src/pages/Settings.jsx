@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useFeatureFlags } from '../context/FeatureFlagContext';
 import { useTheme, THEME_STORAGE_KEY } from '../context/ThemeContext';
 import { GoogleAuthProvider, EmailAuthProvider, reauthenticateWithPopup, reauthenticateWithCredential } from 'firebase/auth';
 import { deleteUserAccount } from '../api/user';
@@ -11,6 +12,7 @@ import ChangePasswordModal from '../components/settings/ChangePasswordModal';
 import { logError } from '../utils/reportError';
 
 export default function SettingsPage() {
+  const { isEnabled } = useFeatureFlags();
   const { currentUser, logout } = useAuth();
   const themeContext = useTheme();
   const isDarkMode = themeContext?.isDarkMode ?? false;
@@ -184,7 +186,7 @@ export default function SettingsPage() {
             <span>Change name</span>
             <i className="fas fa-pen" aria-hidden="true"></i>
           </button>
-          {hasPassword && (
+          {hasPassword && isEnabled('changePassword') && (
             <button type="button" className="settings-card-link" onClick={() => setAccountDialog('password')}>
               <span>Change password</span>
               <i className="fas fa-key" aria-hidden="true"></i>
@@ -229,10 +231,12 @@ export default function SettingsPage() {
         </h2>
         
         <div className="settings-link-row">
-          <Link to="/themes" className="settings-card-link" id="settings-theme-gallery-link">
-            <span>Theme Gallery</span>
-            <i className="fas fa-arrow-right" aria-hidden="true"></i>
-          </Link>
+          {isEnabled('themes') && (
+            <Link to="/themes" className="settings-card-link" id="settings-theme-gallery-link">
+              <span>Theme Gallery</span>
+              <i className="fas fa-arrow-right" aria-hidden="true"></i>
+            </Link>
+          )}
           <button 
             type="button" 
             className="settings-card-link" 

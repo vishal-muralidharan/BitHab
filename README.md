@@ -118,6 +118,7 @@ BitHab/
 │   └── lib/            # Error reporting for the function
 ├── public/             # Static web assets and redirect rules
 ├── src/
+│   ├── admin/          # Admin area: its own sign in and the feature flags page
 │   ├── api/            # API client helpers
 │   ├── assets/         # CSS design tokens, global styles, and images
 │   ├── components/     # Reusable UI, layout and dashboard components
@@ -128,6 +129,7 @@ BitHab/
 │   ├── utils/          # Dates, ids and error reporting
 │   ├── App.jsx         # Root router component
 │   └── main.jsx        # Application entry point
+├── scripts/            # Script that gives an account the admin claim
 ├── tests/              # Vitest test suites and setup files
 ├── firebase.json       # Rules file and emulator ports for the Firebase CLI
 ├── firestore.rules     # Firestore security rules
@@ -135,6 +137,37 @@ BitHab/
 ├── netlify.toml        # Netlify deployment configuration
 ├── package.json        # Project dependencies and scripts
 └── vite.config.js      # Vite and Vitest configuration
+```
+
+## Feature flags
+
+Every feature except activities can be switched on or off for everyone, without a deploy.
+
+- **Change a flag:** open `/admin/login` and sign in with an admin account. This sign in is separate from BitHab and ends when the tab closes.
+- **Add a flag:** add 1 entry to `src/utils/featureFlags.js`, then check it where the feature is shown, with `isEnabled('yourKey')` or `<Feature flag="yourKey">`. The admin page lists it by itself. A test fails when a flag is never checked.
+- **Defaults:** when a flag was never saved, or Firestore cannot be reached, the default in that file counts.
+- **What stays:** a flag hides a feature and keeps its data. Activities, sign in, sign out, the legal pages, data export and account deletion have no flag.
+
+The flags are saved in `system_config/feature_flags`. The admin page and the Firestore rules both check the `admin` claim of the account. To give it to an account that has a password, copy the User ID from its Settings page and run the script. The first command only shows what would change:
+
+```bash
+node scripts/set-admin-claim.js USER_ID --dry-run
+```
+
+```bash
+FIREBASE_SERVICE_ACCOUNT="$(cat serviceAccount.json)" node scripts/set-admin-claim.js USER_ID
+```
+
+Never commit the service account file.
+
+To try flags without changing them for real people, start the emulators and point the app at them:
+
+```bash
+npx firebase-tools emulators:start --only auth,firestore --project demo-bithab
+```
+
+```bash
+VITE_USE_EMULATORS=true npm run dev
 ```
 
 ## Deployment

@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useFeatureFlags } from '../../context/FeatureFlagContext';
 import { logError } from '../../utils/reportError';
 
 export default function Header() {
   const { logout } = useAuth();
+  const { isEnabled } = useFeatureFlags();
   const themeContext = useTheme();
   const isDarkMode = themeContext?.isDarkMode ?? false;
   const toggleDarkMode = themeContext?.toggleDarkMode ?? (() => {});
@@ -58,67 +60,75 @@ export default function Header() {
       {!isFocusPage && (
         <nav className="header-nav">
           <NavLink to="/activities" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>Activities</NavLink>
-          <NavLink to="/goals" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>Goals</NavLink>
-          <NavLink to="/notes" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>Notes</NavLink>
-          <NavLink to="/reminders" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>Reminders</NavLink>
-          <NavLink to="/focus" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>Focus</NavLink>
-          <div ref={moreRef} className={`more-dropdown ${moreOpen ? 'open' : ''}`}>
-            <button
-              type="button"
-              ref={moreButtonRef}
-              className={`more-btn nav-item ${isMoreActive ? 'active' : ''}`}
-              aria-label="More options"
-              aria-haspopup="true"
-              aria-expanded={moreOpen}
-              aria-controls="header-more-menu"
-              onClick={() => setMoreOpen(open => !open)}
-            >
-              More
-            </button>
-            <div id="header-more-menu" className="more-dropdown-content">
-              <NavLink to="/themes" className={({ isActive }) => isActive ? 'active' : ''} onClick={() => setMoreOpen(false)}>Themes</NavLink>
-              <NavLink to="/lists" className={({ isActive }) => isActive ? 'active' : ''} onClick={() => setMoreOpen(false)}>Lists</NavLink>
+          {isEnabled('goals') && <NavLink to="/goals" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>Goals</NavLink>}
+          {isEnabled('notes') && <NavLink to="/notes" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>Notes</NavLink>}
+          {isEnabled('reminders') && <NavLink to="/reminders" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>Reminders</NavLink>}
+          {isEnabled('focus') && <NavLink to="/focus" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>Focus</NavLink>}
+          {(isEnabled('themes') || isEnabled('lists')) && (
+            <div ref={moreRef} className={`more-dropdown ${moreOpen ? 'open' : ''}`}>
+              <button
+                type="button"
+                ref={moreButtonRef}
+                className={`more-btn nav-item ${isMoreActive ? 'active' : ''}`}
+                aria-label="More options"
+                aria-haspopup="true"
+                aria-expanded={moreOpen}
+                aria-controls="header-more-menu"
+                onClick={() => setMoreOpen(open => !open)}
+              >
+                More
+              </button>
+              <div id="header-more-menu" className="more-dropdown-content">
+                {isEnabled('themes') && <NavLink to="/themes" className={({ isActive }) => isActive ? 'active' : ''} onClick={() => setMoreOpen(false)}>Themes</NavLink>}
+                {isEnabled('lists') && <NavLink to="/lists" className={({ isActive }) => isActive ? 'active' : ''} onClick={() => setMoreOpen(false)}>Lists</NavLink>}
+              </div>
             </div>
-          </div>
+          )}
         </nav>
       )}
 
       <div className="header-actions">
         {isFocusPage ? (
           <>
-            <button 
-              className="header-btn theme-toggle-btn" 
-              id="analytics-toggle"
-              title="Insights" 
-              aria-label="Insights"
-              onClick={() => navigate('/analytics')}
-            >
-              <i className="fas fa-chart-bar" aria-hidden="true"></i>
-            </button>
-            <button 
-              className="header-btn theme-toggle-btn" 
-              id="deep-work-toggle" 
-              title="Deep Focus" 
-              aria-label="Deep Focus"
-              onClick={async () => {
-                try {
-                  if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-                    await document.documentElement.requestFullscreen();
+            {isEnabled('focusInsights') && (
+              <button 
+                className="header-btn theme-toggle-btn" 
+                id="analytics-toggle"
+                title="Insights" 
+                aria-label="Insights"
+                onClick={() => navigate('/analytics')}
+              >
+                <i className="fas fa-chart-bar" aria-hidden="true"></i>
+              </button>
+            )}
+            {isEnabled('deepFocus') && (
+              <button 
+                className="header-btn theme-toggle-btn" 
+                id="deep-work-toggle" 
+                title="Deep Focus" 
+                aria-label="Deep Focus"
+                onClick={async () => {
+                  try {
+                    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+                      await document.documentElement.requestFullscreen();
+                    }
+                  } catch (err) {
+                    console.warn('Fullscreen entry from Focus page was ignored or denied:', err);
                   }
-                } catch (err) {
-                  console.warn('Fullscreen entry from Focus page was ignored or denied:', err);
-                }
-                navigate('/deep-focus');
-              }}
-            >
-              <i className="fas fa-spa" aria-hidden="true"></i>
-            </button>
+                  navigate('/deep-focus');
+                }}
+              >
+                <i className="fas fa-spa" aria-hidden="true"></i>
+              </button>
+            )}
           </>
         ) : (
           <>
-            <Link to="/search" className="header-btn theme-toggle-btn" title="Search" aria-label="Search">
-              <i className="fas fa-search" aria-hidden="true"></i>
-            </Link>
+            {isEnabled('search') && (
+              <Link to="/search" className="header-btn theme-toggle-btn" title="Search" aria-label="Search">
+                <i className="fas fa-search" aria-hidden="true"></i>
+              </Link>
+            )}
             <Link 
               to="/settings" 
               className="header-btn theme-toggle-btn" 
