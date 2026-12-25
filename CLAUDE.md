@@ -25,7 +25,7 @@ Single-page React app on Firebase (Auth + Firestore) with one Netlify function f
 - `netlify/functions/delete-account.js` verifies the ID token, then recursive-deletes `users/{uid}` and the Auth user
 - `config/generate-firebase-config.js` build script (writes the two Firebase config files, then runs `npx vite build`)
 - `tests/` Vitest suites mirroring `src/` (`components`, `context`, `pages`), plus `setup.js` and `utils/test-utils.jsx`. `rules/` tests `firestore.rules` and has its own config
-- `firestore.rules` owner-only access under `/users/{uid}/**`, everything else denied
+- `firestore.rules` owner-only access under `/users/{uid}/**`, everything else denied. It names the sub-collections that can be written and checks the type of each known root field, so a new one of either goes in there too
 - `docs/data-inventory.md` every stored field; keep it in step with the data layer
 - `.agents/` agent pipeline: skills, `project-profile.yaml`, handoff kit. `AGENTS.md` is generated from the profile
 

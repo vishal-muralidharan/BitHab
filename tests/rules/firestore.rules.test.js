@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc } from 'firebase/firestore';
+import { collection, collectionGroup, deleteDoc, deleteField, doc, getDoc, getDocs, runTransaction, serverTimestamp, setDoc } from 'firebase/firestore';
 
 const OWNER = 'owner-uid';
 const HOME = `users/${OWNER}`;
@@ -18,6 +18,29 @@ const SUB_DOCUMENTS = {
   }
 };
 const PLACES = Object.entries(SUB_DOCUMENTS);
+
+// Every field of the user document as the app writes it, and a value of another type
+const FIELDS = {
+  activities: [[{ id: 'a' }], {}],
+  goals: [[{ id: 'g' }], 'x'],
+  reminders: [[], {}],
+  lists: [[], null],
+  notes: [[{ id: 'n' }], { [DAY]: 'text' }],
+  focusLogs: [[], 5],
+  schedules: [{ [DAY]: ['a'] }, []],
+  logs: [{ [DAY]: ['a'] }, []],
+  scheduleSkipped: [{}, 'x'],
+  schedulePatterns: [{ a: { type: 'weekly' } }, []],
+  focusData: [{ subjects: [], tasks: [], completedTasks: {}, targetDuration: 25 }, []],
+  themePreferences: [{ currentTheme: 'cherry', isDarkMode: true, lastUpdated: 1 }, 'cherry'],
+  notesMigratedAt: [1, 'yes'],
+  logsMigratedAt: [1, true],
+  lastUpdated: [1.5, '1'],
+  lastUpdatedBy: ['restore', 5],
+  terms_version: ['2026-12-24', 5],
+  agreed_to_terms: [true, 'yes'],
+  agreed_to_terms_at: [serverTimestamp(), 'now']
+};
 
 let env;
 let owner;
@@ -66,6 +89,53 @@ describe('the owner', () => {
     await assertSucceeds(setDoc(doc(owner, path), data, { merge: true }));
     await assertSucceeds(setDoc(doc(owner, `${path}-new`), data));
     await assertSucceeds(deleteDoc(doc(owner, path)));
+  });
+});
+
+describe('the fields of the user document', () => {
+  it.each(Object.entries(FIELDS))('takes %s only in its own type', async (field, [right, wrong]) => {
+    await assertSucceeds(setDoc(doc(owner, HOME), { [field]: right }, { merge: true }));
+    await assertFails(setDoc(doc(owner, HOME), { [field]: wrong }, { merge: true }));
+
+    const newcomer = env.authenticatedContext('newcomer').firestore();
+    await assertFails(setDoc(doc(newcomer, 'users/newcomer'), { [field]: wrong }));
+    await assertSucceeds(setDoc(doc(newcomer, 'users/newcomer'), { [field]: right }));
+  });
+
+  it('takes all of them in one write, also in a transaction', async () => {
+    const all = Object.fromEntries(Object.entries(FIELDS).map(([field, [right]]) => [field, right]));
+    await assertSucceeds(setDoc(doc(owner, HOME), all, { merge: true }));
+    await assertSucceeds(runTransaction(owner, async (transaction) => {
+      await transaction.get(doc(owner, HOME));
+      transaction.set(doc(owner, HOME), { ...all, lastUpdated: 2 }, { merge: true });
+    }));
+  });
+
+  it('still saves an older document that has fields of another shape', async () => {
+    const older = Object.fromEntries(Object.entries(FIELDS).map(([field, [, wrong]]) => [field, wrong]));
+    await env.withSecurityRulesDisabled(context => setDoc(doc(context.firestore(), HOME), { ...older, dailyNotes: { [DAY]: 'text' }, theme: 'old' }));
+
+    await assertSucceeds(setDoc(doc(owner, HOME), { goals: [{ id: 'g' }] }, { merge: true }));
+    // The app turns the old shape into the new one
+    await assertSucceeds(setDoc(doc(owner, HOME), { notes: [{ id: 'n' }], notesMigratedAt: 1 }, { merge: true }));
+    await assertFails(setDoc(doc(owner, HOME), { logs: 'x' }, { merge: true }));
+  });
+
+  it('lets a field go, and lets through one it does not know', async () => {
+    await assertSucceeds(setDoc(doc(owner, HOME), { goals: deleteField() }, { merge: true }));
+    await assertSucceeds(setDoc(doc(owner, HOME), { somethingNew: 1 }, { merge: true }));
+  });
+});
+
+describe('sub-collections the app does not use', () => {
+  it.each([`${HOME}/files/one`, `${HOME}/notes/${DAY}/deeper/one`])('are closed for writing: %s', async (path) => {
+    await env.withSecurityRulesDisabled(context => setDoc(doc(context.firestore(), path), { a: 1 }));
+    await assertFails(setDoc(doc(owner, path), { a: 2 }));
+    await assertFails(setDoc(doc(owner, `${path}-new`), { a: 1 }));
+    await assertFails(deleteDoc(doc(owner, path)));
+    // What is there stays readable for its owner
+    await assertSucceeds(getDoc(doc(owner, path)));
+    await assertFails(getDoc(doc(stranger, path)));
   });
 });
 
