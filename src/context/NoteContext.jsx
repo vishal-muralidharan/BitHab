@@ -41,17 +41,36 @@ const noteKey = (n) => (n.type === 'daily' && n.date ? `daily_${n.date}` : n.id)
 
 const hasText = (n) => Boolean(n.content && n.content.trim());
 
-// A day can be stored twice. The entry with text stands for it, so that a blank one never hides it.
+// The same text gives the same id, so two devices that keep the same second note make one note, not two
+function textId(text) {
+  let hash = 5381;
+  for (let i = 0; i < text.length; i++) hash = ((hash * 33) ^ text.charCodeAt(i)) >>> 0;
+  return `${hash.toString(36)}${text.length.toString(36)}`;
+}
+
+/**
+ * One entry per key. A day can be stored twice: the last entry with text stands for it, so that a blank one never
+ * hides it, and any other text is kept as a general note. It is stored that way with the next save.
+ */
 function collapseDays(list) {
-  const map = new Map();
-  list.forEach(n => {
-    const key = noteKey(n);
-    const other = map.get(key);
-    const winner = other && hasText(other) && !hasText(n) ? other : n;
-    const favorite = Boolean(n.favorite || other?.favorite);
-    map.set(key, { ...winner, favorite, isFavorite: favorite });
+  const groups = new Map();
+  list.forEach(n => groups.set(noteKey(n), [...(groups.get(noteKey(n)) || []), n]));
+
+  return Array.from(groups.values()).flatMap(entries => {
+    const last = entries[entries.length - 1];
+    const winner = entries.findLast(hasText) || last;
+    const text = winner.content.trim();
+    const isOther = n => n.type === 'daily' && hasText(n) && n.content.trim() !== text;
+    const favorite = entries.some(n => n.favorite && !isOther(n));
+    const others = new Map(entries.filter(isOther).map(n => [n.content.trim(), {
+      ...n,
+      id: `day_${n.date}_${textId(n.content.trim())}`,
+      type: 'general',
+      title: `${n.date} (another note)`,
+      date: null
+    }]));
+    return [{ ...winner, favorite, isFavorite: favorite }, ...others.values()];
   });
-  return Array.from(map.values());
 }
 
 function extractNotes(rawNotes) {
