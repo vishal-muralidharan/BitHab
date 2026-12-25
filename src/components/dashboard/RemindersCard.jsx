@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { formatReminderWhen } from '../../utils/date';
 
 export default function RemindersCard({
-  reminders,
+  reminders: allReminders,
   loading: remindersLoading,
   now,
   isMobileViewport,
@@ -12,6 +12,7 @@ export default function RemindersCard({
   listRef: remindersListRef
 }) {
   const navigate = useNavigate();
+  const reminders = allReminders.filter(r => !r.completed);
 
   const isReminderExpired = (dateStr, timeStr) => {
     try {

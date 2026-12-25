@@ -422,7 +422,8 @@
 }
 
 .date-section,
-.time-section {
+.time-section,
+.repeat-section {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
@@ -430,7 +431,8 @@
 }
 
 .date-section label,
-.time-section label {
+.time-section label,
+.repeat-section label {
     font-weight: 500;
     color: var(--text-primary);
 }
@@ -604,6 +606,48 @@
     transition: all var(--transition);
     border-left: 4px solid var(--success-color, #22c55e); /* Green for upcoming reminders */
     box-shadow: var(--shadow);
+}
+
+.reminder-check {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin-left: -0.75rem;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    color: var(--text-secondary);
+    font-size: 1.25rem;
+    cursor: pointer;
+}
+
+.reminder-check:hover {
+    color: var(--accent-primary);
+}
+
+.reminder-item.done {
+    border-left-color: var(--border-color);
+}
+
+.reminder-item.done .reminder-text {
+    text-decoration: line-through;
+}
+
+.done-reminders h2 {
+    margin-top: 1.5rem;
+    padding: 0;
+    text-align: left;
+    font-size: 1.1rem;
+}
+
+.reminder-done-message {
+    margin: 0 0 0.5rem;
+    min-height: 1.5em;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
 }
 
 .reminder-item.expired {

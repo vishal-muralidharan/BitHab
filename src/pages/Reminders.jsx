@@ -6,9 +6,13 @@ import { userMessageFor } from '../utils/docSize';
 import { logError } from '../utils/reportError';
 import Modal from '../components/common/Modal';
 import ConfirmModal from '../components/common/ConfirmModal';
+import RepeatField from '../components/schedule/RepeatField';
+import { nextReminderDate, REPEATS } from '../utils/reminders';
 
 export default function Reminders() {
-  const { reminders, loading, addReminder, editReminder, deleteReminder } = useReminders();
+  const {
+    reminders, loading, addReminder, editReminder, deleteReminder, completeReminder, reopenReminder
+  } = useReminders();
   const { run, error: actionError, clearError } = useAsyncAction();
 
   // Add Modal State
@@ -21,6 +25,7 @@ export default function Reminders() {
   });
   const [time, setTime] = useState('09:00');
   const [quickDay, setQuickDay] = useState(1);
+  const [repeat, setRepeat] = useState('');
   const [validationError, setValidationError] = useState(null);
 
   // Edit Modal State
@@ -29,10 +34,12 @@ export default function Reminders() {
   const [editDate, setEditDate] = useState('');
   const [editTime, setEditTime] = useState('');
   const [editQuickDay, setEditQuickDay] = useState(null);
+  const [editRepeat, setEditRepeat] = useState('');
   const [editValidationError, setEditValidationError] = useState(null);
 
   // Confirmation Modal State
   const [confirmDialog, setConfirmDialog] = useState(null);
+  const [doneMessage, setDoneMessage] = useState('');
 
   const isReminderActive = (dateStr, timeStr) => {
     try {
@@ -49,6 +56,7 @@ export default function Reminders() {
     setDate(formatLocalDateStr(tomorrow));
     setTime('09:00');
     setQuickDay(1);
+    setRepeat('');
     setText('');
     setValidationError(null);
     setShowAddModal(true);
@@ -93,7 +101,7 @@ export default function Reminders() {
     }
 
     try {
-      await addReminder(text.trim(), date, time);
+      await addReminder(text.trim(), date, time, repeat);
       setShowAddModal(false);
       setText('');
       setValidationError(null);
@@ -109,6 +117,7 @@ export default function Reminders() {
     setEditDate(reminder.date);
     setEditTime(reminder.time || '09:00');
     setEditQuickDay(null);
+    setEditRepeat(reminder.repeat?.type || '');
     setEditValidationError(null);
   };
 
@@ -135,13 +144,25 @@ export default function Reminders() {
     }
 
     try {
-      await editReminder(editingReminder.id, editText.trim(), editDate, editTime);
+      await editReminder(editingReminder.id, editText.trim(), editDate, editTime, editRepeat);
       setEditingReminder(null);
       setEditValidationError(null);
     } catch (error) {
       logError("Failed to edit reminder:", error);
       setEditValidationError(userMessageFor(error, 'Failed to save changes. Please try again.'));
     }
+  };
+
+  const handleComplete = async (reminder) => {
+    const next = reminder.repeat && formatReminderWhen(nextReminderDate(reminder), reminder.time);
+    setDoneMessage('');
+    const saved = await run(() => completeReminder(reminder), 'Could not update the reminder. Please try again.');
+    if (saved) setDoneMessage(next ? `"${reminder.text}" is done. Next: ${next}` : `"${reminder.text}" is done.`);
+  };
+
+  const handleReopen = (reminder) => {
+    setDoneMessage('');
+    return run(() => reopenReminder(reminder.id), 'Could not update the reminder. Please try again.');
   };
 
   const requestDelete = (reminder) => {
@@ -160,6 +181,38 @@ export default function Reminders() {
     const dateTimeB = new Date(`${b.date}T${b.time}`);
     return dateTimeA - dateTimeB;
   });
+  const openReminders = sortedReminders.filter(r => !r.completed);
+  const doneReminders = sortedReminders.filter(r => r.completed).reverse();
+
+  const renderReminder = (reminder) => {
+    const { id, text: name, date: day, time: at, completed, repeat: repeats } = reminder;
+    return (
+      <li key={id} className={`reminder-item ${completed ? 'done' : !isReminderActive(day, at) ? 'expired' : ''}`} data-id={id}>
+        <button
+          type="button"
+          className="reminder-check"
+          aria-label={completed ? `Mark not done: ${name}` : `Mark done: ${name}`}
+          onClick={() => (completed ? handleReopen(reminder) : handleComplete(reminder))}
+        >
+          <i className={completed ? 'fas fa-check-circle' : 'far fa-circle'} aria-hidden="true"></i>
+        </button>
+        <div className="reminder-content">
+          <span className="reminder-text">{name}</span>
+          <span className="reminder-datetime">
+            {formatReminderWhen(day, at)}{repeats && ` · ${REPEATS[repeats.type].label}`}
+          </span>
+        </div>
+        <div className="reminder-actions">
+          <button className="edit-btn" aria-label="Edit reminder" onClick={() => openEditModal(reminder)}>
+            <i className="fas fa-pen" aria-hidden="true"></i>
+          </button>
+          <button className="delete-btn" aria-label="Delete reminder" onClick={() => requestDelete(reminder)}>
+            <i className="fas fa-trash" aria-hidden="true"></i>
+          </button>
+        </div>
+      </li>
+    );
+  };
 
   return (
     <>
@@ -196,47 +249,26 @@ export default function Reminders() {
           </button>
         </div>
 
+        <p className="reminder-done-message" role="status">{doneMessage}</p>
+
         <ul id="reminder-list" className="reminder-list">
           {loading ? (
             <li style={{ padding: '1rem', textAlign: 'center', opacity: 0.7 }}>Loading reminders...</li>
           ) : sortedReminders.length === 0 ? (
             <p style={{ padding: '0 1rem', opacity: 0.7 }}>No reminders set. Add one to get started.</p>
+          ) : openReminders.length === 0 ? (
+            <p style={{ padding: '0 1rem', opacity: 0.7 }}>No open reminders.</p>
           ) : (
-            sortedReminders.map(reminder => {
-              const active = isReminderActive(reminder.date, reminder.time);
-              const formattedDateTime = formatReminderWhen(reminder.date, reminder.time);
-
-              return (
-                <li 
-                  key={reminder.id} 
-                  className={`reminder-item ${!active ? 'expired' : ''}`}
-                  data-id={reminder.id}
-                >
-                  <div className="reminder-content">
-                    <span className="reminder-text">{reminder.text}</span>
-                    <span className="reminder-datetime">{formattedDateTime}</span>
-                  </div>
-                  <div className="reminder-actions">
-                    <button 
-                      className="edit-btn" 
-                      aria-label="Edit reminder"
-                      onClick={() => openEditModal(reminder)}
-                    >
-                      <i className="fas fa-pen" aria-hidden="true"></i>
-                    </button>
-                    <button 
-                      className="delete-btn" 
-                      aria-label="Delete reminder"
-                      onClick={() => requestDelete(reminder)}
-                    >
-                      <i className="fas fa-trash" aria-hidden="true"></i>
-                    </button>
-                  </div>
-                </li>
-              );
-            })
+            openReminders.map(renderReminder)
           )}
         </ul>
+
+        {doneReminders.length > 0 && (
+          <section className="done-reminders" aria-labelledby="done-title">
+            <h2 id="done-title">Done ({doneReminders.length})</h2>
+            <ul className="reminder-list">{doneReminders.map(renderReminder)}</ul>
+          </section>
+        )}
       </div>
 
       {/* DateTime Picker Modal (Add Reminder) */}
@@ -296,6 +328,7 @@ export default function Reminders() {
                   }}
                 />
               </div>
+              <RepeatField id="picker-repeat" value={repeat} onChange={setRepeat} />
               <div className="quick-date-buttons">
                 <button 
                   type="button" 
@@ -397,6 +430,7 @@ export default function Reminders() {
                   }}
                 />
               </div>
+              <RepeatField id="edit-picker-repeat" value={editRepeat} onChange={setEditRepeat} />
               <div className="quick-date-buttons">
                 <button 
                   type="button" 
