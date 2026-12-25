@@ -32,7 +32,7 @@ These hold for every item:
 | 15 | F10 | Manage your account | S | None | Done | [160](https://github.com/vishal-muralidharan/BitHab/pull/160) |
 | 16 | F9 | Goal target dates | S | None | Done | [161](https://github.com/vishal-muralidharan/BitHab/pull/161) |
 | 17 | F8 | Search | M | X3, F4, F5 | Done | [162](https://github.com/vishal-muralidharan/BitHab/pull/162) |
-| 18 | L1 | Long names on the Focus page | S | None | Done | |
+| 18 | L1 | Long names on the Focus page | S | None | Done | [164](https://github.com/vishal-muralidharan/BitHab/pull/164) |
 | 19 | L2 | Date and time icons in dark mode | S | None | Not started | |
 | 20 | L3 | Edit Goal at 320 px | S | None | Not started | |
 | 21 | L4 | Contrast of small grey text | S | None | Not started | |
