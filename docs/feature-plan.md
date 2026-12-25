@@ -17,7 +17,7 @@ These hold for every item:
 |---|---|---|---|---|---|---|
 | 1 | X1 | Deep Focus without fullscreen support | S | None | Done | [146](https://github.com/vishal-muralidharan/BitHab/pull/146) |
 | 2 | X2 | Save the chosen focus subject | S | None | Done | [147](https://github.com/vishal-muralidharan/BitHab/pull/147) |
-| 3 | X3 | Notes that share a day | M | None | Not started | |
+| 3 | X3 | Notes that share a day | M | None | Done | |
 | 4 | X4 | "Today" reminder button after 23:00 | S | None | Not started | |
 | 5 | X5 | Count logs on unscheduled days | S | None | Not started | |
 | 6 | X6 | Keyboard focus in the schedule and list dialogs | S | None | Not started | |
@@ -50,10 +50,10 @@ These hold for every item:
 
 ### X3. Notes that share a day
 
-- [ ] "New Note" on a day that already has a note opens that note and stores nothing.
-- [ ] Moving a note to a day that has a note is refused with a message, and nothing is changed.
-- [ ] Clearing the text of a note, or taking its star away, reaches another open device.
-- [ ] A blank note stored earlier for the same day never hides one with text.
+- [x] "New Note" on a day that already has a note opens that note and stores nothing.
+- [x] Moving a note to a day that has a note is refused with a message, and nothing is changed.
+- [x] Clearing the text of a note, or taking its star away, reaches another open device.
+- [x] A blank note stored earlier for the same day never hides one with text.
 
 ### X4. "Today" reminder button after 23:00
 
@@ -225,4 +225,6 @@ Ideas that are not approved:
 - Push alerts while the app is closed. Needs a scheduled server, stored device tokens and secrets.
 - Restore from an export file.
 - One home for notes and for logs (DB-001 and DB-002 in `docs/audit/AUDIT_TASKS.md`).
+- Focus page: a very long subject name without spaces pushes its delete button off a 320 px screen.
+- Two notes with different text stored for one day: only one is shown (new ones can no longer be made).
 - Security headers, Firestore rules tests and tighter rules (SEC-003, TEST-002, SEC-004).

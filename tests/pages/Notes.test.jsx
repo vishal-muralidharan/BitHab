@@ -1,4 +1,4 @@
-import { render, screen, act, fireEvent } from '@testing-library/react';
+import { render, screen, act, fireEvent, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Notes from '../../src/pages/Notes';
 import { NoteProvider } from '../../src/context/NoteContext';
@@ -154,6 +154,91 @@ describe('Notes Page', () => {
     expect(screen.getByText('Sep 26, 2025')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Toggle favorite' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete note' })).toBeInTheDocument();
+  });
+
+  describe('with stored daily notes', () => {
+    const daily = (date, content, more) => ({ id: `n_${date}`, type: 'daily', title: date, date, content, favorite: false, ...more });
+    const noteWrites = () => firestore.setDoc.mock.calls.filter(([, data]) => Array.isArray(data?.notes));
+
+    async function renderWith(notes) {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(2026, 0, 20, 10, 0));
+      firestore.getDoc
+        .mockResolvedValueOnce({ exists: () => true, data: () => ({ agreed_to_terms: true }) })
+        .mockResolvedValueOnce({ exists: () => true, data: () => ({ notes }) });
+      render(
+        <MemoryRouter initialEntries={['/notes']}>
+          <AuthProvider>
+            <NoteProvider>
+              <Notes />
+            </NoteProvider>
+          </AuthProvider>
+        </MemoryRouter>
+      );
+      await act(async () => {});
+      firestore.setDoc.mockClear();
+    }
+
+    it('opens the note of today instead of storing a second one, also when the filter hides it', async () => {
+      await renderWith([daily('2026-01-19', 'Yesterday', { favorite: true }), daily('2026-01-20', 'Today')]);
+      fireEvent.click(screen.getByRole('button', { name: 'Favorites' }));
+      expect(screen.queryByDisplayValue('Today')).not.toBeInTheDocument();
+
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: /New Note/ })); });
+
+      expect(screen.getByDisplayValue('Today')).toHaveFocus();
+      expect(screen.getAllByLabelText('Note date')).toHaveLength(2);
+      expect(firestore.setDoc).not.toHaveBeenCalled();
+    });
+
+    it('says so when a note is moved to a day that has one, and keeps its date', async () => {
+      await renderWith([daily('2026-01-19', 'Yesterday'), daily('2026-01-20', 'Today')]);
+      const input = screen.getAllByLabelText('Note date')[0];
+
+      fireEvent.change(input, { target: { value: '2026-01-20' } });
+      await act(async () => { fireEvent.blur(input); });
+
+      expect(screen.getByRole('alert')).toHaveTextContent('That day already has a note, so this one was not moved.');
+      expect(screen.getAllByLabelText('Note date').map(el => el.value)).toEqual(['2026-01-19', '2026-01-20']);
+      expect(firestore.setDoc).not.toHaveBeenCalled();
+    });
+
+    it('can type a date that passes through a taken day, and saves only the last one', async () => {
+      await renderWith([daily('2026-01-01', 'New year'), daily('2026-01-20', 'Today')]);
+      const input = screen.getAllByLabelText('Note date')[1];
+
+      // Chrome reports an empty date after a leading zero; the box must not jump back meanwhile
+      fireEvent.change(input, { target: { value: '' } });
+      expect(input.value).toBe('');
+      fireEvent.change(input, { target: { value: '2026-01-01' } });
+      act(() => { vi.advanceTimersByTime(300); });
+      fireEvent.change(input, { target: { value: '2026-01-15' } });
+      await act(async () => { vi.advanceTimersByTime(800); });
+
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(noteWrites()).toHaveLength(1);
+      expect(noteWrites()[0][1].notes.map(n => n.date)).toEqual(['2026-01-01', '2026-01-15']);
+    });
+
+    it('ignores an emptied date', async () => {
+      await renderWith([daily('2026-01-19', 'Yesterday')]);
+      const input = screen.getByLabelText('Note date');
+
+      fireEvent.change(input, { target: { value: '' } });
+      await act(async () => { fireEvent.blur(input); vi.advanceTimersByTime(800); });
+
+      expect(firestore.setDoc).not.toHaveBeenCalled();
+      expect(input.value).toBe('2026-01-19');
+    });
+
+    it('saves a pending date when the page is left', async () => {
+      await renderWith([daily('2026-01-19', 'Yesterday')]);
+      fireEvent.change(screen.getByLabelText('Note date'), { target: { value: '2026-01-10' } });
+
+      await act(async () => { cleanup(); });
+
+      expect(noteWrites()[0][1].notes[0].date).toBe('2026-01-10');
+    });
   });
 
   it('debounces saves for 800ms, preserves trailing spaces, and keeps text when setDoc never resolves', async () => {

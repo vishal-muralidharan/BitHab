@@ -102,15 +102,22 @@ describe('notes that are moved or deleted stay that way', () => {
     expect(shown()).toEqual([]);
   });
 
-  // Two notes on one day collapse into one on reload, so the old copy may be the only one left
-  it('keeps the old copy when the new date already has a note', async () => {
+  // Two notes on one day would collapse into one on reload
+  it('refuses a move to a day that has a note, and changes nothing', async () => {
     seed('2025-01-02', 'first');
     seed('2025-01-05', 'second');
     await open();
+    firestore.setDoc.mockClear();
 
-    await change(() => api().updateNote(idOf('2025-01-02'), { date: '2025-01-05' }));
+    await change(() => expect(api().updateNote(idOf('2025-01-02'), { date: '2025-01-05' }))
+      .rejects.toMatchObject({ code: 'day-taken' }));
 
+    expect(firestore.setDoc).not.toHaveBeenCalled();
+    expect(firestore.deleteDoc).not.toHaveBeenCalled();
     expect(stored()).toEqual(['notes/2025-01-02', 'notes/2025-01-05']);
+    expect(shown()).toEqual(['2025-01-02:first', '2025-01-05:second']);
+    await reload();
+    expect(shown()).toEqual(['2025-01-02:first', '2025-01-05:second']);
   });
 
   it('keeps the old copy when the date is cleared', async () => {
