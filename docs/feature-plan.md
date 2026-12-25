@@ -40,7 +40,7 @@ These hold for every item:
 | 23 | L6 | Security headers | S | None | Done | [169](https://github.com/vishal-muralidharan/BitHab/pull/169) |
 | 24 | L7 | Database rule tests | M | None | Done | [170](https://github.com/vishal-muralidharan/BitHab/pull/170) |
 | 25 | L8 | One home for notes | L | L5 | Done | [171](https://github.com/vishal-muralidharan/BitHab/pull/171) |
-| 26 | L9 | One home for logs | M | L8 | Not started | |
+| 26 | L9 | One home for logs | M | L8 | Done | |
 | 27 | L10 | Restore from an export file | L | L8, L9 | Not started | |
 | 28 | L11 | Tighter database rules | M | L7, L8, L9 | Not started | |
 | - | L12 | Push alerts while the app is closed | L | Owner setup | Blocked | |
@@ -293,9 +293,11 @@ The audit (DB-001) planned the opposite, the sub-collections as the home. The us
 
 The same for logs, in the `logs` field of the user document. New field: `logsMigratedAt`.
 
-- [ ] Logs that exist only in the sub-collection are copied first, from a complete server read.
-- [ ] Clearing every log does not bring old ones back.
-- [ ] No old copy is deleted.
+- [x] Logs that exist only in the sub-collection are copied first, from a complete server read.
+- [x] Clearing every log does not bring old ones back.
+- [x] No old copy is deleted.
+
+The copies are used only when the user document holds no logs, as before. A day that is in a copy but not in the logs may have been cleared on purpose, so it is not added.
 
 ### L10. Restore from an export file
 

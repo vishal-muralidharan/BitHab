@@ -28,7 +28,8 @@ This document lists the personal and application data **BitHab** stores, field b
 | `reminders` | array: `id`, `text`, `date` (`YYYY-MM-DD`), `time` (`HH:mm`), `completed`, `createdAt`, and for a repeating one `repeat`: `type` (`daily`, `weekly`, `monthly`) and `monthDay` (1 to 31, monthly only) | `src/context/ReminderContext.jsx` | `reminders` | Yes |
 | `lists` | array: `id`, `title`, `type` (`checklist`, `todo`, `numbered`, `bulleted`), `createdAt`, `items` (`id`, `text`, `completed`) | `src/context/ListContext.jsx` | `lists` | Yes |
 | `schedules` | map of date to activity and sub-activity ids | `src/context/ScheduleContext.jsx` | `schedules` | Yes |
-| `logs` | map of date to completed ids | `src/context/ScheduleContext.jsx` | `logs.calendar_logs` | Yes |
+| `logs` | map of date to completed ids. The only home of logs | `src/context/ScheduleContext.jsx` | `logs.calendar_logs` | Yes |
+| `logsMigratedAt` | number, set when the schedule or a log is saved and when the older copies are taken over. While it is there, the older copies are not read | `src/context/ScheduleContext.jsx` | Not exported | Yes |
 | `scheduleSkipped` | map of date to skipped ids | `src/context/ScheduleContext.jsx` | `schedule_skipped` | Yes |
 | `schedulePatterns` | map of id to `type` (`weekly`, `monthly`, `interval`), `weekdays`, `monthDays`, `everyDays`, `useLastDay`, `startDate`, `endDate`, `ongoing` (boolean: no end date, and `endDate` is the day the schedule is filled up to), `updatedAt` | `src/context/ScheduleContext.jsx` | `schedule_patterns` | Yes |
 | `notes` | array: `id`, `type` (`daily`, `general`), `title`, `date`, `content`, `favorite`, `isFavorite`, `createdAt`, `updatedAt`. The only home of notes | `src/context/NoteContext.jsx` | `notes.legacy_notes` | Yes |
@@ -52,7 +53,7 @@ The app no longer writes these. It reads the two notes fields once per account, 
 | :--- | :--- | :--- | :--- | :--- |
 | `notes/{date}` | `note`, `content`, `date`, `type`, `favorite`, `updatedAt` | Nothing writes it: a copy from an older version. `src/context/NoteContext.jsx` deletes it with its note | `notes.daily_notes` | Yes |
 | `generalNotes/{noteId}` | `title`, `note`, `content`, `type`, `favorite`, `updatedAt` | Nothing writes it: a copy from an older version. `src/context/NoteContext.jsx` deletes it with its note | `notes.general_notes` | Yes |
-| `logs/{date}` | `loggedSubActivityIds` (array), `lastUpdated` | `src/context/ScheduleContext.jsx` | `logs.daily_log_documents` | Yes |
+| `logs/{date}` | `loggedSubActivityIds` (array), `lastUpdated` | Nothing writes it: a copy from an older version | `logs.daily_log_documents` | Yes |
 | `focusSessions/{sessionId}` | `userId`, `startTime`, `endTime`, `duration` (minutes), `subject`, `goalId` (holds a task name), `deep`, `targetDuration`, `completed`, `date`, `createdAt` | `src/context/FocusContext.jsx` | `focus_sessions` | Yes |
 
 Older documents in these sub-collections may hold further fields. The export includes every field of each document.
