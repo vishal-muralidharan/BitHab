@@ -5,6 +5,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('../../src/api/user', () => ({
   deleteUserAccount: vi.fn(() => Promise.resolve({ success: true })),
+  previewRestore: vi.fn(),
+  restoreUserData: vi.fn(),
   exportUserData: vi.fn(() => Promise.resolve({ user_id: 'test-user-123', profile: {} }))
 }));
 
@@ -55,6 +57,14 @@ describe('DPDP Page', () => {
 
     expect(await screen.findByText('Could not read: notes, focus sessions')).toBeInTheDocument();
     expect(window.URL.createObjectURL).not.toHaveBeenCalled();
+  });
+
+  it('opens and closes the restore dialog', () => {
+    render(<DPDPPage />, { route: '/dpdp' });
+    fireEvent.click(screen.getByRole('button', { name: 'Restore from a File' }));
+    expect(screen.getByRole('dialog', { name: 'Restore from a file' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('verifies required [TODO] and [CONFIRM] markers are present in the DOM', () => {

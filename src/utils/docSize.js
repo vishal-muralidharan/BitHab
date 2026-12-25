@@ -29,5 +29,5 @@ export function assertWithinLimit(payload) {
 
 // The message to show for a failed action: the error's own text when it is written for the user, or the given fallback
 export function userMessageFor(err, fallback) {
-  return ['storage-limit', 'not-loaded'].includes(err?.code) ? err.message : fallback;
+  return ['storage-limit', 'not-loaded', 'restore'].includes(err?.code) ? err.message : fallback;
 }

@@ -41,7 +41,7 @@ These hold for every item:
 | 24 | L7 | Database rule tests | M | None | Done | [170](https://github.com/vishal-muralidharan/BitHab/pull/170) |
 | 25 | L8 | One home for notes | L | L5 | Done | [171](https://github.com/vishal-muralidharan/BitHab/pull/171) |
 | 26 | L9 | One home for logs | M | L8 | Done | [172](https://github.com/vishal-muralidharan/BitHab/pull/172) |
-| 27 | L10 | Restore from an export file | L | L8, L9 | Not started | |
+| 27 | L10 | Restore from an export file | L | L8, L9 | Done | [173](https://github.com/vishal-muralidharan/BitHab/pull/173) |
 | 28 | L11 | Tighter database rules | M | L7, L8, L9 | Not started | |
 | - | L12 | Push alerts while the app is closed | L | Owner setup | Blocked | |
 | - | X7 | Legal placeholders and wrong claims | S | Owner facts | Blocked | |
@@ -303,12 +303,12 @@ The copies are used only when the user document holds no logs, as before. A day 
 
 Adds what is missing from an export file. It never overwrites or deletes anything.
 
-- [ ] A preview shows how many items would be added, and nothing is written before the user confirms.
-- [ ] Items that exist already are left as they are; restoring the same file twice adds nothing the second time.
-- [ ] Name, email, consent and sign-in are never restored.
-- [ ] A damaged, foreign, too large or older file gives a clear message or is read correctly.
-- [ ] A restore that would pass the storage limit is refused before the first write.
-- [ ] After a failure halfway, trying again completes it.
+- [x] A preview shows how many items would be added, and nothing is written before the user confirms.
+- [x] Items that exist already are left as they are; restoring the same file twice adds nothing the second time.
+- [x] Name, email, consent and sign-in are never restored.
+- [x] A damaged, foreign, too large or older file gives a clear message or is read correctly.
+- [x] A restore that would pass the storage limit is refused before the first write.
+- [x] After a failure halfway, trying again completes it.
 
 Out of scope: replacing or merging changed items, undoing a restore.
 

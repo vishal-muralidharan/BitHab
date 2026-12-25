@@ -29,14 +29,14 @@ This document lists the personal and application data **BitHab** stores, field b
 | `lists` | array: `id`, `title`, `type` (`checklist`, `todo`, `numbered`, `bulleted`), `createdAt`, `items` (`id`, `text`, `completed`) | `src/context/ListContext.jsx` | `lists` | Yes |
 | `schedules` | map of date to activity and sub-activity ids | `src/context/ScheduleContext.jsx` | `schedules` | Yes |
 | `logs` | map of date to completed ids. The only home of logs | `src/context/ScheduleContext.jsx` | `logs.calendar_logs` | Yes |
-| `logsMigratedAt` | number, set when the schedule or a log is saved and when the older copies are taken over. While it is there, the older copies are not read | `src/context/ScheduleContext.jsx` | Not exported | Yes |
+| `logsMigratedAt` | number, set when the schedule or a log is saved and when the older copies are taken over. While it is there, the older copies are not read | `src/context/ScheduleContext.jsx` | `logs.migrated_at` | Yes |
 | `scheduleSkipped` | map of date to skipped ids | `src/context/ScheduleContext.jsx` | `schedule_skipped` | Yes |
 | `schedulePatterns` | map of id to `type` (`weekly`, `monthly`, `interval`), `weekdays`, `monthDays`, `everyDays`, `useLastDay`, `startDate`, `endDate`, `ongoing` (boolean: no end date, and `endDate` is the day the schedule is filled up to), `updatedAt` | `src/context/ScheduleContext.jsx` | `schedule_patterns` | Yes |
 | `notes` | array: `id`, `type` (`daily`, `general`), `title`, `date`, `content`, `favorite`, `isFavorite`, `createdAt`, `updatedAt`. The only home of notes | `src/context/NoteContext.jsx` | `notes.legacy_notes` | Yes |
-| `notesMigratedAt` | number, set when notes are saved and when the older copies are taken over. While it is there, the older copies are not read | `src/context/NoteContext.jsx` | Not exported | Yes |
+| `notesMigratedAt` | number, set when notes are saved and when the older copies are taken over. While it is there, the older copies are not read | `src/context/NoteContext.jsx` | `notes.migrated_at` | Yes |
 | `focusData` | `subjects` (array), `tasks` (array), `completedTasks` (map), `targetDuration` (minutes) | `src/context/FocusContext.jsx` | `focus_data` | Yes |
 | `lastUpdated` | number, time of the last write | most contexts | Not exported | Yes |
-| `lastUpdatedBy` | string, which part of the app wrote last | goals, reminders and notes contexts | Not exported | Yes |
+| `lastUpdatedBy` | string, which part of the app wrote last | goals, reminders and notes contexts, `src/api/user.js` (restore) | Not exported | Yes |
 
 ### Fields that older versions wrote
 
@@ -84,6 +84,16 @@ Older documents in these sub-collections may hold further fields. The export inc
 ## 6. Export
 
 The export is JSON named `bithab-data-export-YYYY-MM-DD.json`. If any sub-collection cannot be read, the export fails instead of leaving it out.
+
+### Restore
+
+`restoreUserData()` in `src/api/user.js` adds what is missing from an export file. `planRestore()` in `src/utils/restore.js` decides what that is.
+
+- It writes the same fields as the app, in the shapes of sections 2 and 3. It drops fields it does not know. A new field in the data layer has to be added there too.
+- An item that exists, by its id, stays as it is. A day has one note, so a note on a day that has one is not added.
+- Logs are added for every activity that exists. Planned days, skipped days and patterns are added only for activities that the restore adds.
+- Never restored: the profile, the consent, the theme and the timer length.
+- The file is read in the browser and is not sent anywhere else.
 
 ## 7. Account deletion
 

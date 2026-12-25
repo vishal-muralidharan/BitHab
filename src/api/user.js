@@ -1,5 +1,6 @@
-import { doc, getDoc, getDocs, collection } from 'firebase/firestore';
+import { doc, getDoc, getDocs, collection, runTransaction } from 'firebase/firestore';
 import { auth, db } from '../config/firebase';
+import { assertRoomFor, planRestore, RestoreError } from '../utils/restore';
 
 const DELETE_REQUEST_TIMEOUT_MS = 15000;
 
@@ -143,7 +144,9 @@ export async function exportUserData() {
     schedule_patterns: rootData.schedulePatterns || {},
     logs: {
       calendar_logs: rootData.logs || {},
-      daily_log_documents: logsSubcollection
+      daily_log_documents: logsSubcollection,
+      // Set once the documents above are old copies that the app no longer reads
+      migrated_at: rootData.logsMigratedAt ?? null
     },
     notes: {
       daily_notes: dailyNotes,
@@ -151,7 +154,9 @@ export async function exportUserData() {
       legacy_notes: rootData.notes || [],
       // NoteContext still reads these maps, so whatever is stored in them is exported as it is.
       legacy_daily_notes: rootData.dailyNotes || {},
-      legacy_general_notes: rootData.generalNotes || {}
+      legacy_general_notes: rootData.generalNotes || {},
+      // Set once legacy_notes holds every note, and the other four are old copies that the app no longer reads
+      migrated_at: rootData.notesMigratedAt ?? null
     },
     lists: rootData.lists || [],
     focus_data: rootData.focusData || {},
@@ -160,4 +165,72 @@ export async function exportUserData() {
   };
 
   return exportPayload;
+}
+
+// One transaction holds at most this many focus sessions
+const SESSIONS_PER_WRITE = 400;
+
+function assertReadyForRestore(snap) {
+  const root = snap.exists() ? snap.data() : {};
+  // Until the notes and logs of older versions are in the user document, what is missing there is not known
+  const logsReady = root.logsMigratedAt || Object.keys(root.logs || {}).length > 0;
+  if (snap.metadata?.fromCache || !root.notesMigratedAt || !logsReady) {
+    throw new RestoreError('Your stored data could not be read completely, so nothing was restored. Check your connection, reload the page and try again.');
+  }
+  return root;
+}
+
+async function storedSessionIds(uid) {
+  const snap = await getDocs(collection(db, 'users', uid, 'focusSessions'));
+  if (snap.metadata?.fromCache) {
+    throw new RestoreError('Your focus sessions could not be read, so nothing was restored. Check your connection and try again.');
+  }
+  const ids = new Set();
+  snap.forEach(d => ids.add(d.id));
+  return ids;
+}
+
+/** What restoreUserData would add from this export file (see planRestore). Writes nothing. */
+export async function previewRestore(file) {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('No authenticated user found. Please sign in again.');
+
+  const [snap, sessionIds] = await Promise.all([getDoc(doc(db, 'users', uid)), storedSessionIds(uid)]);
+  const root = assertReadyForRestore(snap);
+  const plan = planRestore(file, root, sessionIds, uid);
+  assertRoomFor(root, plan.fields);
+  return { ...plan, isOtherAccount: file.user_id !== uid };
+}
+
+/**
+ * Adds what is missing from an export file, and never changes or deletes anything. The profile and consent are left out.
+ * The user document comes first, in one step, then the focus sessions. After a failure in between, a second run adds the rest.
+ * @returns {Promise<number>} how many items were added
+ */
+export async function restoreUserData(file) {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('No authenticated user found. Please sign in again.');
+
+  const userRef = doc(db, 'users', uid);
+  const sessionIds = await storedSessionIds(uid);
+  // Planned again inside the transaction, because the data may have changed since the preview
+  const plan = await runTransaction(db, async (transaction) => {
+    const root = assertReadyForRestore(await transaction.get(userRef));
+    const next = planRestore(file, root, sessionIds, uid);
+    assertRoomFor(root, next.fields);
+    if (Object.keys(next.fields).length > 0) {
+      transaction.set(userRef, { ...next.fields, lastUpdated: Date.now(), lastUpdatedBy: 'restore' }, { merge: true });
+    }
+    return next;
+  });
+
+  for (let i = 0; i < plan.sessions.length; i += SESSIONS_PER_WRITE) {
+    // A transaction fails without a connection, where a plain write would wait for one
+    await runTransaction(db, async (transaction) => {
+      plan.sessions.slice(i, i + SESSIONS_PER_WRITE).forEach(({ id, data }) => {
+        transaction.set(doc(db, 'users', uid, 'focusSessions', id), data);
+      });
+    });
+  }
+  return plan.total;
 }
