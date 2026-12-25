@@ -30,7 +30,7 @@ These hold for every item:
 | 13 | F6 | Reminder alerts while BitHab is open | M | F5 | Done | [158](https://github.com/vishal-muralidharan/BitHab/pull/158) |
 | 14 | F7 | Add a reminder to your calendar | S | F5 | Done | [159](https://github.com/vishal-muralidharan/BitHab/pull/159) |
 | 15 | F10 | Manage your account | S | None | Done | [160](https://github.com/vishal-muralidharan/BitHab/pull/160) |
-| 16 | F9 | Goal target dates | S | None | Done | |
+| 16 | F9 | Goal target dates | S | None | Done | [161](https://github.com/vishal-muralidharan/BitHab/pull/161) |
 | 17 | F8 | Search | M | X3, F4, F5 | Not started | |
 | - | X7 | Legal placeholders and wrong claims | S | Owner facts | Blocked | |
 
