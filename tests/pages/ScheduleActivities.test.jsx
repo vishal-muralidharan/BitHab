@@ -80,6 +80,24 @@ describe('ScheduleActivities Page', () => {
     expect(screen.getByText('Activity scheduled successfully')).toBeInTheDocument();
   });
 
+  it('counts days logged without a schedule as completed, and keeps them out of the rate', async () => {
+    vi.spyOn(firestore, 'getDoc').mockResolvedValue({
+      exists: () => true,
+      data: () => ({
+        activities: [{ id: 'gym', name: 'Gym', subActivities: [] }],
+        schedules: { '2020-01-10': ['gym'] },
+        logs: { '2020-01-11': ['gym'], '2020-01-12': ['gym'] }
+      })
+    });
+    renderSchedulePage();
+    await act(async () => {});
+    await act(async () => { screen.getByRole('button', { name: /Gym/i }).click(); });
+
+    expect(screen.getByTestId('stat-completed')).toHaveTextContent('2');
+    expect(screen.getByTestId('stat-rate')).toHaveTextContent('0%');
+    expect(screen.getByText('Evaluated to date (0/1)')).toBeInTheDocument();
+  });
+
   it('creates, edits, and clears a recurring schedule pattern and excludes future/skipped days from completion rate', async () => {
     const now = new Date();
     const monthStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;

@@ -95,6 +95,7 @@ export function generatePatternDates(pattern) {
 
 /**
  * Evaluates schedule progress and completion rate without penalizing future or skipped days.
+ * totalCompleted covers scheduled days only, like the rate; totalLogged is every day it was done.
  * When inspecting a parent activity with sub-activities, logging any sub-activity satisfies completion.
  */
 export function computeActivityProgress({
@@ -111,6 +112,7 @@ export function computeActivityProgress({
       effectiveId: null,
       totalScheduled: 0,
       totalCompleted: 0,
+      totalLogged: 0,
       totalSkipped: 0,
       totalMissed: 0,
       evaluatedCount: 0,
@@ -157,12 +159,15 @@ export function computeActivityProgress({
     }
   });
 
+  const totalLogged = Object.keys(logs).filter(isCompletedOnDate).length;
+
   const completionRate = evaluatedCount > 0 ? Math.round((totalCompleted / evaluatedCount) * 100) : 0;
 
   return {
     effectiveId,
     totalScheduled,
     totalCompleted,
+    totalLogged,
     totalSkipped,
     totalMissed,
     evaluatedCount,
