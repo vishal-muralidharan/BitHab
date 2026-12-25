@@ -10,15 +10,51 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // User profile document: owner can read, create, and update; client deletion is strictly denied
+    // Whether this write adds the field or gives it another value. A field that stays the same is never checked,
+    // so an older document with a field of another shape can still be saved.
+    function isChanged(field) {
+      return field in request.resource.data
+        && (resource == null || !(field in resource.data) || request.resource.data[field] != resource.data[field]);
+    }
+    function mayBeList(field) {
+      return !isChanged(field) || request.resource.data[field] is list;
+    }
+    function mayBeMap(field) {
+      return !isChanged(field) || request.resource.data[field] is map;
+    }
+    function mayBeNumber(field) {
+      return !isChanged(field) || request.resource.data[field] is number;
+    }
+    function mayBeString(field) {
+      return !isChanged(field) || request.resource.data[field] is string;
+    }
+
+    // The fields of docs/data-inventory.md, section 2. A field that is not listed here is let through.
+    function hasRightTypes() {
+      return mayBeList('activities') && mayBeList('goals') && mayBeList('reminders') && mayBeList('lists')
+        && mayBeList('notes') && mayBeList('focusLogs')
+        && mayBeMap('schedules') && mayBeMap('logs') && mayBeMap('scheduleSkipped') && mayBeMap('schedulePatterns')
+        && mayBeMap('focusData') && mayBeMap('themePreferences')
+        && mayBeNumber('notesMigratedAt') && mayBeNumber('logsMigratedAt') && mayBeNumber('lastUpdated')
+        && mayBeString('lastUpdatedBy') && mayBeString('terms_version')
+        && (!isChanged('agreed_to_terms') || request.resource.data.agreed_to_terms is bool)
+        && (!isChanged('agreed_to_terms_at') || request.resource.data.agreed_to_terms_at is timestamp);
+    }
+
+    // User document: owner can read, create, and update; client deletion is strictly denied
     match /users/{userId} {
-      allow read, create, update: if isOwner(userId);
+      allow read: if isOwner(userId);
+      allow create, update: if isOwner(userId) && hasRightTypes();
       allow delete: if false;
 
-      // User-owned subcollections (notes, generalNotes, logs, focusSessions, etc.)
-      // `{document=**}` alone would match the user document too and allow its deletion, so the collection is named first
+      // `{document=**}` alone would match the user document too, so the collection is named first
       match /{subcollection}/{document=**} {
-        allow read, write, delete: if isOwner(userId);
+        allow read: if isOwner(userId);
+      }
+
+      // Only the collections the app uses can be written. The first three hold copies from older versions.
+      match /{subcollection}/{documentId} {
+        allow write: if isOwner(userId) && subcollection in ['notes', 'generalNotes', 'logs', 'focusSessions'];
       }
     }
 

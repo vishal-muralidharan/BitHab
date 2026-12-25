@@ -42,7 +42,7 @@ These hold for every item:
 | 25 | L8 | One home for notes | L | L5 | Done | [171](https://github.com/vishal-muralidharan/BitHab/pull/171) |
 | 26 | L9 | One home for logs | M | L8 | Done | [172](https://github.com/vishal-muralidharan/BitHab/pull/172) |
 | 27 | L10 | Restore from an export file | L | L8, L9 | Done | [173](https://github.com/vishal-muralidharan/BitHab/pull/173) |
-| 28 | L11 | Tighter database rules | M | L7, L8, L9 | Not started | |
+| 28 | L11 | Tighter database rules | M | L7, L8, L9 | Done | |
 | - | L12 | Push alerts while the app is closed | L | Owner setup | Blocked | |
 | - | X7 | Legal placeholders and wrong claims | S | Owner facts | Blocked | |
 
@@ -314,10 +314,10 @@ Out of scope: replacing or merging changed items, undoing a restore.
 
 ### L11. Tighter database rules
 
-- [ ] Only the known sub-collections can be written.
-- [ ] A known field can only be changed to a value of the right type.
-- [ ] Older documents with fields of another shape can still be saved.
-- [ ] Every flow of the app works under the new rules.
+- [x] Only the known sub-collections can be written.
+- [x] A known field can only be changed to a value of the right type.
+- [x] Older documents with fields of another shape can still be saved.
+- [x] Every flow of the app works under the new rules.
 
 The owner publishes the rules. Merging does not.
 
