@@ -8,6 +8,7 @@ import { createId } from '../utils/id';
 import { useSerializedDocField } from '../hooks/useSerializedDocField';
 import { logError } from '../utils/reportError';
 import { formatLocalDateStr } from '../utils/date';
+import { nextReminderDate, sanitizeRepeat } from '../utils/reminders';
 
 const ReminderContext = createContext();
 
@@ -18,13 +19,19 @@ export function useReminders() {
 function normalizeReminders(rawReminders) {
   if (!Array.isArray(rawReminders)) return [];
   const todayStr = formatLocalDateStr();
-  return rawReminders.map(r => ({
-    ...r,
-    text: r.text || '',
-    date: r.date || todayStr,
-    time: r.time || '09:00',
-    completed: !!r.completed
-  }));
+  return rawReminders.map(({ repeat: rawRepeat, ...r }) => {
+    const date = r.date || todayStr;
+    const repeat = sanitizeRepeat(rawRepeat, date);
+    return {
+      ...r,
+      text: r.text || '',
+      date,
+      time: r.time || '09:00',
+      completed: !!r.completed,
+      // Only a repeating reminder has the field
+      ...(repeat && { repeat })
+    };
+  });
 }
 
 export function ReminderProvider({ children }) {
@@ -103,7 +110,8 @@ export function ReminderProvider({ children }) {
     return commitRemindersUpdate(() => newReminders);
   }
 
-  function addReminder(text, date, time) {
+  // repeatType: 'daily' | 'weekly' | 'monthly', or empty for once
+  function addReminder(text, date, time, repeatType = '') {
     const today = new Date();
     const defaultDate = date || formatLocalDateStr(today);
     const defaultTime = time || '09:00';
@@ -114,24 +122,46 @@ export function ReminderProvider({ children }) {
       date: defaultDate,
       time: defaultTime,
       completed: false,
-      createdAt: Date.now()
+      createdAt: Date.now(),
+      repeat: { type: repeatType }
     };
     
     return commitRemindersUpdate(prev => [...prev, newReminder]);
   }
 
-  function editReminder(reminderId, newText, newDate, newTime) {
+  // Leaves the repeat as it is when repeatType is undefined
+  function editReminder(reminderId, newText, newDate, newTime, repeatType) {
     return commitRemindersUpdate(prev => prev.map(r => {
-      if (r.id === reminderId) {
-        return {
-          ...r,
-          text: newText,
-          date: newDate || r.date,
-          time: newTime || r.time
-        };
-      }
-      return r;
+      if (r.id !== reminderId) return r;
+      const date = newDate || r.date;
+      const time = newTime || r.time;
+      const moved = date !== r.date || time !== r.time;
+      const type = repeatType ?? r.repeat?.type;
+      // The day of the month follows a new date, and otherwise stays: the 31st may be on the 28th just now
+      const monthDay = date === r.date ? r.repeat?.monthDay : undefined;
+      return {
+        ...r,
+        text: newText,
+        date,
+        time,
+        repeat: { type, monthDay },
+        // A new time, or a repeat, makes a done reminder one that is still to come
+        completed: r.completed && !moved && !type
+      };
     }));
+  }
+
+  // Takes the reminder as it was on screen. When it has moved on since, by a double click or in another tab, this
+  // occurrence is done already and the next one must not go with it
+  function completeReminder({ id, date, time }) {
+    return commitRemindersUpdate(prev => prev.map(r => {
+      if (r.id !== id || r.date !== date || r.time !== time) return r;
+      return r.repeat ? { ...r, date: nextReminderDate(r) } : { ...r, completed: true };
+    }));
+  }
+
+  function reopenReminder(reminderId) {
+    return commitRemindersUpdate(prev => prev.map(r => (r.id === reminderId ? { ...r, completed: false } : r)));
   }
 
   function deleteReminder(reminderId) {
@@ -147,6 +177,8 @@ export function ReminderProvider({ children }) {
       loading,
       addReminder: (...args) => whenReady(() => addReminder(...args)),
       editReminder: (...args) => whenReady(() => editReminder(...args)),
+      completeReminder: (...args) => whenReady(() => completeReminder(...args)),
+      reopenReminder: (...args) => whenReady(() => reopenReminder(...args)),
       deleteReminder: (...args) => whenReady(() => deleteReminder(...args)),
       saveReminders: (...args) => whenReady(() => saveReminders(...args))
   }), [currentUser, status, reminders, loading]);

@@ -26,7 +26,7 @@ These hold for every item:
 | 9 | F1 | Habit streaks and history | M | X5 | Done | [154](https://github.com/vishal-muralidharan/BitHab/pull/154) |
 | 10 | F4 | Archive habits | M | F1 | Done | [155](https://github.com/vishal-muralidharan/BitHab/pull/155) |
 | 11 | F2 | Today's plan on the dashboard | M | None | Done | [156](https://github.com/vishal-muralidharan/BitHab/pull/156) |
-| 12 | F5 | Complete and repeat reminders | M | X4 | Not started | |
+| 12 | F5 | Complete and repeat reminders | M | X4 | Done | |
 | 13 | F6 | Reminder alerts while BitHab is open | M | F5 | Not started | |
 | 14 | F7 | Add a reminder to your calendar | S | F5 | Not started | |
 | 15 | F10 | Manage your account | S | None | Not started | |
@@ -144,13 +144,13 @@ Out of scope: archiving sub-activities, goals or lists.
 
 Mark reminders done, and repeat them daily, weekly or monthly. New field: `reminders[].repeat`.
 
-- [ ] A one-off can be marked done and undone.
-- [ ] Done items sit in their own section and leave the dashboard's upcoming list.
-- [ ] Completing a repeating reminder moves it to the next future time.
-- [ ] Several missed occurrences move forward once.
-- [ ] Monthly on the 31st uses the last day of shorter months, then returns to the 31st.
-- [ ] Editing can change or remove the repeat.
-- [ ] Existing reminders behave as one-offs.
+- [x] A one-off can be marked done and undone.
+- [x] Done items sit in their own section and leave the dashboard's upcoming list.
+- [x] Completing a repeating reminder moves it to the next future time.
+- [x] Several missed occurrences move forward once.
+- [x] Monthly on the 31st uses the last day of shorter months, then returns to the 31st.
+- [x] Editing can change or remove the repeat.
+- [x] Existing reminders behave as one-offs.
 
 Out of scope: custom rules such as "second Tuesday".
 

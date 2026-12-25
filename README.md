@@ -10,7 +10,7 @@ Personal habit and productivity tracking web application with interactive calend
 - 🔁 **Activities** with sub-activities, an archive, daily logging and weekly, monthly or every-N-days schedules, with or without an end date.
 - 🔥 **Streaks and history**: current and best streak, 30-day rate and the past year of each habit.
 - 🎯 **Goals** broken into subgoals that you tick off.
-- ⏰ **Reminders** with a date and time, listed as upcoming or past. BitHab does not send notifications.
+- ⏰ **Reminders** with a date and time, once or repeating, to tick off when done. BitHab does not send notifications.
 - 📝 **Notes**, one per day or general.
 - ✅ **Lists**: checklist, to-do, numbered or bulleted.
 - ⏱️ **Focus** with subjects and tasks, a full screen countdown timer and analytics of past sessions.
