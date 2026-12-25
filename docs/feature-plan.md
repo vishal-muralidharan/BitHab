@@ -25,7 +25,7 @@ These hold for every item:
 | 8 | F3 | Ongoing schedules | M | X6 | Done | [153](https://github.com/vishal-muralidharan/BitHab/pull/153) |
 | 9 | F1 | Habit streaks and history | M | X5 | Done | [154](https://github.com/vishal-muralidharan/BitHab/pull/154) |
 | 10 | F4 | Archive habits | M | F1 | Done | [155](https://github.com/vishal-muralidharan/BitHab/pull/155) |
-| 11 | F2 | Today's plan on the dashboard | M | None | Done | |
+| 11 | F2 | Today's plan on the dashboard | M | None | Done | [156](https://github.com/vishal-muralidharan/BitHab/pull/156) |
 | 12 | F5 | Complete and repeat reminders | M | X4 | Not started | |
 | 13 | F6 | Reminder alerts while BitHab is open | M | F5 | Not started | |
 | 14 | F7 | Add a reminder to your calendar | S | F5 | Not started | |
