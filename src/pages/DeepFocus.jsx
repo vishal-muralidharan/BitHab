@@ -5,13 +5,15 @@ import { useFocus } from '../context/FocusContext';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { logError } from '../utils/reportError';
 import Modal from '../components/common/Modal';
-import { isFullscreenActive, requestBrowserFullscreen, exitBrowserFullscreen } from '../utils/fullscreen';
+import { isFullscreenActive, isFullscreenSupported, requestBrowserFullscreen, exitBrowserFullscreen } from '../utils/fullscreen';
 
 export default function DeepFocus() {
   const { currentUser } = useAuth();
 
   // Fullscreen state
   const [isFullscreen, setIsFullscreen] = useState(() => isFullscreenActive());
+  // Where the browser has no fullscreen, the timer runs without it
+  const [canFullscreen] = useState(() => isFullscreenSupported());
 
   // Clock
   const [now, setNow] = useState(() => new Date());
@@ -372,15 +374,17 @@ export default function DeepFocus() {
           <span>Deep Work Session</span>
         </div>
         <div className="deep-work-header-right">
-          <button 
-            className="deep-work-fullscreen-btn" 
-            id="fullscreen-toggle-btn"
-            onClick={handleToggleFullscreen}
-            title={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
-            aria-label={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
-          >
-            <i className={`fas fa-${isFullscreen ? 'compress' : 'expand'}`} aria-hidden="true"></i>
-          </button>
+          {canFullscreen && (
+            <button 
+              className="deep-work-fullscreen-btn" 
+              id="fullscreen-toggle-btn"
+              onClick={handleToggleFullscreen}
+              title={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
+              aria-label={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
+            >
+              <i className={`fas fa-${isFullscreen ? 'compress' : 'expand'}`} aria-hidden="true"></i>
+            </button>
+          )}
           <Link 
             className="exit-deep-work" 
             to="/focus" 
@@ -593,8 +597,8 @@ export default function DeepFocus() {
         </Modal>
       )}
 
-      {/* Compulsory Fullscreen Enforcement Overlay */}
-      {!isFullscreen && (
+      {/* Compulsory Fullscreen Enforcement Overlay, where the browser can do it */}
+      {canFullscreen && !isFullscreen && (
         <div className="fullscreen-enforcement-backdrop" id="fullscreen-prompt">
           <div className="fullscreen-enforcement-card">
             <div className="fullscreen-icon-badge">

@@ -220,6 +220,35 @@ describe('DeepFocus Page', () => {
     expect(document.documentElement.requestFullscreen).toHaveBeenCalled();
   });
 
+  it('runs and saves a session without the overlay when the browser has no fullscreen', async () => {
+    const { requestFullscreen } = document.documentElement;
+    delete document.documentElement.requestFullscreen;
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    try {
+      render(
+        <MemoryRouter initialEntries={['/deep-focus']}>
+          <AuthProvider><FocusProvider>
+            <DeepFocus />
+          </FocusProvider></AuthProvider>
+        </MemoryRouter>
+      );
+      await act(async () => {});
+
+      expect(document.getElementById('fullscreen-prompt')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /fullscreen/i })).not.toBeInTheDocument();
+
+      await act(async () => { screen.getByRole('button', { name: /START/ }).click(); });
+      await act(async () => { vi.advanceTimersByTime(60000); });
+      await act(async () => { screen.getByRole('button', { name: /STOP/ }).click(); });
+
+      expect(addDoc).toHaveBeenCalledTimes(1);
+      expect(addDoc.mock.calls[0][1]).toMatchObject({ duration: 1, completed: false });
+    } finally {
+      vi.useRealTimers();
+      document.documentElement.requestFullscreen = requestFullscreen;
+    }
+  });
+
   it('pauses running timer when fullscreen is exited', async () => {
     Object.defineProperty(document, 'fullscreenElement', {
       configurable: true,
