@@ -1,4 +1,4 @@
-import { render, screen, act } from '@testing-library/react';
+import { render, renderHook, screen, act } from '@testing-library/react';
 import { ThemeProvider, useTheme } from '../../src/context/ThemeContext';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -108,12 +108,9 @@ describe('ThemeContext', () => {
   });
 
   it('keeps text readable on every background, in all themes', () => {
-    let themes;
-    const Reader = () => {
-      ({ themes } = useTheme());
-      return null;
-    };
-    render(<AuthProvider><ThemeProvider><Reader /></ThemeProvider></AuthProvider>);
+    const { themes } = renderHook(() => useTheme(), {
+      wrapper: ({ children }) => <AuthProvider><ThemeProvider>{children}</ThemeProvider></AuthProvider>
+    }).result.current;
 
     const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
     const mix = (top, under, share) => top.map((v, i) => v * share + under[i] * (1 - share));

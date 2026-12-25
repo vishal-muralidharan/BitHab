@@ -114,4 +114,64 @@ describe('one daily note per day', () => {
 
     expect(shown()).toEqual([['Only here', true, true]]);
   });
+
+  describe('when two different texts are stored for a day', () => {
+    const both = () => [daily('First', { id: 'a', favorite: true, isFavorite: true }), daily('Second', { id: 'b' })];
+    const listed = () => api().notes.map(n => [n.type, n.title, n.content, n.favorite]);
+
+    it('shows both, and stores both with the next save', async () => {
+      await open(both());
+      const expected = [['daily', DAY, 'Second', false], ['general', `${DAY} (another note)`, 'First', true]];
+      expect(listed()).toEqual(expected);
+      expect(writes()).toBe(0);
+
+      await act(async () => { await api().addNote('Idea', 'Text', 'general'); });
+
+      expect(root.notes.map(n => [n.type, n.title, n.content, n.favorite])).toEqual([['general', 'Idea', 'Text', false], ...expected]);
+      await hear(root.notes);
+      expect(listed()).toEqual([['general', 'Idea', 'Text', false], ...expected]);
+    });
+
+    it('gives the kept note the same id on every device and every read', async () => {
+      await open(both());
+      const id = api().notes[1].id;
+      await hear(both());
+      expect(api().notes.map(n => n.id)).toEqual(['b', id]);
+
+      hook.unmount();
+      await open(both());
+      expect(api().notes.map(n => n.id)).toEqual(['b', id]);
+    });
+
+    it('keeps every different text once, and no equal or blank one', async () => {
+      await open([daily('One', { id: 'a' }), daily(' One ', { id: 'b' }), daily('', { id: 'c' }), daily('Two', { id: 'd' }), daily('Three', { id: 'e' }), daily('Three\n', { id: 'f' }), daily('  ', { id: 'g' })]);
+
+      expect(api().notes.map(n => n.content.trim())).toEqual(['Three', 'One', 'Two']);
+      expect(new Set(api().notes.map(n => n.id)).size).toBe(3);
+    });
+
+    it('makes no note of an older copy in the sub-collection', async () => {
+      dailyCopies = [{ date: DAY, content: 'Older text' }];
+      await open([daily('Plans')]);
+
+      expect(api().notes.map(n => n.content)).toEqual(['Plans']);
+    });
+
+    it('does not bring the kept note back after it is deleted', async () => {
+      await open(both());
+      await act(async () => { await api().deleteNote(api().notes[1].id); });
+      expect(root.notes.map(n => n.id)).toEqual(['b']);
+
+      hook.unmount();
+      await open(root.notes);
+      expect(api().notes.map(n => n.content)).toEqual(['Second']);
+    });
+
+    it('keeps the other text when the note of the day is deleted', async () => {
+      await open(both());
+      await act(async () => { await api().deleteNote('b'); });
+
+      expect(root.notes.map(n => n.content)).toEqual(['First']);
+    });
+  });
 });

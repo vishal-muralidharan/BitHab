@@ -36,7 +36,7 @@ These hold for every item:
 | 19 | L2 | Date and time icons in dark mode | S | None | Done | [165](https://github.com/vishal-muralidharan/BitHab/pull/165) |
 | 20 | L3 | Edit Goal at 320 px | S | None | Done | [166](https://github.com/vishal-muralidharan/BitHab/pull/166) |
 | 21 | L4 | Contrast of small grey text | S | None | Done | [167](https://github.com/vishal-muralidharan/BitHab/pull/167) |
-| 22 | L5 | Keep both notes that share a day | M | X3 | Not started | |
+| 22 | L5 | Keep both notes that share a day | M | X3 | Done | [168](https://github.com/vishal-muralidharan/BitHab/pull/168) |
 | 23 | L6 | Security headers | S | None | Not started | |
 | 24 | L7 | Database rule tests | M | None | Not started | |
 | 25 | L8 | One home for notes | L | L5 | Not started | |
@@ -257,10 +257,10 @@ Approved by the owner on 2026-12-25, after the features above were done.
 
 Two entries for one day with different text are both shown, and neither is lost on the next save.
 
-- [ ] The second text is kept as a general note that names its day.
-- [ ] Equal, blank or outdated copies do not make a new note.
-- [ ] Two devices or tabs that do this at once do not make two copies.
-- [ ] Deleting the kept note does not bring it back.
+- [x] The second text is kept as a general note that names its day.
+- [x] Equal, blank or outdated copies do not make a new note.
+- [x] Two devices or tabs that do this at once do not make two copies.
+- [x] Deleting the kept note does not bring it back.
 
 ### L6. Security headers
 
