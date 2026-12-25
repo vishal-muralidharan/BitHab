@@ -880,6 +880,31 @@ body.dark .goal-date-row .datetime-input {
     }
 }
 
+/* An open goal: its subgoals go below its name, because next to it they run off a small screen */
+@media (max-width: 768px) {
+    .management-column .goal-item {
+        flex-wrap: wrap;
+    }
+
+    .management-column .goal-item > .goal-main,
+    .management-column .goal-item > .sub-goal-list,
+    .management-column .goal-item > .sub-add-row {
+        flex: 1 1 100%;
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .management-column .goal-item .add-subgoal-input {
+        min-width: 0;
+    }
+}
+
+/* The item that a search result opened */
+[data-id][tabindex="-1"]:focus {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: -2px;
+}
+
 /* --- Subgoals UI (Goals page) - Activities-style dropdown --- */
 .goal-item .goal-main { 
     display: flex; 

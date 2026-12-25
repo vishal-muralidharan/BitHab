@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useReminders } from '../context/ReminderContext';
 import { useAsyncAction } from '../hooks/useAsyncAction';
+import { useOpenedItem } from '../hooks/useOpenedItem';
 import { formatLocalDateStr, formatReminderWhen, nextTimeToday } from '../utils/date';
 import { userMessageFor } from '../utils/docSize';
 import { logError } from '../utils/reportError';
@@ -14,9 +15,11 @@ import { nextReminderDate, REPEATS } from '../utils/reminders';
 
 export default function Reminders() {
   const {
-    reminders, loading, addReminder, editReminder, deleteReminder, completeReminder, reopenReminder
+    status, reminders, loading, addReminder, editReminder, deleteReminder, completeReminder, reopenReminder
   } = useReminders();
   const { run, error: actionError, clearError } = useAsyncAction();
+  // From a search result
+  useOpenedItem(status === 'ready');
 
   // Add Modal State
   const [showAddModal, setShowAddModal] = useState(false);

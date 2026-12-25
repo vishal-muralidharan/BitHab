@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useGoals } from '../context/GoalContext';
 import { useAsyncAction } from '../hooks/useAsyncAction';
+import { useOpenedItem } from '../hooks/useOpenedItem';
 import { useToday } from '../hooks/useToday';
 import { parseLocalDateStr } from '../utils/date';
 import { sortByTargetDate } from '../utils/goals';
@@ -30,6 +31,7 @@ export default function Goals() {
   const [confirmDialog, setConfirmDialog] = useState(null);
 
   const { 
+    status,
     goals, 
     loading, 
     addGoal, 
@@ -44,6 +46,12 @@ export default function Goals() {
   const { run, error: actionError, clearError } = useAsyncAction();
 
   const today = useToday();
+
+  // From a search result
+  useOpenedItem(status === 'ready', ({ id }) => {
+    setCompletedSectionExpanded(true);
+    setExpandedGoals(prev => new Set(prev).add(id));
+  });
 
   const activeGoals = sortByTargetDate(goals.filter(g => !g.completed));
   const completedGoals = goals.filter(g => g.completed);
@@ -203,7 +211,7 @@ export default function Goals() {
         {isExpanded && hasSubgoals && (
           <ul className="sub-goal-list">
             {goal.subgoals.map(sg => (
-              <li key={sg.id} className={`sub-goal-item ${sg.completed ? 'completed' : ''}`}>
+              <li key={sg.id} data-id={sg.id} className={`sub-goal-item ${sg.completed ? 'completed' : ''}`}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5em', flex: 1 }}>
                   <input 
                     type="checkbox"

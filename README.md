@@ -15,6 +15,7 @@ Personal habit and productivity tracking web application with interactive calend
 - ✅ **Lists**: checklist, to-do, numbered or bulleted.
 - ⏱️ **Focus** with subjects and tasks, a full screen countdown timer and analytics of past sessions.
 - 🎨 **6 themes**, each in light and dark.
+- 🔍 **Search** in notes, lists, goals, habits and reminders.
 - 👤 **Your account**: change your name or password.
 - 🔒 **Your data**: export it as JSON, or delete your account.
 
