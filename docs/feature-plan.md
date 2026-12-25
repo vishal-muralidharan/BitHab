@@ -23,7 +23,7 @@ These hold for every item:
 | 6 | X6 | Keyboard focus in the schedule and list dialogs | S | None | Done | [151](https://github.com/vishal-muralidharan/BitHab/pull/151) |
 | 7 | X8 | Correct `CLAUDE.md` | S | None | Done | [152](https://github.com/vishal-muralidharan/BitHab/pull/152) |
 | 8 | F3 | Ongoing schedules | M | X6 | Done | [153](https://github.com/vishal-muralidharan/BitHab/pull/153) |
-| 9 | F1 | Habit streaks and history | M | X5 | Done | |
+| 9 | F1 | Habit streaks and history | M | X5 | Done | [154](https://github.com/vishal-muralidharan/BitHab/pull/154) |
 | 10 | F4 | Archive habits | M | F1 | Not started | |
 | 11 | F2 | Today's plan on the dashboard | M | None | Not started | |
 | 12 | F5 | Complete and repeat reminders | M | X4 | Not started | |
