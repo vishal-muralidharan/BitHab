@@ -475,6 +475,11 @@
     transition: border-color var(--transition), box-shadow var(--transition);
 }
 
+/* The browser draws the calendar and clock icons dark otherwise */
+body.dark .datetime-input {
+    color-scheme: dark;
+}
+
 .datetime-input:focus {
     outline: none;
     border-color: var(--accent-primary);
@@ -854,11 +859,6 @@ body.dark .reminder-item:hover {
 .goal-date-row .datetime-input {
     flex: 1 1 10rem;
     min-width: 0;
-}
-
-/* The browser draws the calendar icon dark otherwise */
-body.dark .goal-date-row .datetime-input {
-    color-scheme: dark;
 }
 
 .goal-date-row + .form-error {
