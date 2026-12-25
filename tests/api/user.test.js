@@ -15,7 +15,7 @@ const rootDoc = {
   schedules: { '2026-12-01': ['a1'] },
   logs: { '2026-12-01': ['a1'] },
   scheduleSkipped: { '2026-12-02': ['a1'] },
-  schedulePatterns: { a1: { type: 'weekly' } },
+  schedulePatterns: { a1: { type: 'weekly', ongoing: true } },
   notes: [{ id: 'n1', title: 'Legacy', content: 'x' }],
   lists: [{ id: 'l1', title: 'Todo', type: 'todo', items: [] }],
   focusData: { subjects: ['Math'], tasks: ['Homework'], completedTasks: {}, targetDuration: 30 },

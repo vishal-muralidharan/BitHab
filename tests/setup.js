@@ -74,6 +74,7 @@ vi.mock('firebase/firestore', async (importOriginal) => {
       return vi.fn();
     }),
     setDoc: vi.fn(() => Promise.resolve()),
+    runTransaction: vi.fn(() => Promise.resolve()),
     updateDoc: vi.fn(() => Promise.resolve()),
     deleteDoc: vi.fn(() => Promise.resolve()),
     addDoc: vi.fn(() => Promise.resolve({ id: 'mock-doc-id' })),

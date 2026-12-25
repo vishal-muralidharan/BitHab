@@ -26,6 +26,21 @@ export function parseLocalDateStr(dateStr) {
   return parsed;
 }
 
+/** The day that is a number of days after (or, when negative, before) a YYYY-MM-DD string. */
+export function addDays(dateStr, days) {
+  const [year, month, day] = dateStr.split('-').map(Number);
+  return formatLocalDateStr(new Date(year, month - 1, day + days));
+}
+
+/** Whole days from one YYYY-MM-DD string to another. Counted in UTC, because a day with a clock change is not 24 hours. */
+export function daysBetween(from, to) {
+  const utc = (dateStr) => {
+    const [year, month, day] = dateStr.split('-').map(Number);
+    return Date.UTC(year, month - 1, day);
+  };
+  return (utc(to) - utc(from)) / 86400000;
+}
+
 /** A day of the month with its English suffix: 1st, 2nd, 3rd, 4th, ..., 11th, ..., 21st. */
 export function formatOrdinalDay(day) {
   if (day > 3 && day < 21) return `${day}th`;
