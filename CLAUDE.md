@@ -14,12 +14,13 @@ Single-page React app on Firebase (Auth + Firestore) with one Netlify function f
 
 ## Directory map
 
-- `src/pages/` route views (one file per route; `Dashboard`, `ScheduleActivities`, `DeepFocus` are the big ones)
-- `src/components/layout/` Layout, Header, BottomNav, MobileTopbar, legal layout and terms modal; `common/` shared UI
-- `src/context/` one provider per data domain (Auth, Theme, Activity, Goal, Note, Reminder, Schedule, List)
+- `src/pages/` route views (one file per route; `DeepFocus`, `ScheduleActivities`, `Lists` are the big ones)
+- `src/components/layout/` Layout, Header, BottomNav, MobileTopbar, legal layout and terms modal; `common/` shared UI (use `Modal` for every dialog); `dashboard/` the dashboard cards and calendar; `schedule/` the schedule dialogs
+- `src/context/` one provider per data domain (Auth, Theme, Activity, Goal, Note, Reminder, Schedule, List, Focus)
 - `src/api/user.js` data export, account deletion, terms acceptance
 - `src/config/firebase.js` Firebase client init (generated, see Fragile areas)
-- `src/hooks/` small hooks (`useNow`, `useOnSignOut`)
+- `src/hooks/` small hooks (`useNow`, `useOnSignOut`, `useAsyncAction`, `useSerializedDocField`, `useReadStatus`, `useDailyNoteDraft`)
+- `src/utils/` pure helpers (dates, schedules, ids, document size, focus trap, error reporting)
 - `src/assets/css/` stylesheets; tokens live in `style.css`, themes in `themes.css`
 - `netlify/functions/delete-account.js` verifies the ID token, then recursive-deletes `users/{uid}` and the Auth user
 - `config/generate-firebase-config.js` build script (writes the two Firebase config files, then runs `npx vite build`)
@@ -36,11 +37,11 @@ Single-page React app on Firebase (Auth + Firestore) with one Netlify function f
 | Dev server | `npm run dev` (http://localhost:5173) |
 | Lint | `npm run lint` |
 | Test | `npm run test` (one file: `npx vitest run tests/context/GoalContext.test.jsx`) |
-| Check before commit | `npm run lint && npm run test` |
+| Check before commit | `npm run check` (lint, tests, rule checks) |
 | Build | `npm run build` |
 | Preview build | `npm run preview` |
 
-CI (`.github/workflows/ci.yml`) runs install, lint, test, build on every PR and on pushes to main.
+CI (`.github/workflows/ci.yml`) runs install, lint, rule checks, tests with coverage thresholds, build and a production dependency audit on every PR and on pushes to main.
 
 ## Conventions
 
@@ -58,8 +59,9 @@ CI (`.github/workflows/ci.yml`) runs install, lint, test, build on every PR and 
 ## Fragile areas
 
 - `npm run build` rewrites the tracked files `src/config/firebase.js` and `config/firebase-config.js` from `FIREBASE_*` env vars (public web config is the fallback). Run `git status` after a build and do not commit unintended diffs.
-- `src/context/ScheduleContext.jsx` (600 lines) and `src/pages/Dashboard.jsx` (1,100 lines) carry the most logic and the most coupling.
+- `src/context/ScheduleContext.jsx`, `src/context/NoteContext.jsx` and `src/pages/DeepFocus.jsx` carry the most logic. `src/pages/Dashboard.jsx` ties most contexts together.
+- Notes are stored twice: in the `notes` array of the user document and in the `notes` and `generalNotes` sub-collections. A day has one daily note.
 - Firestore rules, the `users/{uid}` root fields and the focus session schema are protected data. Changing them also means `docs/data-inventory.md`, the export in `src/api/user.js` and the delete function.
-- Auth consent flow special-cases `test@bithab.local` in `AuthContext`; tests rely on it.
-- Rules marked "enforced by test" in `AGENTS.md` have no matching suite under `tests/`; `npm run lint` and `npm run test` do not enforce them.
+- Terms consent comes only from Firestore (`agreed_to_terms`, `terms_version`). No account skips it; the default `getDoc` mock in `tests/setup.js` answers with consent.
+- Rules marked "enforced by test" in `AGENTS.md` are checked by `npm run check:rules` (CI runs it), not by `npm run test`. The others have no automatic check.
 - `dist/`, `node_modules/` and `.agents/vendor/` are generated or vendored. Do not read or edit them.
