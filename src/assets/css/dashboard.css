@@ -1203,7 +1203,7 @@ body.index-page .content {
 
 .reminder-preview-time {
     font-size: 0.75rem;
-    color: #22c55e; /* Green for normal time */
+    color: var(--text-secondary);
     font-weight: 500;
     margin-bottom: 0.25rem;
 }

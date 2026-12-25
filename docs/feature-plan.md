@@ -336,4 +336,4 @@ What building it takes, besides the setup:
 
 Ideas that are not approved:
 
-- The green date of an upcoming reminder on the dashboard is faint in the light themes.
+- The red text of an overdue reminder on the dashboard is faint in the light themes (about 3:1).
