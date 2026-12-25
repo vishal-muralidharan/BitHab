@@ -26,11 +26,15 @@ export default function Notes() {
   const [confirmDialog, setConfirmDialog] = useState(null);
   const [drafts, setDrafts] = useState({});
   const [errorMsg, setErrorMsg] = useState('');
+  // A date being typed goes through other valid dates, so it is saved after a pause or on leaving the box
+  const [dateDrafts, setDateDrafts] = useState({});
+  const [noteToOpen, setNoteToOpen] = useState(null);
   const gridRef = useRef(null);
   const draftsRef = useRef({});
   const timersRef = useRef({});
   const updateNoteRef = useRef(updateNote);
   const isMountedRef = useRef(true);
+  const pendingDatesRef = useRef({});
 
   useEffect(() => {
     updateNoteRef.current = updateNote;
@@ -63,12 +67,36 @@ export default function Notes() {
     });
   };
 
+  const flushDate = (noteId) => {
+    const pending = pendingDatesRef.current[noteId];
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    delete pendingDatesRef.current[noteId];
+    if (isMountedRef.current) {
+      setDateDrafts(prev => {
+        const { [noteId]: _removed, ...rest } = prev;
+        return rest;
+      });
+    }
+    if (!pending.date) return;
+    Promise.resolve(updateNoteRef.current(noteId, { date: pending.date })).catch((error) => {
+      if (!isMountedRef.current) return;
+      setErrorMsg(error?.code === 'day-taken' ? error.message : 'Failed to update note date. Please try again.');
+    });
+  };
+
   useEffect(() => {
     isMountedRef.current = true;
+    const pendingDates = pendingDatesRef.current;
     const timers = timersRef.current;
     const draftsMap = draftsRef.current;
     return () => {
       isMountedRef.current = false;
+      Object.entries(pendingDates).forEach(([noteId, pending]) => {
+        clearTimeout(pending.timer);
+        delete pendingDates[noteId];
+        if (pending.date) Promise.resolve(updateNoteRef.current(noteId, { date: pending.date })).catch(() => {});
+      });
       const pendingIds = new Set([
         ...Object.keys(timers),
         ...Object.keys(draftsMap)
@@ -98,6 +126,13 @@ export default function Notes() {
     gridRef.current.querySelectorAll('.note-content-input').forEach(resizeNoteTextarea);
   }, [filteredNotes, activeType, currentFilter, drafts]);
 
+  // Focusing the text also scrolls the note into view
+  useEffect(() => {
+    if (!noteToOpen) return;
+    const card = [...(gridRef.current?.children || [])].find(el => el.dataset.noteId === noteToOpen.id);
+    card?.querySelector('.note-content-input').focus();
+  }, [noteToOpen]);
+
   // Text wraps differently when the window changes width or the web font arrives
   useEffect(() => {
     let active = true;
@@ -117,7 +152,11 @@ export default function Notes() {
     try {
       setErrorMsg('');
       if (activeType === 'daily') {
-        await addNote(todayStr, '', 'daily');
+        const id = await addNote(todayStr, '', 'daily');
+        if (!isMountedRef.current) return;
+        // The day may have a note already, and the Favorites filter could be hiding it
+        setCurrentFilter('all');
+        setNoteToOpen({ id });
       } else {
         await addNote('Untitled Note', '', 'general');
       }
@@ -154,11 +193,14 @@ export default function Notes() {
   };
 
   const handleDateChange = (noteId, newDate) => {
-    Promise.resolve(updateNote(noteId, { date: newDate })).catch(() => {
-      if (isMountedRef.current) {
-        setErrorMsg('Failed to update note date. Please try again.');
-      }
-    });
+    clearTimeout(pendingDatesRef.current[noteId]?.timer);
+    setErrorMsg('');
+    setDateDrafts(prev => ({ ...prev, [noteId]: newDate }));
+    // A half-typed date reads as empty. It stays in the box, and leaving the box brings the old date back
+    pendingDatesRef.current[noteId] = {
+      date: newDate,
+      timer: newDate ? setTimeout(() => flushDate(noteId), 800) : null
+    };
   };
 
   const handleToggleFavorite = (noteId) => {
@@ -311,6 +353,7 @@ export default function Notes() {
             {filteredNotes.map(note => {
               const favIcon = note.favorite ? 'fas fa-star' : 'far fa-star';
               const draft = drafts[note.id];
+              const dateValue = dateDrafts[note.id] ?? (note.date || '');
               const titleValue = draft?.title !== undefined ? draft.title : (note.title || '');
               const contentValue = draft?.content !== undefined ? draft.content : (note.content || '');
 
@@ -321,13 +364,14 @@ export default function Notes() {
                       {note.type === 'daily' ? (
                         <div className="note-date-display" title="Click to change date">
                           <i className="fas fa-calendar-day" aria-hidden="true"></i>
-                          <span>{formatDateDisplay(note.date) || 'Select date'}</span>
+                          <span>{formatDateDisplay(dateValue || note.date) || 'Select date'}</span>
                           <input 
                             type="date" 
                             className="note-date-input" 
                             aria-label="Note date"
-                            value={note.date || ''}
+                            value={dateValue}
                             onChange={(e) => handleDateChange(note.id, e.target.value)}
+                            onBlur={() => flushDate(note.id)}
                           />
                         </div>
                       ) : (

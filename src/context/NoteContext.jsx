@@ -36,9 +36,27 @@ function normalizeNote(n) {
   };
 }
 
+// Daily notes are one per date, everything else is its own note
+const noteKey = (n) => (n.type === 'daily' && n.date ? `daily_${n.date}` : n.id);
+
+const hasText = (n) => Boolean(n.content && n.content.trim());
+
+// A day can be stored twice. The entry with text stands for it, so that a blank one never hides it.
+function collapseDays(list) {
+  const map = new Map();
+  list.forEach(n => {
+    const key = noteKey(n);
+    const other = map.get(key);
+    const winner = other && hasText(other) && !hasText(n) ? other : n;
+    const favorite = Boolean(n.favorite || other?.favorite);
+    map.set(key, { ...winner, favorite, isFavorite: favorite });
+  });
+  return Array.from(map.values());
+}
+
 function extractNotes(rawNotes) {
   if (Array.isArray(rawNotes)) {
-    return rawNotes.map(normalizeNote);
+    return collapseDays(rawNotes.map(normalizeNote));
   }
   if (typeof rawNotes === 'object' && rawNotes !== null) {
     return Object.entries(rawNotes).map(([dateStr, noteVal]) => {
@@ -57,9 +75,6 @@ function extractNotes(rawNotes) {
   return [];
 }
 
-// Daily notes are one per date, everything else is its own note
-const noteKey = (n) => (n.type === 'daily' && n.date ? `daily_${n.date}` : n.id);
-
 function mergeNotes(primary, secondary) {
   const map = new Map();
   // Insert secondary source first
@@ -77,15 +92,24 @@ function mergeNotes(primary, secondary) {
       const key = noteKey(n);
       const existing = map.get(key);
       if (existing) {
-        const content = n.content && n.content.trim() ? n.content : (existing.content || '');
-        const favorite = n.favorite || existing.favorite;
-        map.set(key, { ...existing, ...n, content, favorite });
+        const content = hasText(n) ? n.content : (existing.content || '');
+        const favorite = Boolean(n.favorite || existing.favorite);
+        map.set(key, { ...existing, ...n, content, favorite, isFavorite: favorite });
       } else {
         map.set(key, n);
       }
     });
   }
   return Array.from(map.values());
+}
+
+// Thrown when a daily note is moved to a day that has one already
+class DayTakenError extends Error {
+  constructor() {
+    super('That day already has a note, so this one was not moved.');
+    this.name = 'DayTakenError';
+    this.code = 'day-taken';
+  }
 }
 
 export function NoteProvider({ children }) {
@@ -95,8 +119,9 @@ export function NoteProvider({ children }) {
   const [error, setError] = useState(null);
   const notesRef = useRef([]);
   const mutationSeqRef = useRef(0);
-  // Keys of the notes seen in the stored list, to tell a note deleted elsewhere from one that was never there
-  const storedKeysRef = useRef(new Set());
+  // The notes last seen in the stored list, by key. Tells a note deleted elsewhere from one that was never there,
+  // and text cleared elsewhere from a stored blank whose text is only in the sub-collection
+  const storedRef = useRef(new Map());
   // Changes are refused until the stored data is read, so that they cannot replace it
   const { status, whenReady, markReady, markFailed } = useReadStatus(currentUser);
 
@@ -113,7 +138,7 @@ export function NoteProvider({ children }) {
 
     const userDocRef = doc(db, 'users', currentUser.uid);
     let isMounted = true;
-    storedKeysRef.current = new Set();
+    storedRef.current = new Map();
 
     // Helper to read legacy/vanilla subcollections: /users/{userId}/notes and /users/{userId}/generalNotes
     async function fetchSubcollections() {
@@ -187,7 +212,10 @@ export function NoteProvider({ children }) {
           const data = docSnap.data();
           if (data.notes) {
             rootNotes = extractNotes(data.notes);
-            rootNotes.forEach(n => storedKeysRef.current.add(noteKey(n)));
+            // The listener may have seen a newer list already
+            rootNotes.forEach(n => {
+              if (!storedRef.current.has(noteKey(n))) storedRef.current.set(noteKey(n), n);
+            });
           }
           if (data.dailyNotes && typeof data.dailyNotes === 'object') {
             rootNotes = mergeNotes(rootNotes, extractNotes(data.dailyNotes));
@@ -249,16 +277,18 @@ export function NoteProvider({ children }) {
         const data = docSnap.data();
         let parsed = [];
         let removed = new Set();
+        let before = new Map();
         if (data.notes) {
           parsed = extractNotes(data.notes);
-          const keys = new Set(parsed.map(noteKey));
+          before = storedRef.current;
+          const seen = new Map(parsed.map(n => [noteKey(n), n]));
           // Only the server's own answer can show that a note is gone. A cached or unconfirmed list can
           // be behind, so it only adds to what was seen
           if (docSnap.metadata?.fromCache || docSnap.metadata?.hasPendingWrites) {
-            keys.forEach(key => storedKeysRef.current.add(key));
+            storedRef.current = new Map([...before, ...seen]);
           } else {
-            removed = new Set([...storedKeysRef.current].filter(key => !keys.has(key)));
-            storedKeysRef.current = keys;
+            removed = new Set([...before.keys()].filter(key => !seen.has(key)));
+            storedRef.current = seen;
           }
         } else if (data.dailyNotes || data.generalNotes) {
           parsed = mergeNotes(extractNotes(data.dailyNotes || {}), extractNotes(data.generalNotes || {}));
@@ -266,7 +296,16 @@ export function NoteProvider({ children }) {
         if (parsed.length > 0 || removed.size > 0) {
           setNotes(prev => {
             // Without this, the next save here would write a deleted note back
-            const kept = prev.filter(n => !removed.has(noteKey(n)));
+            const kept = prev.filter(n => !removed.has(noteKey(n))).map(n => {
+              // Text or a star that the stored list had and no longer has was taken away on purpose.
+              // Drop it here too, or the merge below would keep it
+              const stored = before.get(noteKey(n));
+              const now = stored && storedRef.current.get(noteKey(n));
+              if (!now) return n;
+              const cleared = hasText(stored) && !hasText(now) ? { content: '' } : {};
+              const unstarred = stored.favorite && !now.favorite ? { favorite: false, isFavorite: false } : {};
+              return { ...n, ...cleared, ...unstarred };
+            });
             const merged = mergeNotes(parsed, kept);
             const next = JSON.stringify(prev) === JSON.stringify(merged) ? prev : merged;
             notesRef.current = next;
@@ -388,10 +427,23 @@ export function NoteProvider({ children }) {
     }
   }
 
+  const findDay = (date) => notesRef.current.find(n => n.type === 'daily' && n.date === date);
+
+  // Resolves with the id of the note: the new one, or the one the day already had
   function addNote(titleOrDate, content = '', type = 'daily') {
     const todayStr = formatLocalDateStr();
     const trimmedTitleOrDate = typeof titleOrDate === 'string' ? titleOrDate.trim() : titleOrDate;
     const trimmedContent = typeof content === 'string' ? content.trim() : '';
+
+    // One note per day: a second one would hide the first
+    const sameDay = type === 'daily' && findDay(trimmedTitleOrDate || todayStr);
+    if (sameDay) {
+      const current = sameDay.content.trim();
+      if (!trimmedContent || current === trimmedContent) return Promise.resolve(sameDay.id);
+      return updateNote(sameDay.id, { content: current ? `${sameDay.content}\n\n${trimmedContent}` : trimmedContent })
+        .then(() => sameDay.id);
+    }
+
     const newNote = {
       id: createId('note_'),
       type: type,
@@ -404,10 +456,14 @@ export function NoteProvider({ children }) {
       updatedAt: Date.now()
     };
 
-    return saveNotes([newNote, ...notesRef.current]);
+    return saveNotes([newNote, ...notesRef.current]).then(() => newNote.id);
   }
 
   function updateNote(noteId, updates) {
+    if (updates.date) {
+      const sameDay = findDay(updates.date);
+      if (sameDay && sameDay.id !== noteId) return Promise.reject(new DayTakenError());
+    }
     const updatedNotes = notesRef.current.map(n => {
       if (n.id === noteId) {
         return {
