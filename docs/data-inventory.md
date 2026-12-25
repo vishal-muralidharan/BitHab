@@ -90,7 +90,7 @@ The export is JSON named `bithab-data-export-YYYY-MM-DD.json`. If any sub-collec
 `restoreUserData()` in `src/api/user.js` adds what is missing from an export file. `planRestore()` in `src/utils/restore.js` decides what that is.
 
 - It writes the same fields as the app, in the shapes of sections 2 and 3. It drops fields it does not know. A new field in the data layer has to be added there too.
-- An item that exists, by its id, stays as it is. A day has one note, so a note on a day that has one is not added.
+- An item that exists, by its id, stays as it is. So a sub-activity, subgoal or list entry that was deleted from it does not come back, and logs of such a sub-activity are left out. A day has one note, so a note on a day that has one is not added.
 - Logs are added for every activity that exists. Planned days, skipped days and patterns are added only for activities that the restore adds.
 - Never restored: the profile, the consent, the theme and the timer length.
 - The file is read in the browser and is not sent anywhere else.

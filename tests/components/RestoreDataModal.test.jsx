@@ -42,7 +42,7 @@ describe('RestoreDataModal', () => {
   it('offers no restore when nothing is missing', async () => {
     api.previewRestore.mockResolvedValue({ ...PLAN, total: 0, rows: [{ label: 'Goals', added: 0, present: 2 }] });
     choose();
-    expect(await screen.findByText(/has nothing that is missing here/)).toBeInTheDocument();
+    expect(await screen.findByText(/would add nothing\. Items that are here already are not compared/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Restore/ })).not.toBeInTheDocument();
   });
 
