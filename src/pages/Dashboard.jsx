@@ -23,7 +23,7 @@ export default function Dashboard() {
   const { goals, loading: goalsLoading, toggleGoal } = useGoals();
   const { notes, status: notesStatus, addNote, updateNote } = useNotes();
   const { reminders, loading: remindersLoading } = useReminders();
-  const { schedules, logs, skipped, patterns, toggleActivityLog } = useSchedule();
+  const { schedules, logs, skipped, patterns, toggleActivityLog, setDateStatus } = useSchedule();
   const { run, error: actionError, clearError } = useAsyncAction();
   const navigate = useNavigate();
 
@@ -97,7 +97,7 @@ export default function Dashboard() {
       }
 
       // If clicked on an activity pill, group filter title, or inline expand button, keep logging open
-      if (e.target.closest('.pill, .subactivity-pill, .pills-container, .activity-group-title, .inline-logging-expand-btn')) {
+      if (e.target.closest('.pill, .subactivity-pill, .pills-container, .activity-group-title, .inline-logging-expand-btn, .due-skip-btn')) {
         return;
       }
 
@@ -269,7 +269,8 @@ export default function Dashboard() {
               onOpen={(activityId, subActivityId) => navigate('/schedule-activities', { state: { activityId, subActivityId } })}
             />
           )}
-          onToggleLog={(id) => run(() => toggleActivityLog(id, selectedDateStr), 'Could not update the activity. Please try again.')}
+          onToggleLog={(id, parentId) => run(() => toggleActivityLog(id, selectedDateStr, parentId), 'Could not update the activity. Please try again.')}
+          onSkip={(id, skip) => run(() => setDateStatus(id, selectedDateStr, skip ? 'skipped' : 'planned'), 'Could not update the activity. Please try again.')}
         />
 
         {/* Notes Component */}

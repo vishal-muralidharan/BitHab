@@ -25,7 +25,7 @@ These hold for every item:
 | 8 | F3 | Ongoing schedules | M | X6 | Done | [153](https://github.com/vishal-muralidharan/BitHab/pull/153) |
 | 9 | F1 | Habit streaks and history | M | X5 | Done | [154](https://github.com/vishal-muralidharan/BitHab/pull/154) |
 | 10 | F4 | Archive habits | M | F1 | Done | [155](https://github.com/vishal-muralidharan/BitHab/pull/155) |
-| 11 | F2 | Today's plan on the dashboard | M | None | Not started | |
+| 11 | F2 | Today's plan on the dashboard | M | None | Done | |
 | 12 | F5 | Complete and repeat reminders | M | X4 | Not started | |
 | 13 | F6 | Reminder alerts while BitHab is open | M | F5 | Not started | |
 | 14 | F7 | Add a reminder to your calendar | S | F5 | Not started | |
@@ -102,13 +102,13 @@ Out of scope: badges, sharing, streak freezes.
 
 For the selected day, due habits come first with "2 of 5 done", and can be skipped there. Nothing new is stored.
 
-- [ ] Due habits come before others.
-- [ ] The count covers due habits and leaves out skipped ones.
-- [ ] Skip and undo skip work, and the calendar dots update.
-- [ ] Completing a skipped habit clears the skip.
-- [ ] "Nothing due" and "All done" states show.
-- [ ] Habits that are not due can still be logged.
-- [ ] Past and future days work.
+- [x] Due habits come before others.
+- [x] The count covers due habits and leaves out skipped ones.
+- [x] Skip and undo skip work, and the calendar dots update.
+- [x] Completing a skipped habit clears the skip.
+- [x] "Nothing due" and "All done" states show.
+- [x] Habits that are not due can still be logged.
+- [x] Past and future days work.
 
 Out of scope: reordering habits, times of day.
 
