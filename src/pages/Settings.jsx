@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme, THEME_STORAGE_KEY } from '../context/ThemeContext';
 import { GoogleAuthProvider, EmailAuthProvider, reauthenticateWithPopup, reauthenticateWithCredential } from 'firebase/auth';
 import { deleteUserAccount } from '../api/user';
+import { clearReminderAlerts } from '../utils/reminderAlerts';
 import ConfirmModal from '../components/common/ConfirmModal';
 import { logError } from '../utils/reportError';
 
@@ -63,6 +64,8 @@ export default function SettingsPage() {
     } catch (e) {
       console.warn('Could not clear local theme preferences', e);
     }
+
+    clearReminderAlerts();
 
     setDeleteModalOpen(false);
     setReauthModalOpen(false);

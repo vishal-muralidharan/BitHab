@@ -83,7 +83,7 @@ export default function PrivacyPage() {
           </p>
           <p>We utilize client-side browser storage exclusively for functional purposes:</p>
           <ul>
-            <li><strong>localStorage:</strong> Stores your active theme palette and Dark/Light mode preference so your interface renders instantly without visual flash.</li>
+            <li><strong>localStorage:</strong> Stores your active theme palette and Dark/Light mode preference so your interface renders instantly without visual flash. It also stores which of your reminders have already been shown, or are snoozed, on this device; this record is removed when you sign out.</li>
             <li><strong>Firebase Auth Token Storage (IndexedDB / Web Storage):</strong> Stores encrypted cryptographic session tokens to keep you safely logged in between browser sessions.</li>
           </ul>
         </section>

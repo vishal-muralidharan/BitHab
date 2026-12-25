@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '../utils/test-utils';
 import SettingsPage from '../../src/pages/Settings';
 import { THEME_STORAGE_KEY } from '../../src/context/ThemeContext';
+import { ALERTS_STORAGE_KEY } from '../../src/utils/reminderAlerts';
 import * as userApi from '../../src/api/user';
 import * as firebaseAuth from 'firebase/auth';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -83,12 +84,15 @@ describe('Settings Page', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Delete My Account' }));
     }
 
-    it('removes the theme cache key after a successful delete', async () => {
+    it('removes the theme cache key and the alert records after a successful delete', async () => {
       window.localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify({ theme: 'oceanic-depths', isDarkMode: true }));
+
+      window.localStorage.setItem(ALERTS_STORAGE_KEY, JSON.stringify({ uid: 'u1', seen: {} }));
 
       confirmDeletion();
 
       await waitFor(() => expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBeNull());
+      expect(window.localStorage.getItem(ALERTS_STORAGE_KEY)).toBeNull();
     });
 
     it('keeps the theme cache key when the delete fails', async () => {

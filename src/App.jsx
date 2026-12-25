@@ -5,6 +5,7 @@ import ErrorBoundary from './components/common/ErrorBoundary';
 
 import PublicLegalLayout from './components/layout/PublicLegalLayout';
 import TermsAgreementModal from './components/layout/TermsAgreementModal';
+import ReminderAlerts from './components/schedule/ReminderAlerts';
 
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -87,6 +88,8 @@ function App() {
               
               <Route path="/*" element={
               <PrivateRoute>
+                {/* Outside the layout, so that it shows on the focus pages too */}
+                <ReminderAlerts />
                 <Layout>
                   {/* Inside the layout, so the header and navigation stay while a page loads */}
                   <Suspense fallback={<Spinner />}>

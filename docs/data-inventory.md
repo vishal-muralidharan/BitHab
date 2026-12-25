@@ -61,6 +61,7 @@ Older documents in these sub-collections may hold further fields. The export inc
 | Item | Contents | Written by | Removed |
 | :--- | :--- | :--- | :--- |
 | `localStorage` `bithab-theme-preferences` | `currentTheme`, `isDarkMode`, `updatedAt` | `src/context/ThemeContext.jsx` | On account deletion, on this device only (`src/pages/Settings.jsx`) |
+| `localStorage` `bithab-reminder-alerts` | `uid`, `seen` (map of reminder id, date and time to 0, or to the time until which it is snoozed) | `src/utils/reminderAlerts.js` | On sign-out and account deletion; entries after 2 days |
 | Firebase Auth session (browser storage) | sign-in tokens | Firebase SDK | On sign-out |
 
 ## 5. Processing
@@ -76,7 +77,7 @@ Older documents in these sub-collections may hold further fields. The export inc
      - Retention: up to 90 days for errors (30 on the Sentry Developer plan, 90 during a trial or on a paid plan), 30 days for logs.
 - **Function logs:** `delete-account` logs events with a shortened hash of the `uid` and an error type. They are kept by Netlify, and by Sentry without the hash when `SENTRY_DSN` is set. They are not part of the export or of account deletion.
 - **No third-party analytics or tracking:** no analytics service, marketing cookies, tracking pixels or advertising SDKs.
-- **Reminders** run in the app only. No push notifications, emails or SMS messages are sent.
+- **Reminders** run in the app only, while it is open. When the user turns it on, the page itself also shows them as browser notifications. No push notifications, emails or SMS messages are sent.
 
 ## 6. Export
 
