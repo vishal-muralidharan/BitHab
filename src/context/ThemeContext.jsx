@@ -24,7 +24,7 @@ const THEMES = {
             '--surface-color': '#E6F0FA',
             '--accent-color': '#0969DA',
             '--text-primary': '#0D3A5F',
-            '--text-secondary': '#4E7BA3',
+            '--text-secondary': '#39668D',
             '--border-color': '#C5D9ED'
         }
     },
@@ -47,7 +47,7 @@ const THEMES = {
             '--surface-color': '#E6F5EA',
             '--accent-color': '#1A7F37',
             '--text-primary': '#0F4C23',
-            '--text-secondary': '#3D8555',
+            '--text-secondary': '#2D7144',
             '--border-color': '#C5E8D1'
         }
     },
@@ -139,7 +139,7 @@ const THEMES = {
             '--surface-color': '#FFE4EE',
             '--accent-color': '#D81B60',
             '--text-primary': '#6B1437',
-            '--text-secondary': '#9C4D6B',
+            '--text-secondary': '#954564',
             '--border-color': '#FFCCE0'
         }
     }

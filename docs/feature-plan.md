@@ -35,7 +35,7 @@ These hold for every item:
 | 18 | L1 | Long names on the Focus page | S | None | Done | [164](https://github.com/vishal-muralidharan/BitHab/pull/164) |
 | 19 | L2 | Date and time icons in dark mode | S | None | Done | [165](https://github.com/vishal-muralidharan/BitHab/pull/165) |
 | 20 | L3 | Edit Goal at 320 px | S | None | Done | [166](https://github.com/vishal-muralidharan/BitHab/pull/166) |
-| 21 | L4 | Contrast of small grey text | S | None | Not started | |
+| 21 | L4 | Contrast of small grey text | S | None | Done | |
 | 22 | L5 | Keep both notes that share a day | M | X3 | Not started | |
 | 23 | L6 | Security headers | S | None | Not started | |
 | 24 | L7 | Database rule tests | M | None | Not started | |
@@ -250,8 +250,8 @@ Approved by the owner on 2026-12-25, after the features above were done.
 
 ### L4. Contrast of small grey text
 
-- [ ] The secondary text colour has a contrast of 4.5:1 or more on every card and page background, in all themes, light and dark.
-- [ ] A test computes this from the theme values.
+- [x] The secondary text colour has a contrast of 4.5:1 or more on every card and page background, in all themes, light and dark.
+- [x] A test computes this from the theme values.
 
 ### L5. Keep both notes that share a day
 
@@ -328,4 +328,6 @@ What building it takes, besides the setup:
 
 ## Later
 
-Ideas that are not approved: none at the moment.
+Ideas that are not approved:
+
+- The green date of an upcoming reminder on the dashboard is faint in the light themes.
