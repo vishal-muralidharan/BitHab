@@ -19,7 +19,7 @@ Single-page React app on Firebase (Auth + Firestore) with one Netlify function f
 - `src/context/` one provider per data domain (Auth, Theme, Activity, Goal, Note, Reminder, Schedule, List, Focus)
 - `src/api/user.js` data export, account deletion, terms acceptance
 - `src/config/firebase.js` Firebase client init (generated, see Fragile areas)
-- `src/hooks/` small hooks (`useNow`, `useOnSignOut`, `useAsyncAction`, `useSerializedDocField`, `useReadStatus`, `useDailyNoteDraft`)
+- `src/hooks/` small hooks (`useNow`, `useOnSignOut`, `useAsyncAction`, `useSerializedDocField`, `useReadStatus`, `useDailyNoteDraft`, `useOpenedItem` for the item a search result opens)
 - `src/utils/` pure helpers (dates, schedules, ids, document size, focus trap, error reporting)
 - `src/assets/css/` stylesheets; tokens live in `style.css`, themes in `themes.css`
 - `netlify/functions/delete-account.js` verifies the ID token, then recursive-deletes `users/{uid}` and the Auth user

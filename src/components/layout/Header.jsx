@@ -116,6 +116,9 @@ export default function Header() {
           </>
         ) : (
           <>
+            <Link to="/search" className="header-btn theme-toggle-btn" title="Search" aria-label="Search">
+              <i className="fas fa-search" aria-hidden="true"></i>
+            </Link>
             <Link 
               to="/settings" 
               className="header-btn theme-toggle-btn" 

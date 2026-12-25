@@ -31,7 +31,7 @@ These hold for every item:
 | 14 | F7 | Add a reminder to your calendar | S | F5 | Done | [159](https://github.com/vishal-muralidharan/BitHab/pull/159) |
 | 15 | F10 | Manage your account | S | None | Done | [160](https://github.com/vishal-muralidharan/BitHab/pull/160) |
 | 16 | F9 | Goal target dates | S | None | Done | [161](https://github.com/vishal-muralidharan/BitHab/pull/161) |
-| 17 | F8 | Search | M | X3, F4, F5 | Not started | |
+| 17 | F8 | Search | M | X3, F4, F5 | Done | [162](https://github.com/vishal-muralidharan/BitHab/pull/162) |
 | - | X7 | Legal placeholders and wrong claims | S | Owner facts | Blocked | |
 
 ## Fixes
@@ -185,12 +185,12 @@ Out of scope: live calendar sync.
 
 One search across notes, lists, goals, habits and reminders, on data that is already loaded.
 
-- [ ] Finds text in titles, contents, list items and subgoals, ignoring case.
-- [ ] Results are grouped by type with matched text marked.
-- [ ] Opening a result shows that item.
-- [ ] Special characters are treated as plain text.
-- [ ] No results, empty query and not-loaded states show.
-- [ ] Search text is never stored or put in the address.
+- [x] Finds text in titles, contents, list items and subgoals, ignoring case.
+- [x] Results are grouped by type with matched text marked.
+- [x] Opening a result shows that item.
+- [x] Special characters are treated as plain text.
+- [x] No results, empty query and not-loaded states show.
+- [x] Search text is never stored or put in the address.
 
 Out of scope: typo matching, focus history.
 

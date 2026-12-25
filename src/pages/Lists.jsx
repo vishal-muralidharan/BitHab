@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useLists } from '../context/ListContext';
+import { useOpenedItem } from '../hooks/useOpenedItem';
 import { userMessageFor } from '../utils/docSize';
 import Modal from '../components/common/Modal';
 import ConfirmModal from '../components/common/ConfirmModal';
@@ -35,6 +36,7 @@ function getListSummary(list) {
 
 export default function Lists() {
   const {
+    status,
     lists,
     loading,
     addList,
@@ -75,6 +77,12 @@ export default function Lists() {
     setModalTitleDraft(list.title);
     setActiveListId(list.id);
   };
+
+  // From a search result
+  useOpenedItem(status === 'ready', ({ id }) => {
+    const list = lists.find(l => l.id === id);
+    if (list) openListModal(list);
+  });
 
   const closeListModal = () => {
     setEditingItem(null);
@@ -184,6 +192,7 @@ export default function Lists() {
     return (
       <li
         key={item.id}
+        data-id={item.id}
         className={`list-item ${item.completed ? 'completed' : ''}`}
       >
         {list.type === 'numbered' ? (

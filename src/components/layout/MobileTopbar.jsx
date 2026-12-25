@@ -51,6 +51,9 @@ export default function MobileTopbar() {
           </>
         ) : (
           <>
+            <Link to="/search" className="theme-toggle-btn" title="Search" aria-label="Search (mobile)">
+              <i className="fas fa-search" aria-hidden="true"></i>
+            </Link>
             <Link 
               to="/settings" 
               className="theme-toggle-btn" 

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useActivities } from '../context/ActivityContext';
 import { useSchedule } from '../context/ScheduleContext';
 import { useAsyncAction } from '../hooks/useAsyncAction';
+import { useOpenedItem } from '../hooks/useOpenedItem';
 import { NotLoadedError } from '../hooks/useReadStatus';
 import { logError } from '../utils/reportError';
 import Modal from '../components/common/Modal';
@@ -18,6 +19,7 @@ export default function Activities() {
   const { 
     activities: allActivities,
     activeActivities: activities,
+    status,
     loading, 
     addActivity, 
     editActivity, 
@@ -89,6 +91,9 @@ export default function Activities() {
 
   const [confirmDialog, setConfirmDialog] = useState(null);
   const [restoredName, setRestoredName] = useState('');
+
+  // From a search result
+  useOpenedItem(status === 'ready', ({ id }) => setExpandedActivities(prev => new Set(prev).add(id)));
 
   const toggleExpand = (id) => {
     setExpandedActivities(prev => {

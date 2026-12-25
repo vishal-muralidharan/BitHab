@@ -14,7 +14,7 @@ export default function ArchivedActivities({ activities, hasSchedule, onRemoveSc
       <h2 id="archived-title">Archived ({activities.length})</h2>
       <ul>
         {activities.map(activity => (
-          <li key={activity.id}>
+          <li key={activity.id} data-id={activity.id}>
             <div className="archived-row">
               <div className="archived-name">
                 <span>{activity.name}</span>

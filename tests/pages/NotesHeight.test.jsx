@@ -1,5 +1,6 @@
 import { render, screen, act } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import Notes from '../../src/pages/Notes';
 import { NoteProvider } from '../../src/context/NoteContext';
 import { AuthProvider } from '../../src/context/AuthContext';
@@ -27,7 +28,8 @@ describe('Notes page note height', () => {
         <NoteProvider>
           <Notes />
         </NoteProvider>
-      </AuthProvider>
+      </AuthProvider>,
+      { wrapper: MemoryRouter }
     );
     await act(async () => {});
     await act(async () => {

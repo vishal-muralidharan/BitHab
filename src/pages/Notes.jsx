@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import ConfirmModal from '../components/common/ConfirmModal';
 import { useNotes } from '../context/NoteContext';
+import { useOpenedItem } from '../hooks/useOpenedItem';
 import { userMessageFor } from '../utils/docSize';
 import { formatLocalDateStr } from '../utils/date';
 
@@ -39,6 +40,15 @@ export default function Notes() {
   useEffect(() => {
     updateNoteRef.current = updateNote;
   }, [updateNote]);
+
+  // From a search result
+  useOpenedItem(status === 'ready', ({ id }) => {
+    const note = notes.find(n => n.id === id);
+    if (!note) return;
+    setActiveType(note.type);
+    setCurrentFilter('all');
+    setNoteToOpen({ id });
+  });
 
   const clearNoteTimer = (noteId) => {
     if (timersRef.current[noteId]) {
