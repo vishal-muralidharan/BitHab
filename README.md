@@ -88,6 +88,7 @@ Every command matches a script in `package.json` or a command on the project car
 - `npm run build`: generates the Firebase configuration and builds the production bundle with Vite.
 - `npm run lint`: runs static code analysis with Oxlint.
 - `npm run test`: runs the Vitest test suite.
+- `npm run test:rules`: tests `firestore.rules` in the local Firestore emulator. It needs Java 21 and never contacts a real project.
 - `npm run preview`: previews the production build locally.
 
 ## Tests
@@ -128,6 +129,7 @@ BitHab/
 │   ├── App.jsx         # Root router component
 │   └── main.jsx        # Application entry point
 ├── tests/              # Vitest test suites and setup files
+├── firebase.json       # Rules file and emulator ports for the Firebase CLI
 ├── firestore.rules     # Firestore security rules
 ├── index.html          # HTML entry point
 ├── netlify.toml        # Netlify deployment configuration
@@ -143,6 +145,7 @@ The application deploys to Netlify.
 - Publish directory: `dist`
 - Serverless functions directory: `netlify/functions`
 - Client side routing: configured via `netlify.toml` with redirect rules pointing `/*` to `/index.html` with status 200.
+- Database rules: a deployment does not publish `firestore.rules`. Run `npx firebase-tools deploy --only firestore:rules --project <project id>` after they change.
 - Security headers: set in `netlify.toml`. A new outside address, such as a font host or an API, must be added to the content security policy there, or browsers block it.
 
 ## Author and License

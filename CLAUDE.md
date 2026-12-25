@@ -24,7 +24,7 @@ Single-page React app on Firebase (Auth + Firestore) with one Netlify function f
 - `src/assets/css/` stylesheets; tokens live in `style.css`, themes in `themes.css`
 - `netlify/functions/delete-account.js` verifies the ID token, then recursive-deletes `users/{uid}` and the Auth user
 - `config/generate-firebase-config.js` build script (writes the two Firebase config files, then runs `npx vite build`)
-- `tests/` Vitest suites mirroring `src/` (`components`, `context`, `pages`), plus `setup.js` and `utils/test-utils.jsx`
+- `tests/` Vitest suites mirroring `src/` (`components`, `context`, `pages`), plus `setup.js` and `utils/test-utils.jsx`. `rules/` tests `firestore.rules` and has its own config
 - `firestore.rules` owner-only access under `/users/{uid}/**`, everything else denied
 - `docs/data-inventory.md` every stored field; keep it in step with the data layer
 - `.agents/` agent pipeline: skills, `project-profile.yaml`, handoff kit. `AGENTS.md` is generated from the profile
@@ -37,11 +37,12 @@ Single-page React app on Firebase (Auth + Firestore) with one Netlify function f
 | Dev server | `npm run dev` (http://localhost:5173) |
 | Lint | `npm run lint` |
 | Test | `npm run test` (one file: `npx vitest run tests/context/GoalContext.test.jsx`) |
+| Database rule tests | `npm run test:rules` (Firestore emulator; needs Java 21) |
 | Check before commit | `npm run check` (lint, tests, rule checks) |
 | Build | `npm run build` |
 | Preview build | `npm run preview` |
 
-CI (`.github/workflows/ci.yml`) runs install, lint, rule checks, tests with coverage thresholds, build and a production dependency audit on every PR and on pushes to main.
+CI (`.github/workflows/ci.yml`) runs install, lint, rule checks, tests with coverage thresholds, build, the database rule tests and a production dependency audit on every PR and on pushes to main.
 
 ## Conventions
 
@@ -62,6 +63,7 @@ CI (`.github/workflows/ci.yml`) runs install, lint, rule checks, tests with cove
 - `src/context/ScheduleContext.jsx`, `src/context/NoteContext.jsx` and `src/pages/DeepFocus.jsx` carry the most logic. `src/pages/Dashboard.jsx` ties most contexts together.
 - Notes are stored twice: in the `notes` array of the user document and in the `notes` and `generalNotes` sub-collections. A day has one daily note.
 - Firestore rules, the `users/{uid}` root fields and the focus session schema are protected data. Changing them also means `docs/data-inventory.md`, the export in `src/api/user.js` and the delete function.
+- Merging does not publish `firestore.rules`. The owner runs `npx firebase-tools deploy --only firestore:rules --project <project id>`.
 - Terms consent comes only from Firestore (`agreed_to_terms`, `terms_version`). No account skips it; the default `getDoc` mock in `tests/setup.js` answers with consent.
 - Rules marked "enforced by test" in `AGENTS.md` are checked by `npm run check:rules` (CI runs it), not by `npm run test`. The others have no automatic check.
 - `dist/`, `node_modules/` and `.agents/vendor/` are generated or vendored. Do not read or edit them.
