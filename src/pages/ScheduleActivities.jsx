@@ -536,7 +536,7 @@ export default function ScheduleActivities() {
                       </div>
                       <div className="stat-tile">
                         <span className="stat-label">Completed Days</span>
-                        <span className="stat-value success" data-testid="stat-completed">{progress.totalCompleted}</span>
+                        <span className="stat-value success" data-testid="stat-completed">{progress.totalLogged}</span>
                       </div>
                       <div className="stat-tile">
                         <span className="stat-label">Skipped Days</span>
