@@ -27,7 +27,7 @@ These hold for every item:
 | 10 | F4 | Archive habits | M | F1 | Done | [155](https://github.com/vishal-muralidharan/BitHab/pull/155) |
 | 11 | F2 | Today's plan on the dashboard | M | None | Done | [156](https://github.com/vishal-muralidharan/BitHab/pull/156) |
 | 12 | F5 | Complete and repeat reminders | M | X4 | Done | [157](https://github.com/vishal-muralidharan/BitHab/pull/157) |
-| 13 | F6 | Reminder alerts while BitHab is open | M | F5 | Not started | |
+| 13 | F6 | Reminder alerts while BitHab is open | M | F5 | Done | [158](https://github.com/vishal-muralidharan/BitHab/pull/158) |
 | 14 | F7 | Add a reminder to your calendar | S | F5 | Not started | |
 | 15 | F10 | Manage your account | S | None | Not started | |
 | 16 | F9 | Goal target dates | S | None | Not started | |
@@ -158,14 +158,14 @@ Out of scope: custom rules such as "second Tuesday".
 
 An in-app alert when a reminder is due, plus an optional browser notification. One new browser-storage item.
 
-- [ ] A due reminder alerts once, even with two tabs open.
-- [ ] A reload does not repeat an alert.
-- [ ] Reminders missed in the last 24 hours show as one summary on opening.
-- [ ] Browser permission is asked only after a click.
-- [ ] Denied or unsupported notifications fall back to the in-app alert, with an explanation.
-- [ ] Done and Snooze work.
-- [ ] Alert records are cleared on sign-out and account deletion.
-- [ ] The app states that alerts need BitHab to be open.
+- [x] A due reminder alerts once, even with two tabs open.
+- [x] A reload does not repeat an alert.
+- [x] Reminders missed in the last 24 hours show as one summary on opening.
+- [x] Browser permission is asked only after a click.
+- [x] Denied or unsupported notifications fall back to the in-app alert, with an explanation.
+- [x] Done and Snooze work.
+- [x] Alert records are cleared on sign-out and account deletion.
+- [x] The app states that alerts need BitHab to be open.
 
 Out of scope: push, email or SMS.
 

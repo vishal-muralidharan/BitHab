@@ -6,6 +6,7 @@ import { userMessageFor } from '../utils/docSize';
 import { logError } from '../utils/reportError';
 import Modal from '../components/common/Modal';
 import ConfirmModal from '../components/common/ConfirmModal';
+import AlertSettings from '../components/schedule/AlertSettings';
 import RepeatField from '../components/schedule/RepeatField';
 import { nextReminderDate, REPEATS } from '../utils/reminders';
 
@@ -221,6 +222,8 @@ export default function Reminders() {
           <h1>Reminders</h1>
           <p className="page-subtitle">Set reminders for future events</p>
         </div>
+
+        <AlertSettings />
 
         {actionError && (
           <div className="lists-error-alert" role="alert">

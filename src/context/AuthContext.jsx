@@ -4,6 +4,7 @@ import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../config/firebase';
 import { CURRENT_TERMS_VERSION } from '../config/legal';
 import { logError } from '../utils/reportError';
+import { clearReminderAlerts } from '../utils/reminderAlerts';
 
 const AuthContext = createContext();
 
@@ -127,6 +128,8 @@ export function AuthProvider({ children }) {
             }
           });
       } else {
+        // Here and not in useOnSignOut, which also runs while the page is still finding out who is signed in
+        clearReminderAlerts();
         if (isMounted) {
           setAgreedToTerms(false);
           setTermsVersion(null);
