@@ -17,7 +17,7 @@ Personal habit and productivity tracking web application with interactive calend
 - 🎨 **6 themes**, each in light and dark.
 - 🔍 **Search** in notes, lists, goals, habits and reminders.
 - 👤 **Your account**: change your name or password.
-- 🔒 **Your data**: export it as JSON, or delete your account.
+- 🔒 **Your data**: export it as JSON, restore what is missing from an export, or delete your account.
 
 ## Tech Stack
 
