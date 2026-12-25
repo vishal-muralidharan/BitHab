@@ -656,6 +656,11 @@
     font-size: 0.85rem;
 }
 
+/* The browser draws the calendar icon dark otherwise */
+body.dark .pattern-input {
+    color-scheme: dark;
+}
+
 .pattern-date-range {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
