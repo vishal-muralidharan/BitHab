@@ -37,7 +37,7 @@ These hold for every item:
 | 20 | L3 | Edit Goal at 320 px | S | None | Done | [166](https://github.com/vishal-muralidharan/BitHab/pull/166) |
 | 21 | L4 | Contrast of small grey text | S | None | Done | [167](https://github.com/vishal-muralidharan/BitHab/pull/167) |
 | 22 | L5 | Keep both notes that share a day | M | X3 | Done | [168](https://github.com/vishal-muralidharan/BitHab/pull/168) |
-| 23 | L6 | Security headers | S | None | Not started | |
+| 23 | L6 | Security headers | S | None | Done | [169](https://github.com/vishal-muralidharan/BitHab/pull/169) |
 | 24 | L7 | Database rule tests | M | None | Not started | |
 | 25 | L8 | One home for notes | L | L5 | Not started | |
 | 26 | L9 | One home for logs | M | L8 | Not started | |
@@ -264,10 +264,10 @@ Two entries for one day with different text are both shown, and neither is lost 
 
 ### L6. Security headers
 
-- [ ] The site sends a content security policy, and headers against framing, content sniffing and unneeded browser features.
-- [ ] Sign-in, data, account deletion and Deep Focus fullscreen work with these headers.
-- [ ] Google sign-in is not blocked.
-- [ ] A test reads the headers from `netlify.toml`.
+- [x] The site sends a content security policy, and headers against framing, content sniffing and unneeded browser features.
+- [x] Sign-in, data, account deletion and Deep Focus fullscreen work with these headers.
+- [x] Google sign-in is not blocked.
+- [x] A test reads the headers from `netlify.toml`.
 
 ### L7. Database rule tests
 
