@@ -129,6 +129,24 @@ describe('completing and repeating reminders', () => {
     expect(saved).toEqual([{ id: 'old', text: 'Old', date: '2026-06-01', time: '08:00', completed: true }]);
   });
 
+  it('saves a coming reminder as a calendar file, and says that changes do not follow', async () => {
+    const files = [];
+    URL.createObjectURL = vi.fn((blob) => { files.push(blob); return 'blob:x'; });
+    URL.revokeObjectURL = vi.fn();
+    const names = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function click() { names.push(this.download); });
+    await open([once, { ...once, id: 'past', text: 'Past', date: '2026-06-01' }]);
+
+    // Not for the past one
+    expect(screen.getAllByRole('button', { name: 'Add to calendar' })).toHaveLength(1);
+    await press('Add to calendar');
+    expect(names).toEqual(['bithab-reminder-2026-06-15.ics']);
+    expect(files[0].type).toMatch(/^text\/calendar/);
+    expect(await files[0].text()).toContain('SUMMARY:Pay rent');
+    expect(screen.getByRole('status')).toHaveTextContent('Later changes in BitHab do not reach your calendar.');
+    expect(saved).toBeNull();
+  });
+
   it('goes back and says so when it cannot be saved', async () => {
     await open([once]);
     firestore.setDoc.mockRejectedValue(new Error('unavailable'));

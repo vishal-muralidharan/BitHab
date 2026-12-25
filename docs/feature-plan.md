@@ -28,7 +28,7 @@ These hold for every item:
 | 11 | F2 | Today's plan on the dashboard | M | None | Done | [156](https://github.com/vishal-muralidharan/BitHab/pull/156) |
 | 12 | F5 | Complete and repeat reminders | M | X4 | Done | [157](https://github.com/vishal-muralidharan/BitHab/pull/157) |
 | 13 | F6 | Reminder alerts while BitHab is open | M | F5 | Done | [158](https://github.com/vishal-muralidharan/BitHab/pull/158) |
-| 14 | F7 | Add a reminder to your calendar | S | F5 | Not started | |
+| 14 | F7 | Add a reminder to your calendar | S | F5 | Done | |
 | 15 | F10 | Manage your account | S | None | Not started | |
 | 16 | F9 | Goal target dates | S | None | Not started | |
 | 17 | F8 | Search | M | X3, F4, F5 | Not started | |
@@ -173,11 +173,11 @@ Out of scope: push, email or SMS.
 
 Download a reminder as an `.ics` file.
 
-- [ ] The file has the right text, local time and an alert.
-- [ ] Repeats carry over.
-- [ ] Commas, line breaks, emoji and long text are handled.
-- [ ] A past one-off cannot be exported.
-- [ ] The user is told that later edits do not sync.
+- [x] The file has the right text, local time and an alert.
+- [x] Repeats carry over.
+- [x] Commas, line breaks, emoji and long text are handled.
+- [x] A past one-off cannot be exported.
+- [x] The user is told that later edits do not sync.
 
 Out of scope: live calendar sync.
 
