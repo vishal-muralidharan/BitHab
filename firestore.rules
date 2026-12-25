@@ -58,6 +58,15 @@ service cloud.firestore {
       }
     }
 
+    // Feature flags: everyone reads them, also before sign in. Only an account with the admin claim changes them.
+    // The names are not listed, so a new flag needs no new rules.
+    match /system_config/feature_flags {
+      allow read: if true;
+      allow create, update: if isAuthenticated() && request.auth.token.get('admin', false) == true
+        && request.resource.data.values().hasOnly([true, false]) && request.resource.data.size() <= 100;
+      allow delete: if false;
+    }
+
     // Default deny for all other collections and documents
     match /{document=**} {
       allow read, write: if false;

@@ -164,3 +164,36 @@ describe('everything else', () => {
     await assertFails(setDoc(doc(owner, 'settings/app'), { open: true }));
   });
 });
+
+describe('the feature flags', () => {
+  const FLAGS = 'system_config/feature_flags';
+  const merge = { merge: true };
+  const admin = () => doc(env.authenticatedContext('boss', { admin: true }).firestore(), FLAGS);
+
+  it('are read by anyone, also before sign in', async () => {
+    await assertSucceeds(getDoc(doc(visitor, FLAGS)));
+  });
+
+  it('are created and changed by an admin, also a flag the rules have never seen', async () => {
+    await assertSucceeds(setDoc(admin(), { goals: false }, merge));
+    await assertSucceeds(setDoc(admin(), { goals: true, brandNew: false }, merge));
+  });
+
+  it('are changed by nobody else', async () => {
+    await assertFails(setDoc(doc(visitor, FLAGS), { goals: false }, merge));
+    await assertFails(setDoc(doc(owner, FLAGS), { goals: false }, merge));
+    await assertFails(setDoc(doc(env.authenticatedContext('eve', { admin: 'true' }).firestore(), FLAGS), { goals: false }, merge));
+  });
+
+  it('take only true and false, and are never deleted', async () => {
+    for (const value of ['no', 0, null, { on: true }]) await assertFails(setDoc(admin(), { goals: value }, merge));
+    await assertSucceeds(setDoc(admin(), { goals: false }, merge));
+    await assertFails(deleteDoc(admin()));
+  });
+
+  it('give an admin no other access', async () => {
+    const db = env.authenticatedContext('boss', { admin: true }).firestore();
+    await assertFails(setDoc(doc(db, 'system_config/other'), { a: true }));
+    await assertFails(getDoc(doc(db, HOME)));
+  });
+});
