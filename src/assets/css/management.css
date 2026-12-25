@@ -818,6 +818,68 @@ body.dark .reminder-item:hover {
     }
 }
 
+/* When a goal is due, on the Goals page and the dashboard */
+.goal-due {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    flex-shrink: 0;
+    padding: 0.1rem 0.45rem;
+    border: 1px solid var(--border-color);
+    border-radius: calc(var(--radius) / 2);
+    color: var(--text-primary);
+    font-size: 0.75rem;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+.goal-due-overdue {
+    border-color: var(--error-color);
+}
+
+.goal-due-soon {
+    border-color: var(--warning-color);
+}
+
+.goal-item-toggle > span:first-child {
+    margin-right: 0.5rem;
+}
+
+.goal-date-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.goal-date-row .datetime-input {
+    flex: 1 1 10rem;
+    min-width: 0;
+}
+
+/* The browser draws the calendar icon dark otherwise */
+body.dark .goal-date-row .datetime-input {
+    color-scheme: dark;
+}
+
+.goal-date-row + .form-error {
+    margin: 0.5rem 0 0;
+}
+
+@media (max-width: 480px) {
+    .management-column .goal-main > div:first-child {
+        flex-wrap: wrap;
+    }
+
+    .management-column .goal-main .goal-name-text {
+        min-width: 50%;
+        overflow-wrap: anywhere;
+    }
+
+    .management-column .goal-main .goal-due {
+        margin-left: 3.25rem;
+    }
+}
+
 /* --- Subgoals UI (Goals page) - Activities-style dropdown --- */
 .goal-item .goal-main { 
     display: flex; 

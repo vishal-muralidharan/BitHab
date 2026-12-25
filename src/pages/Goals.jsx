@@ -1,9 +1,13 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useGoals } from '../context/GoalContext';
 import { useAsyncAction } from '../hooks/useAsyncAction';
+import { useToday } from '../hooks/useToday';
+import { parseLocalDateStr } from '../utils/date';
+import { sortByTargetDate } from '../utils/goals';
 import { createId } from '../utils/id';
 import Modal from '../components/common/Modal';
 import ConfirmModal from '../components/common/ConfirmModal';
+import GoalDueLabel from '../components/common/GoalDueLabel';
 
 // A button that keeps the look of the text it replaced
 const bareButton = { background: 'none', border: 'none', padding: 0, color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer' };
@@ -17,6 +21,9 @@ export default function Goals() {
   // Modals state
   const [editingGoal, setEditingGoal] = useState(null);
   const [editGoalNameVal, setEditGoalNameVal] = useState('');
+  const [editDateVal, setEditDateVal] = useState('');
+  const [editDateError, setEditDateError] = useState('');
+  const editDateRef = useRef(null);
   const [editSubgoalsVal, setEditSubgoalsVal] = useState([]);
   const [editNewSubgoalInput, setEditNewSubgoalInput] = useState('');
 
@@ -36,7 +43,9 @@ export default function Goals() {
 
   const { run, error: actionError, clearError } = useAsyncAction();
 
-  const activeGoals = goals.filter(g => !g.completed);
+  const today = useToday();
+
+  const activeGoals = sortByTargetDate(goals.filter(g => !g.completed));
   const completedGoals = goals.filter(g => g.completed);
 
   const handleAddGoal = async () => {
@@ -73,14 +82,21 @@ export default function Goals() {
   const openEditModal = (goal) => {
     setEditingGoal(goal);
     setEditGoalNameVal(goal.name || goal.title || '');
+    setEditDateVal(goal.targetDate || '');
+    setEditDateError('');
     setEditSubgoalsVal(goal.subgoals ? [...goal.subgoals] : []);
     setEditNewSubgoalInput('');
   };
 
   const handleSaveGoalEdit = async () => {
     if (!editingGoal || !editGoalNameVal.trim()) return;
+    // A half-typed date reads as empty, which would remove the stored one
+    if (editDateRef.current?.validity?.badInput || (editDateVal && !parseLocalDateStr(editDateVal))) {
+      setEditDateError('Enter a full date, or remove it.');
+      return;
+    }
     const saved = await run(
-      () => editGoal(editingGoal.id, editGoalNameVal.trim(), editSubgoalsVal),
+      () => editGoal(editingGoal.id, editGoalNameVal.trim(), editSubgoalsVal, editDateVal),
       'Could not save the goal. Please try again.'
     );
     if (saved) setEditingGoal(null);
@@ -164,6 +180,7 @@ export default function Goals() {
             >
               {goalTitle}
             </span>
+            <GoalDueLabel goal={goal} today={today} />
           </div>
           <div className="activity-actions">
             <button 
@@ -329,6 +346,43 @@ export default function Goals() {
                 onChange={e => setEditGoalNameVal(e.target.value)}
                 autoFocus
               />
+
+              <div>
+                <label htmlFor="edit-goal-date">Target date (optional):</label>
+                <div className="goal-date-row">
+                  <input
+                    type="date"
+                    id="edit-goal-date"
+                    className="datetime-input"
+                    ref={editDateRef}
+                    value={editDateVal}
+                    onChange={e => {
+                      setEditDateVal(e.target.value);
+                      setEditDateError('');
+                    }}
+                    aria-invalid={Boolean(editDateError)}
+                    aria-describedby={editDateError ? 'edit-goal-date-error' : undefined}
+                  />
+                  <button
+                    type="button"
+                    className="btn-cancel"
+                    onClick={() => {
+                      // Also clears a half-typed date, which is not in the state
+                      if (editDateRef.current) editDateRef.current.value = '';
+                      setEditDateVal('');
+                      setEditDateError('');
+                    }}
+                  >
+                    Remove date
+                  </button>
+                </div>
+                {editDateError && (
+                  <div id="edit-goal-date-error" className="form-error" role="alert">
+                    <i className="fas fa-exclamation-circle" aria-hidden="true"></i>
+                    <span>{editDateError}</span>
+                  </div>
+                )}
+              </div>
 
               <label>Subgoals:</label>
               <div id="edit-subgoal-list" className="subgoal-list" style={{ maxHeight: '35vh', overflow: 'auto', padding: '0.25rem' }}>

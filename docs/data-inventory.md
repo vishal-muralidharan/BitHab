@@ -24,7 +24,7 @@ This document lists the personal and application data **BitHab** stores, field b
 | `themePreferences` | `currentTheme` (string), `isDarkMode` (boolean), `lastUpdated` (number) | `src/context/ThemeContext.jsx` | `profile.theme`, `profile.isDarkMode`, `profile.last_updated` | Yes |
 | `activities` | array: `id`, `name`, `createdAt` (number), `subActivities` (`id`, `name`, `color`), `archivedAt` (number, only while archived) | `src/context/ActivityContext.jsx` | `activities` | Yes |
 | `focusLogs` | array: `id`, `activityId`, `duration` (seconds), `timestamp` (number). Nothing adds to it; older accounts may hold entries | Nothing writes it | `focus_logs` | Yes |
-| `goals` | array: `id`, `name`, `title`, `completed`, `createdAt`, `subgoals` (`id`, `name`, `completed`, `createdAt`). Older goals may also hold `current` and `target` | `src/context/GoalContext.jsx` | `goals` | Yes |
+| `goals` | array: `id`, `name`, `title`, `completed`, `createdAt`, `subgoals` (`id`, `name`, `completed`, `createdAt`), and `targetDate` (YYYY-MM-DD) only when one is set. Older goals may also hold `current` and `target` | `src/context/GoalContext.jsx` | `goals` | Yes |
 | `reminders` | array: `id`, `text`, `date` (`YYYY-MM-DD`), `time` (`HH:mm`), `completed`, `createdAt`, and for a repeating one `repeat`: `type` (`daily`, `weekly`, `monthly`) and `monthDay` (1 to 31, monthly only) | `src/context/ReminderContext.jsx` | `reminders` | Yes |
 | `lists` | array: `id`, `title`, `type` (`checklist`, `todo`, `numbered`, `bulleted`), `createdAt`, `items` (`id`, `text`, `completed`) | `src/context/ListContext.jsx` | `lists` | Yes |
 | `schedules` | map of date to activity and sub-activity ids | `src/context/ScheduleContext.jsx` | `schedules` | Yes |
