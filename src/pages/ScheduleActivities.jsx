@@ -106,24 +106,6 @@ export default function ScheduleActivities() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!showPatternModal && !dateModalStr) return undefined;
-
-    function handleKeyDown(e) {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        if (dateModalStr) {
-          setDateModalStr(null);
-        } else if (showPatternModal) {
-          setShowPatternModal(false);
-        }
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showPatternModal, dateModalStr]);
-
   const showToast = (message) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToastMessage(message);

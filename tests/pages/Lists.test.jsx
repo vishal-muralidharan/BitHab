@@ -246,4 +246,39 @@ describe('Lists Page', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByText('Checklist · 1 left · 1 done')).toBeInTheDocument();
   });
+
+  it('keeps focus inside the editor, and Escape closes only the dialog on top', async () => {
+    render(
+      <MemoryRouter initialEntries={['/lists']}>
+        <AuthProvider>
+          <ListProvider>
+            <Lists />
+          </ListProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: /New List/i }));
+    fireEvent.change(screen.getByPlaceholderText('List Title...'), { target: { value: 'Shopping' } });
+    await act(async () => { screen.getByRole('button', { name: 'Create' }).click(); });
+    const opener = screen.getByRole('button', { name: 'Open Shopping' });
+    opener.focus();
+    fireEvent.click(opener);
+
+    const editor = screen.getByRole('dialog', { name: 'Edit Shopping' });
+    expect(editor).toHaveFocus();
+    screen.getByRole('button', { name: 'Done' }).focus();
+    fireEvent.keyDown(document.activeElement, { key: 'Tab' });
+    expect(screen.getByLabelText('Edit list title')).toHaveFocus();
+
+    const deleteList = screen.getByRole('button', { name: 'Delete List' });
+    deleteList.focus();
+    fireEvent.click(deleteList);
+    expect(screen.getAllByRole('dialog')).toHaveLength(2);
+    fireEvent.keyDown(document.activeElement, { key: 'Escape' });
+    expect(screen.getAllByRole('dialog')).toEqual([editor]);
+    fireEvent.keyDown(document.activeElement, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
 });

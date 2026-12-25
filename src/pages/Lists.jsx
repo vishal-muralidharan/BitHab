@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useLists } from '../context/ListContext';
 import { userMessageFor } from '../utils/docSize';
+import Modal from '../components/common/Modal';
 import ConfirmModal from '../components/common/ConfirmModal';
 
 const LIST_TYPES = [
@@ -56,20 +57,6 @@ export default function Lists() {
   const [errorMsg, setErrorMsg] = useState('');
 
   const activeList = lists.find(list => list.id === activeListId) || null;
-
-  useEffect(() => {
-    if (!activeList || confirmDialog || editingItem) return undefined;
-
-    function handleKeyDown(e) {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setActiveListId(null);
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeList, confirmDialog, editingItem]);
 
   const runAction = async (fn, fallbackMessage) => {
     setErrorMsg('');
@@ -381,139 +368,128 @@ export default function Lists() {
       </div>
 
       {activeList && (
-        <div
-          className="custom-modal-overlay show"
-          onClick={closeListModal}
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Edit ${activeList.title}`}
-        >
-          <div
-            className="custom-modal list-editor-modal"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="list-editor-header">
-              <div className="list-editor-header-row">
-                <i className={`fas ${getListTypeInfo(activeList.type).icon} list-card-icon`} aria-hidden="true"></i>
-                <form
-                  className="list-editor-title-form"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    commitModalTitle(activeList);
-                  }}
-                >
-                  <input
-                    type="text"
-                    className="list-editor-title-input"
-                    aria-label="Edit list title"
-                    value={modalTitleDraft}
-                    onChange={(e) => setModalTitleDraft(e.target.value)}
-                    onBlur={() => commitModalTitle(activeList)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Escape') {
-                        e.stopPropagation();
-                        setModalTitleDraft(activeList.title);
-                        e.currentTarget.blur();
-                      }
-                    }}
-                  />
-                </form>
-                <button
-                  type="button"
-                  className="list-editor-close-btn"
-                  aria-label="Close list editor"
-                  onClick={closeListModal}
-                >
-                  <i className="fas fa-times" aria-hidden="true"></i>
-                </button>
-              </div>
-
-              <div className="list-type-selector" role="group" aria-label="List type options">
-                {LIST_TYPES.map(typeOption => {
-                  const isActive = activeList.type === typeOption.value;
-                  return (
-                    <button
-                      key={typeOption.value}
-                      type="button"
-                      className={`list-type-btn ${isActive ? 'active' : ''}`}
-                      aria-pressed={isActive}
-                      onClick={() => handleChangeListType(activeList, typeOption.value)}
-                    >
-                      <i className={`fas ${typeOption.icon}`} aria-hidden="true"></i>
-                      <span>{typeOption.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {errorMsg && renderErrorAlert()}
-
-            <div className="list-editor-body">
-              <div className="list-items">
-                {activeList.items.length === 0 ? (
-                  <p className="list-empty-hint">Empty list</p>
-                ) : (
-                  <>
-                    {activeModalItems.length > 0 && (
-                      <ul className="list-items-ul">
-                        {activeModalItems.map((item, idx) => renderListItem(activeList, item, idx))}
-                      </ul>
-                    )}
-                    {completedModalItems.length > 0 && (
-                      <div className="list-completed-section">
-                        <div className="list-completed-divider">
-                          Completed ({completedModalItems.length})
-                        </div>
-                        <ul className="list-items-ul list-items-completed">
-                          {completedModalItems.map((item, idx) => renderListItem(activeList, item, idx))}
-                        </ul>
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="list-editor-add-row">
-              <form className="add-item-inline-form" onSubmit={(e) => handleAddItem(e, activeList.id)}>
+        <Modal label={`Edit ${activeList.title}`} className="list-editor-modal" onClose={closeListModal}>
+          <div className="list-editor-header">
+            <div className="list-editor-header-row">
+              <i className={`fas ${getListTypeInfo(activeList.type).icon} list-card-icon`} aria-hidden="true"></i>
+              <form
+                className="list-editor-title-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  commitModalTitle(activeList);
+                }}
+              >
                 <input
                   type="text"
-                  className="add-item-input"
-                  placeholder="Add an item..."
-                  aria-label={`Add an item to ${activeList.title}`}
-                  value={activeDraftText}
-                  onChange={(e) => setNewItemTexts(prev => ({ ...prev, [activeList.id]: e.target.value }))}
+                  className="list-editor-title-input"
+                  aria-label="Edit list title"
+                  value={modalTitleDraft}
+                  onChange={(e) => setModalTitleDraft(e.target.value)}
+                  onBlur={() => commitModalTitle(activeList)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.stopPropagation();
+                      setModalTitleDraft(activeList.title);
+                      e.currentTarget.blur();
+                    }
+                  }}
                 />
-                <button
-                  type="submit"
-                  className="add-item-btn"
-                  aria-label="Add item"
-                  disabled={!activeDraftText.trim()}
-                >
-                  <i className="fas fa-plus" aria-hidden="true"></i>
-                </button>
               </form>
-            </div>
-
-            <div className="list-editor-footer">
               <button
                 type="button"
-                className="custom-modal-btn custom-modal-btn-danger"
-                onClick={() => requestDeleteList(activeList)}
-              >
-                Delete List
-              </button>
-              <button
-                type="button"
-                className="custom-modal-btn custom-modal-btn-primary"
+                className="list-editor-close-btn"
+                aria-label="Close list editor"
                 onClick={closeListModal}
               >
-                Done
+                <i className="fas fa-times" aria-hidden="true"></i>
               </button>
             </div>
+
+            <div className="list-type-selector" role="group" aria-label="List type options">
+              {LIST_TYPES.map(typeOption => {
+                const isActive = activeList.type === typeOption.value;
+                return (
+                  <button
+                    key={typeOption.value}
+                    type="button"
+                    className={`list-type-btn ${isActive ? 'active' : ''}`}
+                    aria-pressed={isActive}
+                    onClick={() => handleChangeListType(activeList, typeOption.value)}
+                  >
+                    <i className={`fas ${typeOption.icon}`} aria-hidden="true"></i>
+                    <span>{typeOption.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+
+          {errorMsg && renderErrorAlert()}
+
+          <div className="list-editor-body">
+            <div className="list-items">
+              {activeList.items.length === 0 ? (
+                <p className="list-empty-hint">Empty list</p>
+              ) : (
+                <>
+                  {activeModalItems.length > 0 && (
+                    <ul className="list-items-ul">
+                      {activeModalItems.map((item, idx) => renderListItem(activeList, item, idx))}
+                    </ul>
+                  )}
+                  {completedModalItems.length > 0 && (
+                    <div className="list-completed-section">
+                      <div className="list-completed-divider">
+                        Completed ({completedModalItems.length})
+                      </div>
+                      <ul className="list-items-ul list-items-completed">
+                        {completedModalItems.map((item, idx) => renderListItem(activeList, item, idx))}
+                      </ul>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="list-editor-add-row">
+            <form className="add-item-inline-form" onSubmit={(e) => handleAddItem(e, activeList.id)}>
+              <input
+                type="text"
+                className="add-item-input"
+                placeholder="Add an item..."
+                aria-label={`Add an item to ${activeList.title}`}
+                value={activeDraftText}
+                onChange={(e) => setNewItemTexts(prev => ({ ...prev, [activeList.id]: e.target.value }))}
+              />
+              <button
+                type="submit"
+                className="add-item-btn"
+                aria-label="Add item"
+                disabled={!activeDraftText.trim()}
+              >
+                <i className="fas fa-plus" aria-hidden="true"></i>
+              </button>
+            </form>
+          </div>
+
+          <div className="list-editor-footer">
+            <button
+              type="button"
+              className="custom-modal-btn custom-modal-btn-danger"
+              onClick={() => requestDeleteList(activeList)}
+            >
+              Delete List
+            </button>
+            <button
+              type="button"
+              className="custom-modal-btn custom-modal-btn-primary"
+              onClick={closeListModal}
+            >
+              Done
+            </button>
+          </div>
+        </Modal>
       )}
 
       <ConfirmModal
