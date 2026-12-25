@@ -8,6 +8,20 @@ export const isFullscreenActive = () => {
   );
 };
 
+// Some browsers, such as Safari on iPhone, cannot show a page in fullscreen at all.
+// Checked on each call, because a refused request does not mean the browser lacks it.
+export const isFullscreenSupported = () => {
+  if (typeof document === 'undefined') return false;
+  if (document.fullscreenEnabled === false || document.webkitFullscreenEnabled === false) return false;
+  const el = document.documentElement;
+  return Boolean(
+    el.requestFullscreen ||
+    el.webkitRequestFullscreen ||
+    el.mozRequestFullScreen ||
+    el.msRequestFullscreen
+  );
+};
+
 export const requestBrowserFullscreen = async () => {
   if (typeof document === 'undefined') return;
   try {

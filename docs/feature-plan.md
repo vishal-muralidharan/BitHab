@@ -15,7 +15,7 @@ These hold for every item:
 
 | # | ID | Name | Size | Depends on | Status | PR |
 |---|---|---|---|---|---|---|
-| 1 | X1 | Deep Focus without fullscreen support | S | None | Not started | |
+| 1 | X1 | Deep Focus without fullscreen support | S | None | Done | |
 | 2 | X2 | Save the chosen focus subject | S | None | Not started | |
 | 3 | X3 | Notes that share a day | M | None | Not started | |
 | 4 | X4 | "Today" reminder button after 23:00 | S | None | Not started | |
@@ -38,9 +38,9 @@ These hold for every item:
 
 ### X1. Deep Focus without fullscreen support
 
-- [ ] Where the browser has no fullscreen support, the overlay does not cover the timer and a session can run and be saved.
-- [ ] Where fullscreen is supported, it is still required, and leaving it still pauses the timer.
-- [ ] The fullscreen button is hidden where it cannot work.
+- [x] Where the browser has no fullscreen support, the overlay does not cover the timer and a session can run and be saved.
+- [x] Where fullscreen is supported, it is still required, and leaving it still pauses the timer.
+- [x] The fullscreen button is hidden where it cannot work.
 
 ### X2. Save the chosen focus subject
 
