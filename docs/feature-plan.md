@@ -33,7 +33,7 @@ These hold for every item:
 | 16 | F9 | Goal target dates | S | None | Done | [161](https://github.com/vishal-muralidharan/BitHab/pull/161) |
 | 17 | F8 | Search | M | X3, F4, F5 | Done | [162](https://github.com/vishal-muralidharan/BitHab/pull/162) |
 | 18 | L1 | Long names on the Focus page | S | None | Done | [164](https://github.com/vishal-muralidharan/BitHab/pull/164) |
-| 19 | L2 | Date and time icons in dark mode | S | None | Done | |
+| 19 | L2 | Date and time icons in dark mode | S | None | Done | [165](https://github.com/vishal-muralidharan/BitHab/pull/165) |
 | 20 | L3 | Edit Goal at 320 px | S | None | Not started | |
 | 21 | L4 | Contrast of small grey text | S | None | Not started | |
 | 22 | L5 | Keep both notes that share a day | M | X3 | Not started | |
