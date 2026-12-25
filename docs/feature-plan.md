@@ -9,7 +9,7 @@ These hold for every item:
 - Loading, empty and error states are shown. A failed save rolls back and shows an alert.
 - It works by keyboard, at 320 px and on desktop, in light and dark.
 - New stored fields are optional, so older data keeps working. They are listed in `docs/data-inventory.md` and covered by the export test.
-- No item needs a Firestore rules change, an index, a paid service or a secret.
+- No item needs an index, a paid service or a secret, and only L11 changes the Firestore rules. L12 is the exception, which is why it is blocked.
 
 ## Build order
 
@@ -32,6 +32,18 @@ These hold for every item:
 | 15 | F10 | Manage your account | S | None | Done | [160](https://github.com/vishal-muralidharan/BitHab/pull/160) |
 | 16 | F9 | Goal target dates | S | None | Done | [161](https://github.com/vishal-muralidharan/BitHab/pull/161) |
 | 17 | F8 | Search | M | X3, F4, F5 | Done | [162](https://github.com/vishal-muralidharan/BitHab/pull/162) |
+| 18 | L1 | Long names on the Focus page | S | None | Done | [164](https://github.com/vishal-muralidharan/BitHab/pull/164) |
+| 19 | L2 | Date and time icons in dark mode | S | None | Not started | |
+| 20 | L3 | Edit Goal at 320 px | S | None | Not started | |
+| 21 | L4 | Contrast of small grey text | S | None | Not started | |
+| 22 | L5 | Keep both notes that share a day | M | X3 | Not started | |
+| 23 | L6 | Security headers | S | None | Not started | |
+| 24 | L7 | Database rule tests | M | None | Not started | |
+| 25 | L8 | One home for notes | L | L5 | Not started | |
+| 26 | L9 | One home for logs | M | L8 | Not started | |
+| 27 | L10 | Restore from an export file | L | L8, L9 | Not started | |
+| 28 | L11 | Tighter database rules | M | L7, L8, L9 | Not started | |
+| - | L12 | Push alerts while the app is closed | L | Owner setup | Blocked | |
 | - | X7 | Legal placeholders and wrong claims | S | Owner facts | Blocked | |
 
 ## Fixes
@@ -218,16 +230,102 @@ Change the display name and password in Settings. Firebase Authentication only.
 
 Out of scope: changing email, linking accounts, two-step sign-in.
 
+## Follow-ups
+
+Approved by the owner on 2026-12-25, after the features above were done.
+
+### L1. Long names on the Focus page
+
+- [x] A subject or task name of 100 or more characters without spaces wraps, and its delete button stays on a 320 px screen and works.
+- [x] Short names look as before.
+
+### L2. Date and time icons in dark mode
+
+- [ ] The calendar and clock icons are visible in dark mode on Reminders, in its edit dialog and in the schedule pattern dialog.
+- [ ] Light mode is unchanged.
+
+### L3. Edit Goal at 320 px
+
+- [ ] The button that adds a subgoal lines up with the other fields at 320 px, and nothing scrolls sideways.
+
+### L4. Contrast of small grey text
+
+- [ ] The secondary text colour has a contrast of 4.5:1 or more on every card and page background, in all themes, light and dark.
+- [ ] A test computes this from the theme values.
+
+### L5. Keep both notes that share a day
+
+Two entries for one day with different text are both shown, and neither is lost on the next save.
+
+- [ ] The second text is kept as a general note that names its day.
+- [ ] Equal, blank or outdated copies do not make a new note.
+- [ ] Two devices or tabs that do this at once do not make two copies.
+- [ ] Deleting the kept note does not bring it back.
+
+### L6. Security headers
+
+- [ ] The site sends a content security policy, and headers against framing, content sniffing and unneeded browser features.
+- [ ] Sign-in, data, account deletion and Deep Focus fullscreen work with these headers.
+- [ ] Google sign-in is not blocked.
+- [ ] A test reads the headers from `netlify.toml`.
+
+### L7. Database rule tests
+
+- [ ] The owner can read and write their data; another user and a signed-out visitor cannot.
+- [ ] Deleting the user document and using any other path are refused.
+- [ ] The tests run against the local emulator only, by their own command and in CI.
+
+### L8. One home for notes
+
+Notes are stored in the user document only. The two sub-collections are read once more, copied, and then left alone. New field: `notesMigratedAt`.
+
+- [ ] Notes that exist only in a sub-collection or an older field are copied before anything stops reading them.
+- [ ] The copy happens only after a complete read from the server, and running it twice changes nothing.
+- [ ] No old copy is deleted by the move. Deleting a note deletes its old copy too.
+- [ ] A device with the previous version still open loses nothing.
+- [ ] The export still holds everything.
+
+### L9. One home for logs
+
+The same for logs, in the `logs` field of the user document. New field: `logsMigratedAt`.
+
+- [ ] Logs that exist only in the sub-collection are copied first, from a complete server read.
+- [ ] Clearing every log does not bring old ones back.
+- [ ] No old copy is deleted.
+
+### L10. Restore from an export file
+
+Adds what is missing from an export file. It never overwrites or deletes anything.
+
+- [ ] A preview shows how many items would be added, and nothing is written before the user confirms.
+- [ ] Items that exist already are left as they are; restoring the same file twice adds nothing the second time.
+- [ ] Name, email, consent and sign-in are never restored.
+- [ ] A damaged, foreign, too large or older file gives a clear message or is read correctly.
+- [ ] A restore that would pass the storage limit is refused before the first write.
+- [ ] After a failure halfway, trying again completes it.
+
+Out of scope: replacing or merging changed items, undoing a restore.
+
+### L11. Tighter database rules
+
+- [ ] Only the known sub-collections can be written.
+- [ ] A known field can only be changed to a value of the right type.
+- [ ] Older documents with fields of another shape can still be saved.
+- [ ] Every flow of the app works under the new rules.
+
+The owner publishes the rules. Merging does not.
+
+### L12. Push alerts while the app is closed
+
+Blocked: it needs a web push key made in the Firebase console, a new Netlify variable and a server job that runs every few minutes. None of these can be made from this repository.
+
+What building it takes, besides the setup:
+
+- A service worker, and a stored push token per device that the user can turn off.
+- The time zone of each user. Reminders hold a local date and time only.
+- A small collection of due times that the server can query, so that it does not read every user document each run.
+- A corrected privacy policy and data inventory. Both say that no push messages are sent.
+
 ## Later
 
-Ideas that are not approved:
-
-- Push alerts while the app is closed. Needs a scheduled server, stored device tokens and secrets.
-- Restore from an export file.
-- One home for notes and for logs (DB-001 and DB-002 in `docs/audit/AUDIT_TASKS.md`).
-- Focus page: a very long subject name without spaces pushes its delete button off a 320 px screen.
-- Reminders page: the calendar and clock icons in the date and time fields are hard to see in dark mode.
-- Edit Goal dialog: the button that adds a subgoal reaches past the other fields on a 320 px screen.
-- Small grey text has a contrast of about 4.1:1 on some cards in two light themes; 4.5:1 is the minimum.
-- Two notes with different text stored for one day: only one is shown (new ones can no longer be made).
-- Security headers, Firestore rules tests and tighter rules (SEC-003, TEST-002, SEC-004).
+Ideas that are not approved: none at the moment.

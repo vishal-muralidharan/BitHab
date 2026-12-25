@@ -681,6 +681,19 @@ body.dark .focus-header .logo-dark,
     background: rgba(255, 255, 255, 0.4);
 }
 
+/* A long name wraps instead of pushing the delete button off the screen */
+.focus-mode .subject-item-text,
+.focus-mode .task-item .task-content,
+.focus-mode .task-item-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.focus-mode .task-item input[type="checkbox"],
+.focus-mode .delete-item-btn {
+    flex-shrink: 0;
+}
+
 /* Completed task styling */
 .focus-mode .task-item.completed {
     text-decoration: line-through;
