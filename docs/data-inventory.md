@@ -31,14 +31,15 @@ This document lists the personal and application data **BitHab** stores, field b
 | `logs` | map of date to completed ids | `src/context/ScheduleContext.jsx` | `logs.calendar_logs` | Yes |
 | `scheduleSkipped` | map of date to skipped ids | `src/context/ScheduleContext.jsx` | `schedule_skipped` | Yes |
 | `schedulePatterns` | map of id to `type` (`weekly`, `monthly`, `interval`), `weekdays`, `monthDays`, `everyDays`, `useLastDay`, `startDate`, `endDate`, `ongoing` (boolean: no end date, and `endDate` is the day the schedule is filled up to), `updatedAt` | `src/context/ScheduleContext.jsx` | `schedule_patterns` | Yes |
-| `notes` | array: `id`, `type` (`daily`, `general`), `title`, `date`, `content`, `favorite`, `isFavorite`, `createdAt`, `updatedAt` | `src/context/NoteContext.jsx` | `notes.legacy_notes` | Yes |
+| `notes` | array: `id`, `type` (`daily`, `general`), `title`, `date`, `content`, `favorite`, `isFavorite`, `createdAt`, `updatedAt`. The only home of notes | `src/context/NoteContext.jsx` | `notes.legacy_notes` | Yes |
+| `notesMigratedAt` | number, set when notes are saved and when the older copies are taken over. While it is there, the older copies are not read | `src/context/NoteContext.jsx` | Not exported | Yes |
 | `focusData` | `subjects` (array), `tasks` (array), `completedTasks` (map), `targetDuration` (minutes) | `src/context/FocusContext.jsx` | `focus_data` | Yes |
 | `lastUpdated` | number, time of the last write | most contexts | Not exported | Yes |
 | `lastUpdatedBy` | string, which part of the app wrote last | goals, reminders and notes contexts | Not exported | Yes |
 
 ### Fields that older versions wrote
 
-The app still reads these and no longer writes them. No version in this repository wrote `dailyNotes` or `generalNotes`; they are read and exported if present.
+The app no longer writes these. It reads the two notes fields once per account, together with the copies in section 3, and then sets `notesMigratedAt`. No version in this repository wrote `dailyNotes` or `generalNotes`; they are read and exported if present.
 
 | Field | Read by | Export | Deletion |
 | :--- | :--- | :--- | :--- |
@@ -49,8 +50,8 @@ The app still reads these and no longer writes them. No version in this reposito
 
 | Path | Fields | Written by | Export | Deletion |
 | :--- | :--- | :--- | :--- | :--- |
-| `notes/{date}` | `note`, `content`, `date`, `type`, `favorite`, `updatedAt` | `src/context/NoteContext.jsx` (also deletes) | `notes.daily_notes` | Yes |
-| `generalNotes/{noteId}` | `title`, `note`, `content`, `type`, `favorite`, `updatedAt` | `src/context/NoteContext.jsx` (also deletes) | `notes.general_notes` | Yes |
+| `notes/{date}` | `note`, `content`, `date`, `type`, `favorite`, `updatedAt` | Nothing writes it: a copy from an older version. `src/context/NoteContext.jsx` deletes it with its note | `notes.daily_notes` | Yes |
+| `generalNotes/{noteId}` | `title`, `note`, `content`, `type`, `favorite`, `updatedAt` | Nothing writes it: a copy from an older version. `src/context/NoteContext.jsx` deletes it with its note | `notes.general_notes` | Yes |
 | `logs/{date}` | `loggedSubActivityIds` (array), `lastUpdated` | `src/context/ScheduleContext.jsx` | `logs.daily_log_documents` | Yes |
 | `focusSessions/{sessionId}` | `userId`, `startTime`, `endTime`, `duration` (minutes), `subject`, `goalId` (holds a task name), `deep`, `targetDuration`, `completed`, `date`, `createdAt` | `src/context/FocusContext.jsx` | `focus_sessions` | Yes |
 

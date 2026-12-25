@@ -3,9 +3,8 @@
 // This guard measures the fields a single write sends and refuses one that is close to the cap,
 // so the user gets a clear message instead of a generic write failure.
 //
-// Planned migration (see DB-001 and DB-002 in docs/audit/AUDIT_TASKS.md): move the lists that only
-// grow (logs, schedules, focus logs, notes) out of the single document into sub-collections, one
-// document per date or item. After that this guard is only a safety net.
+// The user document is the only home of notes and logs. DB-001 and DB-002 in docs/audit/AUDIT_TASKS.md planned the
+// opposite, sub-collections with one document per date or item. That would lift this limit, and is a possible next step.
 
 export const MAX_WRITE_BYTES = 900000;
 

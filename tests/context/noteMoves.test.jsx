@@ -62,7 +62,8 @@ describe('notes that are moved or deleted stay that way', () => {
     await reload();
 
     expect(shown()).toEqual(['2025-01-05:note']);
-    expect(stored()).toEqual(['notes/2025-01-05']);
+    // The old copy is gone and no new one is made: the user document holds the note
+    expect(stored()).toEqual([]);
   });
 
   it('leaves only the last date after several moves, as when a year is typed', async () => {
@@ -74,7 +75,8 @@ describe('notes that are moved or deleted stay that way', () => {
     await change(() => api().updateNote(id, { date: '0020-01-02' }));
     await change(() => api().updateNote(id, { date: '2026-01-02' }));
 
-    expect(stored()).toEqual(['notes/2026-01-02']);
+    expect(stored()).toEqual([]);
+    expect(root.notes.map(note => note.date)).toEqual(['2026-01-02']);
   });
 
   it('keeps the copy when a note is moved away and back', async () => {
