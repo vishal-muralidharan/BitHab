@@ -170,6 +170,31 @@ export function habitTargets(activities) {
   ]);
 }
 
+/**
+ * The schedules, skipped days and patterns once an activity and its sub-activities have no plans any more, or null when
+ * they have none. Every log stays, and so do past days and a coming day that is logged already.
+ */
+export function withoutPlans(activity, { schedules, logs, skipped, patterns }, todayStr = formatLocalDateStr()) {
+  const targets = habitTargets([activity]);
+  const next = { schedules: { ...schedules }, skipped: { ...skipped }, patterns: { ...patterns } };
+  let changed = false;
+
+  targets.forEach(({ id, childIds }) => {
+    if (next.patterns[id]) {
+      delete next.patterns[id];
+      changed = true;
+    }
+    Object.keys(schedules).forEach(day => {
+      const logged = (logs[day] || []).some(logId => logId === id || childIds.includes(logId));
+      if (day < todayStr || logged || !schedules[day].includes(id)) return;
+      next.schedules[day] = next.schedules[day].filter(other => other !== id);
+      next.skipped[day] = (next.skipped[day] || []).filter(other => other !== id);
+      changed = true;
+    });
+  });
+  return changed ? next : null;
+}
+
 /** The schedules that run out within a week, the first one first. An ongoing one is here only when extending it fails. */
 export function endingSchedules(patterns, activities, todayStr = formatLocalDateStr()) {
   return habitTargets(activities)

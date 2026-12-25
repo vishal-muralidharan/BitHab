@@ -19,7 +19,7 @@ import { isElementOverflowing } from '../utils/dom';
 import { formatLocalDateStr, formatOrdinalDay } from '../utils/date';
 
 export default function Dashboard() {
-  const { activities, loading: activitiesLoading } = useActivities();
+  const { activities, activeActivities, loading: activitiesLoading } = useActivities();
   const { goals, loading: goalsLoading, toggleGoal } = useGoals();
   const { notes, status: notesStatus, addNote, updateNote } = useNotes();
   const { reminders, loading: remindersLoading } = useReminders();
@@ -34,7 +34,9 @@ export default function Dashboard() {
   const [currentCalendarDate, setCurrentCalendarDate] = useState(() => new Date());
   const [selectedDateStr, setSelectedDateStr] = useState(todayStr);
 
-  const [selectedActivityId, setSelectedActivityId] = useState(null);
+  const [chosenActivityId, setSelectedActivityId] = useState(null);
+  // An archived activity is not in the lists, so its filter could not be turned off there
+  const selectedActivityId = activeActivities.some(a => a.id === chosenActivityId) ? chosenActivityId : null;
   const [activitiesExpanded, setActivitiesExpanded] = useState(false);
   const [inlineLoggingExpanded, setInlineLoggingExpanded] = useState(false);
   const [goalsExpanded, setGoalsExpanded] = useState(false);
@@ -243,7 +245,7 @@ export default function Dashboard() {
       {/* Left Column: Activities and Notes */}
       <div className="left-column">
         <ActivitiesCard
-          activities={activities}
+          activities={activeActivities}
           loading={activitiesLoading}
           selectedDateStr={selectedDateStr}
           dateLabel={formatDateForInline(selectedDateStr)}
@@ -262,7 +264,7 @@ export default function Dashboard() {
             <EndingSchedules
               summary
               patterns={patterns}
-              activities={activities}
+              activities={activeActivities}
               today={todayStr}
               onOpen={(activityId, subActivityId) => navigate('/schedule-activities', { state: { activityId, subActivityId } })}
             />
@@ -348,7 +350,7 @@ export default function Dashboard() {
         <YearMonthPicker
           initialDate={currentCalendarDate}
           initialActivityId={selectedActivityId}
-          activities={activities}
+          activities={activeActivities}
           onApply={handleApplyYearMonth}
           onClose={closeYearMonthPicker}
         />

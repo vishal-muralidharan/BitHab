@@ -846,6 +846,74 @@ body.dark .reminder-item:hover {
     flex-wrap: wrap;
 }
 
+.archived-activities {
+    margin-top: 2rem;
+}
+
+.archived-activities h2 {
+    padding: 0;
+    text-align: left;
+    font-size: 1.1rem;
+}
+
+.archived-activities ul {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.archived-activities li {
+    padding: 0.6rem 1rem;
+    border: 1px dashed var(--border-color);
+    border-radius: var(--radius);
+}
+
+.archived-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.archived-name {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+
+.archived-name small,
+.restored-note {
+    color: var(--text-secondary);
+}
+
+.restored-note a {
+    color: var(--accent-primary);
+}
+
+.archived-restore {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex: none;
+    min-height: 44px;
+    padding: 0 0.75rem;
+    border: 1px solid var(--border-color);
+    border-radius: calc(var(--radius) * 0.6);
+    background: transparent;
+    color: var(--text-primary);
+    font: inherit;
+    cursor: pointer;
+}
+
+.archived-restore:hover {
+    background: var(--bg-hover);
+}
+
 .page-header-actions {
     display: flex;
     flex-wrap: wrap;

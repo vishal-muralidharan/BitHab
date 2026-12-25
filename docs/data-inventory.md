@@ -22,7 +22,7 @@ This document lists the personal and application data **BitHab** stores, field b
 | Field | Type and contents | Written by | Export | Deletion |
 | :--- | :--- | :--- | :--- | :--- |
 | `themePreferences` | `currentTheme` (string), `isDarkMode` (boolean), `lastUpdated` (number) | `src/context/ThemeContext.jsx` | `profile.theme`, `profile.isDarkMode`, `profile.last_updated` | Yes |
-| `activities` | array: `id`, `name`, `createdAt` (number), `subActivities` (`id`, `name`, `color`) | `src/context/ActivityContext.jsx` | `activities` | Yes |
+| `activities` | array: `id`, `name`, `createdAt` (number), `subActivities` (`id`, `name`, `color`), `archivedAt` (number, only while archived) | `src/context/ActivityContext.jsx` | `activities` | Yes |
 | `focusLogs` | array: `id`, `activityId`, `duration` (seconds), `timestamp` (number). Nothing adds to it; older accounts may hold entries | Nothing writes it | `focus_logs` | Yes |
 | `goals` | array: `id`, `name`, `title`, `completed`, `createdAt`, `subgoals` (`id`, `name`, `completed`, `createdAt`). Older goals may also hold `current` and `target` | `src/context/GoalContext.jsx` | `goals` | Yes |
 | `reminders` | array: `id`, `text`, `date` (`YYYY-MM-DD`), `time` (`HH:mm`), `completed`, `createdAt` | `src/context/ReminderContext.jsx` | `reminders` | Yes |
