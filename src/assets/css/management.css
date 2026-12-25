@@ -801,6 +801,23 @@ body.dark .reminder-item:hover {
     gap: 0.5rem;
 }
 
+/* Four buttons leave no room for the text on a phone, so these three get a line of their own */
+@media (max-width: 480px) {
+    .reminder-item {
+        flex-wrap: wrap;
+    }
+
+    .reminder-content {
+        flex: 1 1 60%;
+        overflow-wrap: anywhere;
+    }
+
+    .reminder-actions {
+        width: 100%;
+        justify-content: flex-end;
+    }
+}
+
 /* --- Subgoals UI (Goals page) - Activities-style dropdown --- */
 .goal-item .goal-main { 
     display: flex; 

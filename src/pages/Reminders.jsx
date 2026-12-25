@@ -8,6 +8,8 @@ import Modal from '../components/common/Modal';
 import ConfirmModal from '../components/common/ConfirmModal';
 import AlertSettings from '../components/schedule/AlertSettings';
 import RepeatField from '../components/schedule/RepeatField';
+import { canExport, reminderToCalendar } from '../utils/calendarFile';
+import { downloadFile } from '../utils/download';
 import { nextReminderDate, REPEATS } from '../utils/reminders';
 
 export default function Reminders() {
@@ -161,6 +163,15 @@ export default function Reminders() {
     if (saved) setDoneMessage(next ? `"${reminder.text}" is done. Next: ${next}` : `"${reminder.text}" is done.`);
   };
 
+  const handleExport = async (reminder) => {
+    setDoneMessage('');
+    const saved = await run(
+      async () => downloadFile(`bithab-reminder-${reminder.date}.ics`, reminderToCalendar(reminder), 'text/calendar;charset=utf-8'),
+      'Could not make the calendar file. Please try again.'
+    );
+    if (saved) setDoneMessage(`Calendar file for "${reminder.text}" downloaded. Open it to add the reminder. Later changes in BitHab do not reach your calendar.`);
+  };
+
   const handleReopen = (reminder) => {
     setDoneMessage('');
     return run(() => reopenReminder(reminder.id), 'Could not update the reminder. Please try again.');
@@ -204,6 +215,11 @@ export default function Reminders() {
           </span>
         </div>
         <div className="reminder-actions">
+          {canExport(reminder) && (
+            <button className="edit-btn" aria-label="Add to calendar" title="Add to calendar" onClick={() => handleExport(reminder)}>
+              <i className="fas fa-calendar-plus" aria-hidden="true"></i>
+            </button>
+          )}
           <button className="edit-btn" aria-label="Edit reminder" onClick={() => openEditModal(reminder)}>
             <i className="fas fa-pen" aria-hidden="true"></i>
           </button>
