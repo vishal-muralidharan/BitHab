@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { doc, getDoc, setDoc, deleteDoc, onSnapshot, collection, getDocs } from 'firebase/firestore';
+import { doc, getDoc, setDoc, deleteDoc, onSnapshot, collection, getDocs, runTransaction } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
 import { useOnSignOut } from '../hooks/useOnSignOut';
@@ -78,17 +78,13 @@ function extractNotes(rawNotes) {
     return collapseDays(rawNotes.map(normalizeNote));
   }
   if (typeof rawNotes === 'object' && rawNotes !== null) {
-    return Object.entries(rawNotes).map(([dateStr, noteVal]) => {
-      const content = typeof noteVal === 'string' ? noteVal : (noteVal?.content || noteVal?.note || '');
-      const fav = typeof noteVal === 'object' ? Boolean(noteVal?.favorite || noteVal?.isFavorite) : false;
-      return normalizeNote({
-        id: `note_${dateStr}`,
-        type: 'daily',
-        date: dateStr,
-        title: dateStr,
-        content,
-        favorite: fav
-      });
+    return Object.entries(rawNotes).map(([key, noteVal]) => {
+      const value = typeof noteVal === 'object' && noteVal !== null ? noteVal : { content: noteVal };
+      const note = { content: String(value.content || value.note || ''), favorite: Boolean(value.favorite || value.isFavorite) };
+      // The key is the day of a daily note and the id of a general one
+      return normalizeNote(/^\d{4}-\d{2}-\d{2}$/.test(key)
+        ? { ...note, id: `note_${key}`, type: 'daily', date: key, title: key }
+        : { ...note, id: key, type: 'general', title: value.title });
     });
   }
   return [];
@@ -120,6 +116,91 @@ function mergeNotes(primary, secondary) {
     });
   }
   return Array.from(map.values());
+}
+
+// Every note in the user document, with the two fields that older versions wrote
+function notesOf(data) {
+  const older = data.notesMigratedAt ? [] : [data.dailyNotes, data.generalNotes].map(extractNotes);
+  return older.reduce(mergeNotes, extractNotes(data.notes));
+}
+
+// Never passes undefined to Firestore (Rule 5). A note keeps its own updatedAt.
+const toStored = (n) => ({
+  id: n.id || createId('note_'),
+  type: n.type || 'daily',
+  title: n.title !== undefined && n.title !== null ? String(n.title) : '',
+  date: n.date || null,
+  content: n.content !== undefined && n.content !== null ? String(n.content) : '',
+  favorite: Boolean(n.favorite),
+  isFavorite: Boolean(n.isFavorite),
+  createdAt: n.createdAt || Date.now(),
+  updatedAt: n.updatedAt || Date.now()
+});
+
+function readCopy(name, id, data) {
+  const content = data.content || data.note || '';
+  const favorite = data.favorite !== undefined ? Boolean(data.favorite) : Boolean(data.isFavorite);
+  const { createdAt, updatedAt } = data;
+  if (name === 'notes') {
+    const date = data.date || id;
+    return normalizeNote({ id, type: 'daily', date, title: date, content, favorite, createdAt, updatedAt });
+  }
+  return normalizeNote({ id, type: 'general', title: data.title || 'Untitled Note', content, favorite, createdAt, updatedAt });
+}
+
+/**
+ * The copies that earlier versions kept in the sub-collections `notes` and `generalNotes`.
+ * `complete` is false when one could not be read from the server; an empty cache resolves instead of failing.
+ */
+async function readCopies(uid) {
+  const copies = [];
+  let complete = true;
+  for (const name of ['notes', 'generalNotes']) {
+    try {
+      const snap = await getDocs(collection(db, 'users', uid, name));
+      if (snap?.metadata?.fromCache) complete = false;
+      snap?.forEach(d => copies.push({ path: [name, d.id], note: readCopy(name, d.id, d.data() || {}) }));
+    } catch (err) {
+      console.warn(`Error reading the ${name} subcollection:`, err);
+      complete = false;
+    }
+  }
+  return { copies, complete };
+}
+
+/**
+ * Makes the user document the only home of the notes: adds what only a copy or an older field holds, and marks the
+ * document so that the copies are not read again. Runs once per account.
+ *
+ * A transaction, so that it decides on the server's data and undoes nothing that another device does meanwhile.
+ * The copies stay where they are.
+ */
+async function moveNotes(uid, copies) {
+  const userDocRef = doc(db, 'users', uid);
+  await runTransaction(db, async (transaction) => {
+    const snap = await transaction.get(userDocRef);
+    if (!snap.exists() || snap.data().notesMigratedAt) return;
+    const stored = notesOf(snap.data());
+    const byKey = new Map(stored.map(n => [noteKey(n), n]));
+
+    // Only a copy that adds something is needed. It is read again, because it may be deleted by now.
+    const added = [];
+    for (const { path, note } of copies) {
+      const known = byKey.get(noteKey(note));
+      if (known && (hasText(known) || !hasText(note)) && (known.favorite || !note.favorite)) continue;
+      const fresh = await transaction.get(doc(db, 'users', uid, ...path));
+      if (fresh.exists()) added.push(readCopy(path[0], path[1], fresh.data()));
+    }
+
+    const payload = {
+      notes: mergeNotes(stored, added).map(toStored),
+      notesMigratedAt: Date.now(),
+      lastUpdated: Date.now(),
+      lastUpdatedBy: 'notes_move'
+    };
+    assertWithinLimit(payload);
+    transaction.set(userDocRef, payload, { merge: true });
+  });
 }
 
 // Thrown when a daily note is moved to a day that has one already
@@ -159,126 +240,41 @@ export function NoteProvider({ children }) {
     let isMounted = true;
     storedRef.current = new Map();
 
-    // Helper to read legacy/vanilla subcollections: /users/{userId}/notes and /users/{userId}/generalNotes
-    async function fetchSubcollections() {
-      const subNotes = [];
-      // False when a sub-collection could not be read; an empty cache resolves instead of failing
-      let complete = true;
-      try {
-        const dailyCol = collection(db, 'users', currentUser.uid, 'notes');
-        const dailySnap = await getDocs(dailyCol);
-        if (dailySnap?.metadata?.fromCache) complete = false;
-        if (dailySnap && !dailySnap.empty) {
-          dailySnap.forEach(d => {
-            const data = d.data() || {};
-            const content = data.content || data.note || '';
-            const dateStr = data.date || d.id;
-            subNotes.push(normalizeNote({
-              id: d.id,
-              type: 'daily',
-              date: dateStr,
-              title: dateStr,
-              content,
-              favorite: data.favorite !== undefined ? Boolean(data.favorite) : Boolean(data.isFavorite),
-              createdAt: data.createdAt,
-              updatedAt: data.updatedAt
-            }));
-          });
-        }
-      } catch (err) {
-        console.warn("Error reading daily notes subcollection:", err);
-        complete = false;
-      }
-
-      try {
-        const generalCol = collection(db, 'users', currentUser.uid, 'generalNotes');
-        const genSnap = await getDocs(generalCol);
-        if (genSnap?.metadata?.fromCache) complete = false;
-        if (genSnap && !genSnap.empty) {
-          genSnap.forEach(d => {
-            const data = d.data() || {};
-            const content = data.content || data.note || '';
-            const title = data.title || 'Untitled Note';
-            subNotes.push(normalizeNote({
-              id: d.id,
-              type: 'general',
-              title,
-              content,
-              favorite: data.favorite !== undefined ? Boolean(data.favorite) : Boolean(data.isFavorite),
-              createdAt: data.createdAt,
-              updatedAt: data.updatedAt
-            }));
-          });
-        }
-      } catch (err) {
-        console.warn("Error reading general notes subcollection:", err);
-        complete = false;
-      }
-
-      return { subNotes, complete };
-    }
-
-    // Initial fetch via getDoc and subcollections
     async function initialFetch() {
       try {
-        const [docSnap, { subNotes, complete }] = await Promise.all([
-          getDoc(userDocRef),
-          fetchSubcollections()
-        ]);
+        const docSnap = await getDoc(userDocRef);
+        const data = (docSnap?.exists() && docSnap.data()) || {};
+        const rootNotes = notesOf(data);
+        // The listener may have seen a newer list already
+        extractNotes(data.notes).forEach(n => {
+          if (!storedRef.current.has(noteKey(n))) storedRef.current.set(noteKey(n), n);
+        });
 
-        let rootNotes = [];
-        if (docSnap && docSnap.exists()) {
-          const data = docSnap.data();
-          if (data.notes) {
-            rootNotes = extractNotes(data.notes);
-            // The listener may have seen a newer list already
-            rootNotes.forEach(n => {
-              if (!storedRef.current.has(noteKey(n))) storedRef.current.set(noteKey(n), n);
-            });
-          }
-          if (data.dailyNotes && typeof data.dailyNotes === 'object') {
-            rootNotes = mergeNotes(rootNotes, extractNotes(data.dailyNotes));
-          }
-          if (data.generalNotes && typeof data.generalNotes === 'object') {
-            rootNotes = mergeNotes(rootNotes, extractNotes(data.generalNotes));
+        const { copies, complete } = data.notesMigratedAt ? { copies: [], complete: true } : await readCopies(currentUser.uid);
+        // Only the server's answer counts: a cached document can be empty or partial.
+        const readAll = complete && !docSnap?.metadata?.fromCache;
+
+        // Before changes are allowed, so that the move cannot undo one
+        if (isMounted && readAll && !data.notesMigratedAt) {
+          try {
+            await moveNotes(currentUser.uid, copies);
+          } catch (moveError) {
+            // Everything was read, so the notes can be used. The next save or visit finishes the move.
+            console.warn('Could not move the notes to the user document:', moveError);
           }
         }
 
         if (isMounted) {
-          const combined = mergeNotes(rootNotes, subNotes);
+          const combined = mergeNotes(rootNotes, copies.map(copy => copy.note));
           setNotes(prev => {
             const merged = mergeNotes(combined, prev);
             const next = JSON.stringify(prev) === JSON.stringify(merged) ? prev : merged;
             notesRef.current = next;
             return next;
           });
-          // Only the server's answer counts: a cached document can be empty or partial.
           // What did load is shown either way, but changes stay refused unless it is everything.
-          if (complete && !docSnap?.metadata?.fromCache) markReady(currentUser.uid);
+          if (readAll) markReady(currentUser.uid);
           else markFailed(currentUser.uid);
-          // If subcollection or legacy notes exist and root doc didn't have them all, sync to root doc
-          if (combined.length > 0 && combined.length > rootNotes.length) {
-            try {
-              const sanitized = combined.map(n => ({
-                id: n.id || createId('note_'),
-                type: n.type || 'daily',
-                title: n.title ? String(n.title).trim() : '',
-                date: n.date || null,
-                content: n.content ? String(n.content).trim() : '',
-                favorite: Boolean(n.favorite),
-                isFavorite: Boolean(n.isFavorite),
-                createdAt: n.createdAt || Date.now(),
-                updatedAt: Date.now()
-              }));
-              await setDoc(userDocRef, {
-                notes: sanitized,
-                lastUpdated: Date.now(),
-                lastUpdatedBy: 'notes_sync'
-              }, { merge: true });
-            } catch (syncErr) {
-              console.warn("Error syncing merged notes to user doc:", syncErr);
-            }
-          }
         }
       } catch (error) {
         logError("Error loading notes initial fetch:", error);
@@ -309,8 +305,8 @@ export function NoteProvider({ children }) {
             removed = new Set([...before.keys()].filter(key => !seen.has(key)));
             storedRef.current = seen;
           }
-        } else if (data.dailyNotes || data.generalNotes) {
-          parsed = mergeNotes(extractNotes(data.dailyNotes || {}), extractNotes(data.generalNotes || {}));
+        } else {
+          parsed = notesOf(data);
         }
         if (parsed.length > 0 || removed.size > 0) {
           setNotes(prev => {
@@ -344,7 +340,7 @@ export function NoteProvider({ children }) {
     };
   }, [currentUser, markReady, markFailed]);
 
-  // A moved daily note leaves its copy under the old date, which the next load would read back
+  // An earlier version left a copy under the old date. The account export still reads it
   async function removeMovedCopy(noteId, oldDate, newDate) {
     const daily = notesRef.current.filter(n => n.type === 'daily');
     // Another note may rely on the old copy. Notes sharing a date collapse into one on reload,
@@ -363,28 +359,7 @@ export function NoteProvider({ children }) {
     if (!currentUser) return;
 
     const prevNotes = notesRef.current;
-    const prevById = new Map(prevNotes.map(n => [n.id, n]));
-    const noteFields = ['type', 'title', 'date', 'content', 'favorite', 'isFavorite'];
-
-    // Sanitize payload to never pass undefined to Firestore (Rule 5).
-    // A note keeps its own updatedAt; only a changed note gets a new one.
-    const sanitizedNotes = newNotes.map(n => ({
-      id: n.id || createId('note_'),
-      type: n.type || 'daily',
-      title: n.title !== undefined && n.title !== null ? String(n.title) : '',
-      date: n.date || null,
-      content: n.content !== undefined && n.content !== null ? String(n.content) : '',
-      favorite: Boolean(n.favorite),
-      isFavorite: Boolean(n.isFavorite),
-      createdAt: n.createdAt || Date.now(),
-      updatedAt: n.updatedAt || Date.now()
-    }));
-
-    // Only notes that are new or differ from the current state are written to their sub-collection.
-    const changedNotes = sanitizedNotes.filter(note => {
-      const prev = prevById.get(note.id);
-      return !prev || noteFields.some(field => prev[field] !== note[field]);
-    });
+    const sanitizedNotes = newNotes.map(toStored);
 
     const seq = ++mutationSeqRef.current;
     notesRef.current = sanitizedNotes;
@@ -395,46 +370,19 @@ export function NoteProvider({ children }) {
       const userDocRef = doc(db, 'users', currentUser.uid);
       const payload = {
         notes: sanitizedNotes,
+        // Changes are allowed only after every copy was read, so this list is complete
+        notesMigratedAt: Date.now(),
         lastUpdated: Date.now(),
         lastUpdatedBy: 'react_notes_page'
       };
       assertWithinLimit(payload);
       await setDoc(userDocRef, payload, { merge: true });
 
-      // Best-effort dual-write to subcollections for full backward compatibility
-      for (const note of changedNotes) {
-        if (note.type === 'daily' && note.date) {
-          try {
-            const subRef = doc(db, 'users', currentUser.uid, 'notes', note.date);
-            await setDoc(subRef, {
-              note: note.content,
-              content: note.content,
-              date: note.date,
-              type: 'daily',
-              favorite: Boolean(note.favorite),
-              updatedAt: Date.now()
-            }, { merge: true });
-            const oldDate = prevById.get(note.id)?.date;
-            if (oldDate && oldDate !== note.date) await removeMovedCopy(note.id, oldDate, note.date);
-          } catch {
-            // Ignore subcollection write errors
-          }
-        } else if (note.type === 'general' && note.id) {
-          try {
-            const subRef = doc(db, 'users', currentUser.uid, 'generalNotes', note.id);
-            await setDoc(subRef, {
-              title: note.title || 'Untitled Note',
-              note: note.content,
-              content: note.content,
-              type: 'general',
-              favorite: Boolean(note.favorite),
-              updatedAt: Date.now()
-            }, { merge: true });
-          } catch {
-            // Ignore subcollection write errors
-          }
-        }
-      }
+      const moved = sanitizedNotes.filter(note => note.type === 'daily' && note.date).flatMap(note => {
+        const oldDate = prevNotes.find(n => n.id === note.id)?.date;
+        return oldDate && oldDate !== note.date ? [{ note, oldDate }] : [];
+      });
+      for (const { note, oldDate } of moved) await removeMovedCopy(note.id, oldDate, note.date);
     } catch (saveError) {
       if (mutationSeqRef.current === seq) {
         notesRef.current = prevNotes;
@@ -512,8 +460,8 @@ export function NoteProvider({ children }) {
   async function deleteNote(noteId) {
     const noteToDelete = notesRef.current.find(n => n.id === noteId);
 
-    // The sub-collection copy goes first. It is read again on the next load,
-    // so a note whose copy could not be deleted is kept and the failure is reported.
+    // The copy that an earlier version made goes first, so that a deleted note is gone everywhere.
+    // When it cannot be deleted, the note is kept and the failure is reported.
     if (currentUser && noteToDelete) {
       let path = null;
       if (noteToDelete.type === 'daily' && noteToDelete.date) path = ['notes', noteToDelete.date];

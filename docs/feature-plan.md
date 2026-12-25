@@ -39,7 +39,7 @@ These hold for every item:
 | 22 | L5 | Keep both notes that share a day | M | X3 | Done | [168](https://github.com/vishal-muralidharan/BitHab/pull/168) |
 | 23 | L6 | Security headers | S | None | Done | [169](https://github.com/vishal-muralidharan/BitHab/pull/169) |
 | 24 | L7 | Database rule tests | M | None | Done | [170](https://github.com/vishal-muralidharan/BitHab/pull/170) |
-| 25 | L8 | One home for notes | L | L5 | Not started | |
+| 25 | L8 | One home for notes | L | L5 | Done | |
 | 26 | L9 | One home for logs | M | L8 | Not started | |
 | 27 | L10 | Restore from an export file | L | L8, L9 | Not started | |
 | 28 | L11 | Tighter database rules | M | L7, L8, L9 | Not started | |
@@ -281,11 +281,13 @@ The first run found that the owner could delete the user document, although the 
 
 Notes are stored in the user document only. The two sub-collections are read once more, copied, and then left alone. New field: `notesMigratedAt`.
 
-- [ ] Notes that exist only in a sub-collection or an older field are copied before anything stops reading them.
-- [ ] The copy happens only after a complete read from the server, and running it twice changes nothing.
-- [ ] No old copy is deleted by the move. Deleting a note deletes its old copy too.
-- [ ] A device with the previous version still open loses nothing.
-- [ ] The export still holds everything.
+- [x] Notes that exist only in a sub-collection or an older field are copied before anything stops reading them.
+- [x] The copy happens only after a complete read from the server, and running it twice changes nothing.
+- [x] No old copy is deleted by the move. Deleting a note deletes its old copy too.
+- [x] A device with the previous version still open loses nothing.
+- [x] The export still holds everything.
+
+The audit (DB-001) planned the opposite, the sub-collections as the home. The user document was chosen because every note is written there first today, so the previous version keeps working next to it. The size limit of the user document stays as it is.
 
 ### L9. One home for logs
 
