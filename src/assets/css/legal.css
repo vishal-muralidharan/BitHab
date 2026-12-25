@@ -280,6 +280,54 @@ body:not(.dark) .public-legal-header .logo-light,
   gap: 1rem;
 }
 
+.settings-account-actions {
+  margin-bottom: 1rem;
+}
+
+.settings-account-actions button {
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.account-form,
+.account-form > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.account-form > div + div {
+  margin-top: 0.5rem;
+}
+
+.account-form label {
+  color: var(--text-primary);
+  font-size: 0.9rem;
+}
+
+.account-form input:not([hidden]) {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid var(--border-color);
+  border-radius: calc(var(--radius) * 0.6);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.account-form input:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.account-form > .form-error {
+  display: block;
+  margin: 0.5rem 0 0;
+}
+
 .settings-card-link {
   display: flex;
   align-items: center;
