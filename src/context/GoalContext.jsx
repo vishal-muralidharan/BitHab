@@ -125,11 +125,15 @@ export function GoalProvider({ children }) {
     }));
   }
 
-  function editGoal(goalId, newName, subgoals = null) {
+  // Without a targetDate the date stays as it is; an empty one removes it
+  function editGoal(goalId, newName, subgoals = null, targetDate) {
     return commitGoalsUpdate(prev => prev.map(g => {
       if (g.id === goalId) {
+        const { targetDate: storedDate, ...rest } = g;
+        const nextDate = targetDate === undefined ? storedDate : targetDate;
         return {
-          ...g,
+          ...rest,
+          ...(nextDate ? { targetDate: nextDate } : {}),
           name: newName,
           title: newName,
           subgoals: subgoals !== null ? subgoals : g.subgoals

@@ -30,7 +30,7 @@ These hold for every item:
 | 13 | F6 | Reminder alerts while BitHab is open | M | F5 | Done | [158](https://github.com/vishal-muralidharan/BitHab/pull/158) |
 | 14 | F7 | Add a reminder to your calendar | S | F5 | Done | [159](https://github.com/vishal-muralidharan/BitHab/pull/159) |
 | 15 | F10 | Manage your account | S | None | Done | [160](https://github.com/vishal-muralidharan/BitHab/pull/160) |
-| 16 | F9 | Goal target dates | S | None | Not started | |
+| 16 | F9 | Goal target dates | S | None | Done | |
 | 17 | F8 | Search | M | X3, F4, F5 | Not started | |
 | - | X7 | Legal placeholders and wrong claims | S | Owner facts | Blocked | |
 
@@ -198,11 +198,11 @@ Out of scope: typo matching, focus history.
 
 An optional date on a goal, with "due soon" and "overdue" labels. New field: `goals[].targetDate`.
 
-- [ ] A date can be set, changed and removed.
-- [ ] Active goals sort by date, with undated goals last.
-- [ ] Due today is not overdue, and completed goals never are.
-- [ ] Labels use text as well as colour.
-- [ ] Existing goals are unchanged.
+- [x] A date can be set, changed and removed.
+- [x] Active goals sort by date, with undated goals last.
+- [x] Due today is not overdue, and completed goals never are.
+- [x] Labels use text as well as colour.
+- [x] Existing goals are unchanged.
 
 Out of scope: subgoal dates, numeric targets, calendar display.
 
@@ -226,5 +226,7 @@ Ideas that are not approved:
 - Restore from an export file.
 - One home for notes and for logs (DB-001 and DB-002 in `docs/audit/AUDIT_TASKS.md`).
 - Focus page: a very long subject name without spaces pushes its delete button off a 320 px screen.
+- Reminders page: the calendar and clock icons in the date and time fields are hard to see in dark mode.
+- Edit Goal dialog: the button that adds a subgoal reaches past the other fields on a 320 px screen.
 - Two notes with different text stored for one day: only one is shown (new ones can no longer be made).
 - Security headers, Firestore rules tests and tighter rules (SEC-003, TEST-002, SEC-004).

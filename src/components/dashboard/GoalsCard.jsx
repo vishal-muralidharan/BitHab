@@ -1,4 +1,7 @@
 import { useNavigate } from 'react-router-dom';
+import GoalDueLabel from '../common/GoalDueLabel';
+import { useToday } from '../../hooks/useToday';
+import { sortByTargetDate } from '../../utils/goals';
 
 export default function GoalsCard({
   goals,
@@ -11,9 +14,10 @@ export default function GoalsCard({
   onToggle
 }) {
   const navigate = useNavigate();
+  const today = useToday();
 
   // Goals to show
-  const activeGoals = goals.filter(g => !g.completed);
+  const activeGoals = sortByTargetDate(goals.filter(g => !g.completed));
   const completedGoals = goals.filter(g => g.completed);
   const goalsToShow = goalsExpanded
     ? [...activeGoals, ...completedGoals]
@@ -76,6 +80,7 @@ export default function GoalsCard({
                 <span style={{ textDecoration: goal.completed ? 'line-through' : 'none' }}>
                   {goal.name || goal.title}
                 </span>
+                <GoalDueLabel goal={goal} today={today} />
               </button>
             </li>
           ))
