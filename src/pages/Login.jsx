@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useFeatureFlags } from '../context/FeatureFlagContext';
 import { useTheme } from '../context/ThemeContext';
 import { friendlyAuthError } from '../utils/authErrors';
 
 const RESET_NOTICE = 'If an account exists for that email, a password reset email was sent.';
 
 export default function Login() {
+  const { isEnabled } = useFeatureFlags();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -144,7 +146,9 @@ export default function Login() {
                 Forgot your password?
               </button>
             </p>
-            <p className="auth-switch">Don't have an account? <Link to="/register">Register</Link></p>
+            {isEnabled('signup') && (
+              <p className="auth-switch">Don't have an account? <Link to="/register">Register</Link></p>
+            )}
           </div>
         </div>
       </div>

@@ -4,6 +4,7 @@ import { useActivities } from '../context/ActivityContext';
 import { useGoals } from '../context/GoalContext';
 import { useNotes } from '../context/NoteContext';
 import { useReminders } from '../context/ReminderContext';
+import { useFeatureFlags } from '../context/FeatureFlagContext';
 import { useSchedule } from '../context/ScheduleContext';
 import ActivitiesCard from '../components/dashboard/ActivitiesCard';
 import EndingSchedules from '../components/schedule/EndingSchedules';
@@ -19,6 +20,7 @@ import { isElementOverflowing } from '../utils/dom';
 import { formatLocalDateStr, formatOrdinalDay } from '../utils/date';
 
 export default function Dashboard() {
+  const { isEnabled } = useFeatureFlags();
   const { activities, activeActivities, loading: activitiesLoading } = useActivities();
   const { goals, loading: goalsLoading, toggleGoal } = useGoals();
   const { notes, status: notesStatus, addNote, updateNote } = useNotes();
@@ -265,7 +267,7 @@ export default function Dashboard() {
           loggedIds={currentLoggedIds}
           scheduledIds={currentScheduledIds}
           skippedIds={currentSkippedIds}
-          notice={(
+          notice={isEnabled('scheduleActivities') && (
             <EndingSchedules
               summary
               patterns={patterns}
@@ -279,17 +281,19 @@ export default function Dashboard() {
         />
 
         {/* Notes Component */}
-        <NotesCard
-          compact={Boolean(selectedDateStr)}
-          dateLabel={formatDateForNotes(effectiveNoteDate)}
-          showAllButton={showNotesBtn}
-          status={notesStatus}
-          editorRef={notesEditorRef}
-          draft={noteDraft}
-          onFocus={note.onFocus}
-          onChange={note.onChange}
-          onBlur={note.onBlur}
-        />
+        {isEnabled('notes') && (
+          <NotesCard
+            compact={Boolean(selectedDateStr)}
+            dateLabel={formatDateForNotes(effectiveNoteDate)}
+            showAllButton={showNotesBtn}
+            status={notesStatus}
+            editorRef={notesEditorRef}
+            draft={noteDraft}
+            onFocus={note.onFocus}
+            onChange={note.onChange}
+            onBlur={note.onBlur}
+          />
+        )}
       </div>
 
       {/* Center Column: Date and Calendar */}
@@ -327,29 +331,35 @@ export default function Dashboard() {
       </div>
 
       {/* Right Column: Goals and Reminders */}
-      <div className="right-column">
-        <GoalsCard
-          goals={goals}
-          loading={goalsLoading}
-          isMobileViewport={isMobileViewport}
-          expanded={goalsExpanded}
-          onExpandedChange={setGoalsExpanded}
-          overflowing={overflowState.goals}
-          listRef={goalListRef}
-          onToggle={(id) => run(() => toggleGoal(id), 'Could not update the goal. Please try again.')}
-        />
+      {(isEnabled('goals') || isEnabled('reminders')) && (
+        <div className="right-column">
+          {isEnabled('goals') && (
+            <GoalsCard
+              goals={goals}
+              loading={goalsLoading}
+              isMobileViewport={isMobileViewport}
+              expanded={goalsExpanded}
+              onExpandedChange={setGoalsExpanded}
+              overflowing={overflowState.goals}
+              listRef={goalListRef}
+              onToggle={(id) => run(() => toggleGoal(id), 'Could not update the goal. Please try again.')}
+            />
+          )}
 
-        <RemindersCard
-          reminders={reminders}
-          loading={remindersLoading}
-          now={today}
-          isMobileViewport={isMobileViewport}
-          expanded={remindersExpanded}
-          onExpandedChange={setRemindersExpanded}
-          overflowing={overflowState.reminders}
-          listRef={remindersListRef}
-        />
-      </div>
+          {isEnabled('reminders') && (
+            <RemindersCard
+              reminders={reminders}
+              loading={remindersLoading}
+              now={today}
+              isMobileViewport={isMobileViewport}
+              expanded={remindersExpanded}
+              onExpandedChange={setRemindersExpanded}
+              overflowing={overflowState.reminders}
+              listRef={remindersListRef}
+            />
+          )}
+        </div>
+      )}
 
       {/* Year/Month/Activity Picker Modal */}
       {showYearMonthPicker && (

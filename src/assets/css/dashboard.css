@@ -2108,6 +2108,14 @@ body.index-page .content {
     }
 }
 
+/* Goals and reminders are both switched off */
+@media (min-width: 1025px) {
+    .main-layout:not(:has(> .right-column)) {
+        grid-template-columns: 1fr 1.5fr;
+        grid-template-areas: "left center";
+    }
+}
+
 /* Mobile & Tablet Responsive Enhancements */
 @media (min-width: 769px) and (max-width: 1024px) {
     /* Tablet: Calendar on top, then 2x2 grid below */

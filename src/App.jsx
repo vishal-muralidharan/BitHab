@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Layout from './components/layout/Layout';
 import ErrorBoundary from './components/common/ErrorBoundary';
+import Feature, { FeaturePage } from './components/common/Feature';
 
 import PublicLegalLayout from './components/layout/PublicLegalLayout';
 import TermsAgreementModal from './components/layout/TermsAgreementModal';
@@ -80,7 +81,7 @@ function App() {
                         <Routes>
               {/* Auth routes without Layout */}
               <Route path="/login" element={<Login />} />
-              <Route path="/register" element={<Register />} />
+              <Route path="/register" element={<Feature flag="signup" fallback={<Navigate to="/login" replace />}><Register /></Feature>} />
               
               {/* Public Legal routes with PublicLegalLayout */}
               <Route path="/privacy" element={<PublicLegalLayout><PrivacyPage /></PublicLegalLayout>} />
@@ -90,24 +91,24 @@ function App() {
               <Route path="/*" element={
               <PrivateRoute>
                 {/* Outside the layout, so that it shows on the focus pages too */}
-                <ReminderAlerts />
+                <Feature flag="reminders"><Feature flag="reminderAlerts"><ReminderAlerts /></Feature></Feature>
                 <Layout>
                   {/* Inside the layout, so the header and navigation stay while a page loads */}
                   <Suspense fallback={<Spinner />}>
                   <Routes>
                     <Route path="/" element={<Dashboard />} />
                     <Route path="/activities" element={<Activities />} />
-                    <Route path="/goals" element={<Goals />} />
-                    <Route path="/notes" element={<Notes />} />
-                    <Route path="/reminders" element={<Reminders />} />
-                    <Route path="/focus" element={<Focus />} />
-                    <Route path="/themes" element={<Themes />} />
-                    <Route path="/lists" element={<Lists />} />
-                    <Route path="/analytics" element={<Analytics />} />
-                    <Route path="/deep-focus" element={<DeepFocus />} />
-                    <Route path="/schedule-activities" element={<ScheduleActivities />} />
-                    <Route path="/history" element={<History />} />
-                    <Route path="/search" element={<Search />} />
+                    <Route path="/goals" element={<FeaturePage flag="goals"><Goals /></FeaturePage>} />
+                    <Route path="/notes" element={<FeaturePage flag="notes"><Notes /></FeaturePage>} />
+                    <Route path="/reminders" element={<FeaturePage flag="reminders"><Reminders /></FeaturePage>} />
+                    <Route path="/focus" element={<FeaturePage flag="focus"><Focus /></FeaturePage>} />
+                    <Route path="/themes" element={<FeaturePage flag="themes"><Themes /></FeaturePage>} />
+                    <Route path="/lists" element={<FeaturePage flag="lists"><Lists /></FeaturePage>} />
+                    <Route path="/analytics" element={<FeaturePage flag="focus"><FeaturePage flag="focusInsights"><Analytics /></FeaturePage></FeaturePage>} />
+                    <Route path="/deep-focus" element={<FeaturePage flag="focus"><FeaturePage flag="deepFocus"><DeepFocus /></FeaturePage></FeaturePage>} />
+                    <Route path="/schedule-activities" element={<FeaturePage flag="scheduleActivities"><ScheduleActivities /></FeaturePage>} />
+                    <Route path="/history" element={<FeaturePage flag="history"><History /></FeaturePage>} />
+                    <Route path="/search" element={<FeaturePage flag="search"><Search /></FeaturePage>} />
                     <Route path="/settings" element={<SettingsPage />} />
                     <Route path="/dpdp" element={<DPDPPage />} />
                     <Route path="*" element={<NotFound />} />

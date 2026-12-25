@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useGoals } from '../context/GoalContext';
+import { useFeatureFlags } from '../context/FeatureFlagContext';
 import { collection, query, where, orderBy, limit, getDocs } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useNow } from '../hooks/useNow';
@@ -100,6 +101,7 @@ function summarize({ sessions, longestEver, since }, todayStr) {
 }
 
 export default function Analytics() {
+  const { isEnabled } = useFeatureFlags();
   const { currentUser } = useAuth();
   const { goals } = useGoals();
 
@@ -229,32 +231,34 @@ export default function Analytics() {
             </div>
 
             {/* Goal Progress */}
-            <div className="analytics-section">
-              <h4>Goal Progress</h4>
-              <div className="goal-progress" id="goal-progress">
-                {goals.length > 0 ? (
-                  goals.map(goal => {
-                    const totalSub = goal.subgoals?.length || 0;
-                    const completedSub = goal.subgoals?.filter(s => s.completed)?.length || 0;
-                    const percent = goal.completed ? 100 : (totalSub > 0 ? Math.round((completedSub / totalSub) * 100) : 0);
-                    return (
-                      <div className="goal-progress-item" key={goal.id}>
-                        <div className="goal-name">{goal.name || goal.title}</div>
-                        <div className="goal-progress-bar">
-                          <div className="goal-progress-fill" style={{ width: `${percent}%` }}></div>
+            {isEnabled('goals') && (
+              <div className="analytics-section">
+                <h4>Goal Progress</h4>
+                <div className="goal-progress" id="goal-progress">
+                  {goals.length > 0 ? (
+                    goals.map(goal => {
+                      const totalSub = goal.subgoals?.length || 0;
+                      const completedSub = goal.subgoals?.filter(s => s.completed)?.length || 0;
+                      const percent = goal.completed ? 100 : (totalSub > 0 ? Math.round((completedSub / totalSub) * 100) : 0);
+                      return (
+                        <div className="goal-progress-item" key={goal.id}>
+                          <div className="goal-name">{goal.name || goal.title}</div>
+                          <div className="goal-progress-bar">
+                            <div className="goal-progress-fill" style={{ width: `${percent}%` }}></div>
+                          </div>
+                          <div className="goal-stats">
+                            <span>{percent}%</span>
+                            <span>{totalSub > 0 ? `${completedSub}/${totalSub} subgoals` : (goal.completed ? 'Completed' : 'In progress')}</span>
+                          </div>
                         </div>
-                        <div className="goal-stats">
-                          <span>{percent}%</span>
-                          <span>{totalSub > 0 ? `${completedSub}/${totalSub} subgoals` : (goal.completed ? 'Completed' : 'In progress')}</span>
-                        </div>
-                      </div>
-                    );
-                  })
-                ) : (
-                  <div className="no-data">No active goals</div>
-                )}
+                      );
+                    })
+                  ) : (
+                    <div className="no-data">No active goals</div>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Productivity Metrics */}
             <div className="analytics-section">
@@ -272,10 +276,12 @@ export default function Analytics() {
                   <span className="metric-label">Total This Month</span>
                   <span className="metric-value" id="month-total">{monthTotalStr}</span>
                 </div>
-                <div className="metric-card">
-                  <span className="metric-label">Completion Rate</span>
-                  <span className="metric-value" id="completion-rate">{completionRate}%</span>
-                </div>
+                {isEnabled('goals') && (
+                  <div className="metric-card">
+                    <span className="metric-label">Completion Rate</span>
+                    <span className="metric-value" id="completion-rate">{completionRate}%</span>
+                  </div>
+                )}
               </div>
             </div>
             </>

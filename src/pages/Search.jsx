@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useActivities } from '../context/ActivityContext';
+import { useFeatureFlags } from '../context/FeatureFlagContext';
 import { useGoals } from '../context/GoalContext';
 import { useLists } from '../context/ListContext';
 import { useNotes } from '../context/NoteContext';
@@ -12,6 +13,8 @@ const MAX_RESULTS = 50;
 const MAX_LINES = 3;
 
 const labelsOf = (kinds) => kinds.map(({ label }) => label.toLowerCase()).join(', ');
+// "notes, lists and goals"
+const sentenceOf = (kinds) => labelsOf(kinds).replace(/, ([^,]*)$/, ' and $1');
 
 function Marked({ text, pattern }) {
   return markMatches(text, pattern).map((part, i) => (
@@ -22,6 +25,7 @@ function Marked({ text, pattern }) {
 /** The search text stays in this page: it is not stored, sent, or put in the address. */
 export default function Search() {
   const [query, setQuery] = useState('');
+  const { isEnabled } = useFeatureFlags();
   const { notes, status: notesStatus } = useNotes();
   const { lists, status: listsStatus } = useLists();
   const { goals, status: goalsStatus } = useGoals();
@@ -29,17 +33,20 @@ export default function Search() {
   const { reminders, status: remindersStatus } = useReminders();
 
   const statuses = { notes: notesStatus, lists: listsStatus, goals: goalsStatus, activities: activitiesStatus, reminders: remindersStatus };
-  const failed = SEARCH_KINDS.filter(({ kind }) => statuses[kind] === 'error');
-  const unread = SEARCH_KINDS.filter(({ kind }) => statuses[kind] === 'loading');
+  // Each kind has the key of its feature flag. Activities have none, so they always show.
+  const kinds = SEARCH_KINDS.filter(({ kind }) => isEnabled(kind));
+  const failed = kinds.filter(({ kind }) => statuses[kind] === 'error');
+  const unread = kinds.filter(({ kind }) => statuses[kind] === 'loading');
 
   const pattern = useMemo(() => searchPattern(query), [query]);
-  const groups = useMemo(
+  const allGroups = useMemo(
     () => searchAll({ notes, lists, goals, activities, reminders }, query),
     [notes, lists, goals, activities, reminders, query]
   );
+  const groups = allGroups.filter(({ kind }) => isEnabled(kind));
   const total = groups.reduce((sum, group) => sum + group.results.length, 0);
 
-  let message = 'Search in your notes, lists, goals, habits and reminders.';
+  let message = `Search in your ${sentenceOf(kinds)}.`;
   if (pattern && total > 0) message = total === 1 ? '1 result' : `${total} results`;
   else if (pattern && unread.length > 0) message = 'Nothing found so far.';
   else if (pattern) message = 'Nothing found. Try another word, or a part of it.';

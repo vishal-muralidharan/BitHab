@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useReminders } from '../context/ReminderContext';
+import { useFeatureFlags } from '../context/FeatureFlagContext';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { useOpenedItem } from '../hooks/useOpenedItem';
 import { formatLocalDateStr, formatReminderWhen, nextTimeToday } from '../utils/date';
@@ -14,6 +15,7 @@ import { downloadFile } from '../utils/download';
 import { nextReminderDate, REPEATS } from '../utils/reminders';
 
 export default function Reminders() {
+  const { isEnabled } = useFeatureFlags();
   const {
     status, reminders, loading, addReminder, editReminder, deleteReminder, completeReminder, reopenReminder
   } = useReminders();
@@ -218,7 +220,7 @@ export default function Reminders() {
           </span>
         </div>
         <div className="reminder-actions">
-          {canExport(reminder) && (
+          {isEnabled('calendarExport') && canExport(reminder) && (
             <button className="edit-btn" aria-label="Add to calendar" title="Add to calendar" onClick={() => handleExport(reminder)}>
               <i className="fas fa-calendar-plus" aria-hidden="true"></i>
             </button>
@@ -242,7 +244,7 @@ export default function Reminders() {
           <p className="page-subtitle">Set reminders for future events</p>
         </div>
 
-        <AlertSettings />
+        {isEnabled('reminderAlerts') && <AlertSettings />}
 
         {actionError && (
           <div className="lists-error-alert" role="alert">
