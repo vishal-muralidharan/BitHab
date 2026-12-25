@@ -151,6 +151,29 @@ describe('FocusContext', () => {
     });
   });
 
+  it('saves a session under the picked subject, and under the first one when the pick is gone', async () => {
+    getDoc.mockImplementation(() => Promise.resolve(snapshot({ ...stored, subjects: ['Maths', 'Art'] })));
+    let emit;
+    onSnapshot.mockImplementation((ref, next) => { emit = next; return vi.fn(); });
+    await renderProvider();
+    const record = () => act(() => focus.recordSession({ durationMs: 60000, endedAtMs: Date.now(), targetMinutes: 25 }));
+
+    await act(async () => { focus.setSelectedSubject('Art'); });
+    expect(focus.sessionSubject).toBe('Art');
+    await record();
+
+    // Another device deletes the picked subject
+    await act(async () => { emit(snapshot({ ...stored, subjects: ['Maths'] })); });
+    expect(focus.sessionSubject).toBe('Maths');
+    await record();
+
+    await act(async () => { emit(snapshot({ ...stored, subjects: [] })); });
+    expect(focus.sessionSubject).toBeNull();
+    await record();
+
+    expect(addDoc.mock.calls.map(([, session]) => session.subject)).toEqual(['Art', 'Maths', null]);
+  });
+
   it('passes a failed session write on to the caller', async () => {
     await renderProvider();
     addDoc.mockRejectedValueOnce(new Error('write failed'));

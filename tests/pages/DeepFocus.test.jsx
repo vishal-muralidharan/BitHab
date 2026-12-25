@@ -4,7 +4,7 @@ import DeepFocus from '../../src/pages/DeepFocus';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { FocusProvider } from '../../src/context/FocusContext';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { addDoc, setDoc } from 'firebase/firestore';
+import { addDoc, setDoc, getDoc, onSnapshot } from 'firebase/firestore';
 
 describe('DeepFocus Page', () => {
   beforeEach(() => {
@@ -463,6 +463,25 @@ describe('DeepFocus Page', () => {
       expect(addDoc).toHaveBeenCalledTimes(2);
       expect(addDoc.mock.calls[1][1].endTime).toBe(firstEnd);
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('shows the subject the session counts toward, and keeps it on a retry', async () => {
+      const withSubjects = (subjects) => ({ exists: () => true, data: () => ({ agreed_to_terms: true, focusData: { subjects } }) });
+      let emit;
+      getDoc.mockResolvedValueOnce(withSubjects([])).mockResolvedValueOnce(withSubjects(['Art', 'Maths']));
+      onSnapshot.mockImplementationOnce((ref, next) => { emit = next; return vi.fn(); });
+      addDoc.mockRejectedValueOnce(new Error('write failed'));
+      renderDeepFocus();
+      await startAndWait(60000);
+      expect(screen.getByText('Counting toward Art')).toBeInTheDocument();
+      await act(async () => { document.getElementById('deep-secondary-btn').click(); });
+
+      // The subject is deleted elsewhere before the retry
+      await act(async () => { emit(withSubjects(['Maths'])); });
+      expect(screen.getByText('Counting toward Maths')).toBeInTheDocument();
+      await act(async () => { screen.getByRole('button', { name: 'Retry' }).click(); });
+
+      expect(addDoc.mock.calls.map(([, session]) => session.subject)).toEqual(['Art', 'Art']);
     });
 
     it('keeps the banner when the retry fails too', async () => {

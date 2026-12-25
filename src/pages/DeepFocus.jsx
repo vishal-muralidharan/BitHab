@@ -21,7 +21,8 @@ export default function DeepFocus() {
   // Focus data, shared with the Focus page
   const {
     subjects, tasks, completedTasks, targetDuration,
-    status: loadStatus, retry: retryLoad, saveTargetDuration, recordSession: writeSession
+    status: loadStatus, retry: retryLoad, saveTargetDuration, recordSession: writeSession,
+    sessionSubject, getSessionSubject
   } = useFocus();
   const { run, error: saveError, clearError } = useAsyncAction();
 
@@ -69,7 +70,7 @@ export default function DeepFocus() {
 
   // Write one session document. Throws when the write fails. endedAtMs keeps the original end time on a retry.
   const saveSession = useCallback(
-    (durationMs, endedAtMs) => writeSession({ durationMs, endedAtMs, targetMinutes: targetDurationRef.current }),
+    (durationMs, endedAtMs, subject) => writeSession({ durationMs, endedAtMs, subject, targetMinutes: targetDurationRef.current }),
     [writeSession]
   );
 
@@ -77,13 +78,14 @@ export default function DeepFocus() {
   const recordSession = useCallback(async (durationMs) => {
     if (!currentUser || durationMs < 5000) return; // Ignore less than 5 seconds
     const endedAt = Date.now();
+    const subject = getSessionSubject();
     try {
-      await saveSession(durationMs, endedAt);
+      await saveSession(durationMs, endedAt, subject);
     } catch (err) {
       logError('Failed to record deep focus session:', err);
-      setFailedSessions(prev => [...prev, { durationMs, endedAt }]);
+      setFailedSessions(prev => [...prev, { durationMs, endedAt, subject }]);
     }
-  }, [currentUser, saveSession]);
+  }, [currentUser, saveSession, getSessionSubject]);
 
   const retryFailedSessions = useCallback(async () => {
     if (isRetrying) return;
@@ -91,7 +93,7 @@ export default function DeepFocus() {
     const stillFailed = [];
     for (const session of failedSessions) {
       try {
-        await saveSession(session.durationMs, session.endedAt);
+        await saveSession(session.durationMs, session.endedAt, session.subject);
       } catch (err) {
         logError('Retry of deep focus session failed:', err);
         stillFailed.push(session);
@@ -464,6 +466,10 @@ export default function DeepFocus() {
         <div className="deep-work-timer" id="deep-timer">
           {timerStr}
         </div>
+
+        {sessionSubject && (
+          <p className="deep-work-session-subject">Counting toward {sessionSubject}</p>
+        )}
 
         {/* Progress Bar with Percentage */}
         <div className="deep-work-progress-container">
