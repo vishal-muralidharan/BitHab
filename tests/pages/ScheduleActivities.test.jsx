@@ -217,4 +217,34 @@ describe('ScheduleActivities Page', () => {
     });
     expect(screen.getByRole('alert')).toBeInTheDocument();
   });
+
+  it.each([
+    ['pattern', /Pattern/, /Schedule Pattern/],
+    ['date status', /^\d{4}-\d{2}-10,/, /Date Actions/]
+  ])('keeps focus inside the %s dialog, closes it on Escape and gives focus back', async (_name, openerName, dialogName) => {
+    vi.spyOn(firestore, 'getDoc').mockResolvedValue({
+      exists: () => true,
+      data: () => ({ activities: [{ id: 'gym', name: 'Gym', subActivities: [] }] })
+    });
+    renderSchedulePage();
+    await act(async () => {});
+    await act(async () => { screen.getByRole('button', { name: /Gym/i }).click(); });
+    await act(async () => { screen.getByRole('button', { name: 'Update Status' }).click(); });
+    const opener = screen.getByRole('button', { name: openerName });
+    opener.focus();
+    await act(async () => { opener.click(); });
+
+    const dialog = screen.getByRole('dialog', { name: dialogName });
+    const close = screen.getByRole('button', { name: 'Close dialog' });
+    expect(close).toHaveFocus();
+    fireEvent.keyDown(document.activeElement, { key: 'Tab', shiftKey: true });
+    expect(dialog).toContainElement(document.activeElement);
+    expect(close).not.toHaveFocus();
+    fireEvent.keyDown(document.activeElement, { key: 'Tab' });
+    expect(close).toHaveFocus();
+
+    fireEvent.keyDown(document.activeElement, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
 });

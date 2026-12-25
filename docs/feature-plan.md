@@ -20,7 +20,7 @@ These hold for every item:
 | 3 | X3 | Notes that share a day | M | None | Done | [148](https://github.com/vishal-muralidharan/BitHab/pull/148) |
 | 4 | X4 | "Today" reminder button after 23:00 | S | None | Done | [149](https://github.com/vishal-muralidharan/BitHab/pull/149) |
 | 5 | X5 | Count logs on unscheduled days | S | None | Done | [150](https://github.com/vishal-muralidharan/BitHab/pull/150) |
-| 6 | X6 | Keyboard focus in the schedule and list dialogs | S | None | Not started | |
+| 6 | X6 | Keyboard focus in the schedule and list dialogs | S | None | Done | [151](https://github.com/vishal-muralidharan/BitHab/pull/151) |
 | 7 | X8 | Correct `CLAUDE.md` | S | None | Not started | |
 | 8 | F3 | Ongoing schedules | M | X6 | Not started | |
 | 9 | F1 | Habit streaks and history | M | X5 | Not started | |
@@ -67,7 +67,7 @@ These hold for every item:
 
 ### X6. Keyboard focus in the schedule and list dialogs
 
-- [ ] The pattern dialog, the date status dialog and the list editor keep Tab inside, close on Escape and give focus back.
+- [x] The pattern dialog, the date status dialog and the list editor keep Tab inside, close on Escape and give focus back.
 
 ### X7. Legal placeholders and wrong claims
 

@@ -94,4 +94,29 @@ describe('Modal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('answers the keyboard only in the dialog on top, and names a dialog without a title', () => {
+    const closeLower = vi.fn();
+    const closeUpper = vi.fn();
+    const both = (upper) => (
+      <>
+        <Modal label="Editor" onClose={closeLower}><button>Lower</button></Modal>
+        {upper && <Modal title="Sure?" onClose={closeUpper}><button>Upper</button></Modal>}
+      </>
+    );
+    const { rerender } = render(both(false));
+    expect(screen.getByRole('dialog', { name: 'Editor' })).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Close dialog' })).not.toBeInTheDocument();
+
+    rerender(both(true));
+    screen.getByRole('button', { name: 'Upper' }).focus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(screen.getByRole('button', { name: 'Close dialog' })).toHaveFocus();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect([closeUpper.mock.calls.length, closeLower.mock.calls.length]).toEqual([1, 0]);
+
+    rerender(both(false));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(closeLower).toHaveBeenCalledTimes(1);
+  });
 });

@@ -541,23 +541,15 @@
     overflow: hidden;
 }
 
-.schedule-modal-close-btn {
-    margin-left: auto;
-    background: transparent;
-    border: none;
-    color: var(--text-secondary);
-    cursor: pointer;
-    padding: 0.35rem 0.5rem;
-    border-radius: calc(var(--radius) * 0.5);
-    font-size: 1.05rem;
-}
-
-.schedule-modal-close-btn:hover {
-    background: var(--bg-hover);
-    color: var(--text-primary);
+/* The form fills the dialog, so that its middle part scrolls and the buttons stay in view */
+.schedule-modal form {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
 }
 
 .schedule-modal-body {
+    min-height: 0;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
@@ -780,13 +772,18 @@
     .status-action-btn,
     .pattern-type-btn,
     .day-pill-btn,
-    .schedule-modal-close-btn {
+    .schedule-modal .custom-modal-close {
         min-height: 44px;
     }
 
     .schedule-page .calendar-nav-btn,
-    .schedule-modal-close-btn {
+    .schedule-modal .custom-modal-close {
         min-width: 44px;
+    }
+
+    /* A square 44px tall would be wider than its column */
+    .date-option-btn {
+        aspect-ratio: auto;
     }
 
     .schedule-page .calendar-day {
