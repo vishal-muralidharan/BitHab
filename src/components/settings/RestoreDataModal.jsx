@@ -44,8 +44,9 @@ export default function RestoreDataModal({ onClose }) {
         {!isDone && (
           <>
             <p>
-              Choose a file that you downloaded with &quot;Download My Data&quot;. Only what is missing is added.
-              What you have now stays as it is, and your profile, theme and timer length are not changed.
+              Choose a file that you downloaded with &quot;Download My Data&quot;. Only items that are not here are added.
+              An item that is here stays as it is, even if the file has more in it. Your profile, theme and timer length
+              are not changed.
             </p>
             <div>
               <label htmlFor="restore-file">Export file (.json)</label>
@@ -64,12 +65,12 @@ export default function RestoreDataModal({ onClose }) {
 
         <div role="status">
           {busy === 'reading' && <p>Checking the file...</p>}
-          {isDone && <p>{restored > 0 ? `Done. ${items(restored)} restored.` : 'Done. Nothing was missing.'}</p>}
+          {isDone && <p>{restored > 0 ? `Done. ${items(restored)} restored.` : 'Done. There was nothing to add.'}</p>}
           {plan && !isDone && (
             <>
               <p>
                 <strong>{chosen.name}</strong>
-                {plan.total > 0 ? ` would add ${items(plan.total)}.` : ' has nothing that is missing here.'}
+                {plan.total > 0 ? ` would add ${items(plan.total)}.` : ' would add nothing. Items that are here already are not compared.'}
               </p>
               {plan.isOtherAccount && <p>This file comes from another account.</p>}
             </>
