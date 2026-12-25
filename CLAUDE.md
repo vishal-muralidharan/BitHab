@@ -15,7 +15,7 @@ Single-page React app on Firebase (Auth + Firestore) with one Netlify function f
 ## Directory map
 
 - `src/pages/` route views (one file per route; `DeepFocus`, `ScheduleActivities`, `Lists` are the big ones)
-- `src/components/layout/` Layout, Header, BottomNav, MobileTopbar, legal layout and terms modal; `common/` shared UI (use `Modal` for every dialog); `dashboard/` the dashboard cards and calendar; `schedule/` the schedule dialogs
+- `src/components/layout/` Layout, Header, BottomNav, MobileTopbar, legal layout and terms modal; `common/` shared UI (use `Modal` for every dialog); `dashboard/` the dashboard cards and calendar; `schedule/` the schedule, history and reminder parts; `settings/` the account dialogs
 - `src/context/` one provider per data domain (Auth, Theme, Activity, Goal, Note, Reminder, Schedule, List, Focus)
 - `src/api/user.js` data export, account deletion, terms acceptance
 - `src/config/firebase.js` Firebase client init (generated, see Fragile areas)

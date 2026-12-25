@@ -56,6 +56,8 @@ vi.mock('firebase/auth', async (importOriginal) => {
     signInWithEmailAndPassword: vi.fn(() => Promise.resolve({ user: { uid: 'test-user-123' } })),
     createUserWithEmailAndPassword: vi.fn(() => Promise.resolve({ user: { uid: 'test-user-123' } })),
     signOut: vi.fn(() => Promise.resolve()),
+    updateProfile: vi.fn(() => Promise.resolve()),
+    updatePassword: vi.fn(() => Promise.resolve()),
     GoogleAuthProvider: vi.fn(),
     signInWithPopup: vi.fn(() => Promise.resolve({ user: { uid: 'test-user-123' } })),
   };

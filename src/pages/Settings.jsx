@@ -6,6 +6,8 @@ import { GoogleAuthProvider, EmailAuthProvider, reauthenticateWithPopup, reauthe
 import { deleteUserAccount } from '../api/user';
 import { clearReminderAlerts } from '../utils/reminderAlerts';
 import ConfirmModal from '../components/common/ConfirmModal';
+import ChangeNameModal from '../components/settings/ChangeNameModal';
+import ChangePasswordModal from '../components/settings/ChangePasswordModal';
 import { logError } from '../utils/reportError';
 
 export default function SettingsPage() {
@@ -23,6 +25,8 @@ export default function SettingsPage() {
   const [reauthPassword, setReauthPassword] = useState('');
   const [reauthError, setReauthError] = useState('');
   const [toast, setToast] = useState(null);
+  const [accountDialog, setAccountDialog] = useState(null); // 'name' | 'password'
+  const [savedName, setSavedName] = useState('');
 
   // Auto-dismiss transient toast alerts
   useEffect(() => {
@@ -34,7 +38,10 @@ export default function SettingsPage() {
   // Determine user primary sign-in provider and metadata
   const providerId = currentUser?.providerData?.[0]?.providerId;
   const signInMethod = providerId === 'google.com' ? 'Google' : 'Email & Password';
-  const displayName = currentUser?.displayName || currentUser?.email || 'User';
+  // An account can have both ways to sign in. Only one without a password has none to change
+  const providers = currentUser?.providerData || [];
+  const hasPassword = providers.length === 0 || providers.some(provider => provider.providerId === 'password');
+  const displayName = savedName || currentUser?.displayName || currentUser?.email || 'User';
   const userId = currentUser?.uid || 'N/A';
   const createdDate = currentUser?.metadata?.creationTime 
     ? new Date(currentUser.metadata.creationTime).toLocaleDateString(undefined, {
@@ -172,6 +179,24 @@ export default function SettingsPage() {
           </div>
         </div>
 
+        <div className="settings-link-row settings-account-actions">
+          <button type="button" className="settings-card-link" onClick={() => setAccountDialog('name')}>
+            <span>Change name</span>
+            <i className="fas fa-pen" aria-hidden="true"></i>
+          </button>
+          {hasPassword && (
+            <button type="button" className="settings-card-link" onClick={() => setAccountDialog('password')}>
+              <span>Change password</span>
+              <i className="fas fa-key" aria-hidden="true"></i>
+            </button>
+          )}
+        </div>
+        {!hasPassword && (
+          <p className="settings-contact-text">
+            You sign in with Google, so BitHab has no password for you. Change your password in your Google account.
+          </p>
+        )}
+
         <button 
           type="button" 
           className="btn btn-secondary" 
@@ -294,6 +319,28 @@ export default function SettingsPage() {
           <span>Delete Account</span>
         </button>
       </section>
+
+      {accountDialog === 'name' && (
+        <ChangeNameModal
+          user={currentUser}
+          onClose={() => setAccountDialog(null)}
+          onSaved={(name) => {
+            setSavedName(name);
+            setAccountDialog(null);
+            setToast({ message: 'Name changed.', type: 'success' });
+          }}
+        />
+      )}
+      {accountDialog === 'password' && (
+        <ChangePasswordModal
+          user={currentUser}
+          onClose={() => setAccountDialog(null)}
+          onSaved={() => {
+            setAccountDialog(null);
+            setToast({ message: 'Password changed.', type: 'success' });
+          }}
+        />
+      )}
 
       {/* Confirm Sign Out Modal */}
       <ConfirmModal 

@@ -29,7 +29,7 @@ These hold for every item:
 | 12 | F5 | Complete and repeat reminders | M | X4 | Done | [157](https://github.com/vishal-muralidharan/BitHab/pull/157) |
 | 13 | F6 | Reminder alerts while BitHab is open | M | F5 | Done | [158](https://github.com/vishal-muralidharan/BitHab/pull/158) |
 | 14 | F7 | Add a reminder to your calendar | S | F5 | Done | [159](https://github.com/vishal-muralidharan/BitHab/pull/159) |
-| 15 | F10 | Manage your account | S | None | Not started | |
+| 15 | F10 | Manage your account | S | None | Done | [160](https://github.com/vishal-muralidharan/BitHab/pull/160) |
 | 16 | F9 | Goal target dates | S | None | Not started | |
 | 17 | F8 | Search | M | X3, F4, F5 | Not started | |
 | - | X7 | Legal placeholders and wrong claims | S | Owner facts | Blocked | |
@@ -210,11 +210,11 @@ Out of scope: subgoal dates, numeric targets, calendar display.
 
 Change the display name and password in Settings. Firebase Authentication only.
 
-- [ ] The name saves and shows at once; blank or very long names are refused.
-- [ ] Changing a password needs the current one and a matching confirmation.
-- [ ] Wrong, weak or rate-limited attempts show clear messages.
-- [ ] Google-only accounts see an explanation instead of the password form.
-- [ ] Passwords are never logged, and are cleared after use.
+- [x] The name saves and shows at once; blank or very long names are refused.
+- [x] Changing a password needs the current one and a matching confirmation.
+- [x] Wrong, weak or rate-limited attempts show clear messages.
+- [x] Google-only accounts see an explanation instead of the password form.
+- [x] Passwords are never logged, and are cleared after use.
 
 Out of scope: changing email, linking accounts, two-step sign-in.
 

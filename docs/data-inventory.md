@@ -11,7 +11,7 @@ This document lists the personal and application data **BitHab** stores, field b
 | Field | Type | Stored in | Written by | Export | Deletion |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `uid` | string | Firebase Auth | Firebase Auth | `user_id` | Yes |
-| `email`, `displayName`, `photoURL` | string | Firebase Auth | Firebase Auth (`displayName` and `photoURL` come from Google) | `profile.email`, `profile.display_name`, `profile.photo_url` | Yes |
+| `email`, `displayName`, `photoURL` | string | Firebase Auth | Firebase Auth (`displayName` and `photoURL` come from Google; `displayName` can be changed in `src/pages/Settings.jsx`) | `profile.email`, `profile.display_name`, `profile.photo_url` | Yes |
 | `providerId` | string | Firebase Auth | Firebase Auth | `profile.provider_ids` | Yes |
 | `agreed_to_terms` | boolean | `users/{userId}` | `src/context/AuthContext.jsx` | `profile.agreed_to_terms` | Yes |
 | `agreed_to_terms_at` | timestamp | `users/{userId}` | `src/context/AuthContext.jsx` | `profile.agreed_to_terms_at` | Yes |
