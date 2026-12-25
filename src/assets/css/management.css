@@ -1032,6 +1032,8 @@ body.dark .reminder-item:hover {
 
 .sub-add-row .add-subgoal-input { 
     flex: 1; 
+    /* Text fields have a minimum width of their own, which pushed the button out of a narrow dialog */
+    min-width: 0;
     padding: 0.5rem 0.6rem; 
     border-radius: 8px; 
     border: 1px solid var(--bg-hover); 
