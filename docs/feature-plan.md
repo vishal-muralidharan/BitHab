@@ -1,0 +1,228 @@
+# Feature plan
+
+Approved by the owner on 2026-12-25. Each item is built on its own branch and merged with its own pull request.
+
+Statuses: Not started, In progress, Done, Blocked. A box is ticked only when a test or an observed result proves it.
+
+These hold for every item:
+
+- Loading, empty and error states are shown. A failed save rolls back and shows an alert.
+- It works by keyboard, at 320 px and on desktop, in light and dark.
+- New stored fields are optional, so older data keeps working. They are listed in `docs/data-inventory.md` and covered by the export test.
+- No item needs a Firestore rules change, an index, a paid service or a secret.
+
+## Build order
+
+| # | ID | Name | Size | Depends on | Status | PR |
+|---|---|---|---|---|---|---|
+| 1 | X1 | Deep Focus without fullscreen support | S | None | Not started | |
+| 2 | X2 | Save the chosen focus subject | S | None | Not started | |
+| 3 | X3 | Notes that share a day | M | None | Not started | |
+| 4 | X4 | "Today" reminder button after 23:00 | S | None | Not started | |
+| 5 | X5 | Count logs on unscheduled days | S | None | Not started | |
+| 6 | X6 | Keyboard focus in the schedule and list dialogs | S | None | Not started | |
+| 7 | X8 | Correct `CLAUDE.md` | S | None | Not started | |
+| 8 | F3 | Ongoing schedules | M | X6 | Not started | |
+| 9 | F1 | Habit streaks and history | M | X5 | Not started | |
+| 10 | F4 | Archive habits | M | F1 | Not started | |
+| 11 | F2 | Today's plan on the dashboard | M | None | Not started | |
+| 12 | F5 | Complete and repeat reminders | M | X4 | Not started | |
+| 13 | F6 | Reminder alerts while BitHab is open | M | F5 | Not started | |
+| 14 | F7 | Add a reminder to your calendar | S | F5 | Not started | |
+| 15 | F10 | Manage your account | S | None | Not started | |
+| 16 | F9 | Goal target dates | S | None | Not started | |
+| 17 | F8 | Search | M | X3, F4, F5 | Not started | |
+| - | X7 | Legal placeholders and wrong claims | S | Owner facts | Blocked | |
+
+## Fixes
+
+### X1. Deep Focus without fullscreen support
+
+- [ ] Where the browser has no fullscreen support, the overlay does not cover the timer and a session can run and be saved.
+- [ ] Where fullscreen is supported, it is still required, and leaving it still pauses the timer.
+- [ ] The fullscreen button is hidden where it cannot work.
+
+### X2. Save the chosen focus subject
+
+- [ ] A session is saved under the subject picked on the Focus page.
+- [ ] With no subject picked, the first subject is used, as before.
+- [ ] Deep Focus shows which subject the session counts toward.
+
+### X3. Notes that share a day
+
+- [ ] "New Note" on a day that already has a note opens that note and stores nothing.
+- [ ] Moving a note to a day that has a note is refused with a message, and nothing is changed.
+- [ ] Clearing the text of a note, or taking its star away, reaches another open device.
+- [ ] A blank note stored earlier for the same day never hides one with text.
+
+### X4. "Today" reminder button after 23:00
+
+- [ ] After 23:00 the button picks a time that is still to come today.
+- [ ] Before 23:00 it still picks the next full hour.
+
+### X5. Count logs on unscheduled days
+
+- [ ] "Completed Days" counts a logged day without a schedule.
+- [ ] The completion rate still covers scheduled days only.
+
+### X6. Keyboard focus in the schedule and list dialogs
+
+- [ ] The pattern dialog, the date status dialog and the list editor keep Tab inside, close on Escape and give focus back.
+
+### X7. Legal placeholders and wrong claims
+
+Blocked: the owner has to supply the facts. Nothing is invented.
+
+- [ ] The 21 placeholders are filled in with facts from the owner.
+- [ ] Claims about features that do not exist are corrected.
+
+### X8. Correct `CLAUDE.md`
+
+- [ ] File sizes, the rule checks and the consent flow are described as they are.
+
+## Features
+
+### F1. Habit streaks and history
+
+A page with the current streak, best streak, 30-day completion rate and a year heatmap for each habit. Worked out from stored schedules and logs, so nothing new is stored.
+
+- [ ] A scheduled habit's streak counts scheduled days done in a row.
+- [ ] Skipped days do not break a streak; a missed past day does.
+- [ ] Today, if not done yet, does not break a streak.
+- [ ] A habit with no schedule counts calendar days logged in a row.
+- [ ] Extra logs on unscheduled days add to the total, not the streak.
+- [ ] Logging any sub-activity counts for the parent.
+- [ ] Streaks are correct across month ends, leap days and clock changes.
+- [ ] No habits, or no logs, shows an empty state with an action.
+- [ ] Heatmap days have text labels, not colour alone.
+
+Out of scope: badges, sharing, streak freezes.
+
+### F2. Today's plan on the dashboard
+
+For the selected day, due habits come first with "2 of 5 done", and can be skipped there. Nothing new is stored.
+
+- [ ] Due habits come before others.
+- [ ] The count covers due habits and leaves out skipped ones.
+- [ ] Skip and undo skip work, and the calendar dots update.
+- [ ] Completing a skipped habit clears the skip.
+- [ ] "Nothing due" and "All done" states show.
+- [ ] Habits that are not due can still be logged.
+- [ ] Past and future days work.
+
+Out of scope: reordering habits, times of day.
+
+### F3. Ongoing schedules
+
+A "No end date" option that keeps a schedule about 60 days ahead. New field: `schedulePatterns.*.ongoing`.
+
+- [ ] An ongoing pattern extends when fewer than 30 days remain.
+- [ ] Extending adds only new dates, so days the user removed stay removed.
+- [ ] Running twice, or on two devices, gives the same result.
+- [ ] It still works past the 731-day limit and after a long absence.
+- [ ] Nothing extends until stored data has loaded.
+- [ ] Existing patterns keep their end date, with a notice when 7 days or fewer remain.
+- [ ] Turning it off, editing and clearing all work.
+
+Out of scope: changing how schedules are stored.
+
+### F4. Archive habits
+
+Stop a habit without losing its history, and restore it later. New field: `activities[].archivedAt`.
+
+- [ ] Archiving keeps all logs.
+- [ ] Future unlogged dates and the pattern are removed, after a clear warning.
+- [ ] Archived habits are hidden from daily logging and scheduling.
+- [ ] Past calendar dots and the F1 history still show.
+- [ ] Restore brings the habit back without its old schedule, and says so.
+- [ ] Delete still works for archived habits.
+- [ ] If the second save fails, the user is told and can retry.
+
+Out of scope: archiving sub-activities, goals or lists.
+
+### F5. Complete and repeat reminders
+
+Mark reminders done, and repeat them daily, weekly or monthly. New field: `reminders[].repeat`.
+
+- [ ] A one-off can be marked done and undone.
+- [ ] Done items sit in their own section and leave the dashboard's upcoming list.
+- [ ] Completing a repeating reminder moves it to the next future time.
+- [ ] Several missed occurrences move forward once.
+- [ ] Monthly on the 31st uses the last day of shorter months, then returns to the 31st.
+- [ ] Editing can change or remove the repeat.
+- [ ] Existing reminders behave as one-offs.
+
+Out of scope: custom rules such as "second Tuesday".
+
+### F6. Reminder alerts while BitHab is open
+
+An in-app alert when a reminder is due, plus an optional browser notification. One new browser-storage item.
+
+- [ ] A due reminder alerts once, even with two tabs open.
+- [ ] A reload does not repeat an alert.
+- [ ] Reminders missed in the last 24 hours show as one summary on opening.
+- [ ] Browser permission is asked only after a click.
+- [ ] Denied or unsupported notifications fall back to the in-app alert, with an explanation.
+- [ ] Done and Snooze work.
+- [ ] Alert records are cleared on sign-out and account deletion.
+- [ ] The app states that alerts need BitHab to be open.
+
+Out of scope: push, email or SMS.
+
+### F7. Add a reminder to your calendar
+
+Download a reminder as an `.ics` file.
+
+- [ ] The file has the right text, local time and an alert.
+- [ ] Repeats carry over.
+- [ ] Commas, line breaks, emoji and long text are handled.
+- [ ] A past one-off cannot be exported.
+- [ ] The user is told that later edits do not sync.
+
+Out of scope: live calendar sync.
+
+### F8. Search
+
+One search across notes, lists, goals, habits and reminders, on data that is already loaded.
+
+- [ ] Finds text in titles, contents, list items and subgoals, ignoring case.
+- [ ] Results are grouped by type with matched text marked.
+- [ ] Opening a result shows that item.
+- [ ] Special characters are treated as plain text.
+- [ ] No results, empty query and not-loaded states show.
+- [ ] Search text is never stored or put in the address.
+
+Out of scope: typo matching, focus history.
+
+### F9. Goal target dates
+
+An optional date on a goal, with "due soon" and "overdue" labels. New field: `goals[].targetDate`.
+
+- [ ] A date can be set, changed and removed.
+- [ ] Active goals sort by date, with undated goals last.
+- [ ] Due today is not overdue, and completed goals never are.
+- [ ] Labels use text as well as colour.
+- [ ] Existing goals are unchanged.
+
+Out of scope: subgoal dates, numeric targets, calendar display.
+
+### F10. Manage your account
+
+Change the display name and password in Settings. Firebase Authentication only.
+
+- [ ] The name saves and shows at once; blank or very long names are refused.
+- [ ] Changing a password needs the current one and a matching confirmation.
+- [ ] Wrong, weak or rate-limited attempts show clear messages.
+- [ ] Google-only accounts see an explanation instead of the password form.
+- [ ] Passwords are never logged, and are cleared after use.
+
+Out of scope: changing email, linking accounts, two-step sign-in.
+
+## Later
+
+Ideas that are not approved:
+
+- Push alerts while the app is closed. Needs a scheduled server, stored device tokens and secrets.
+- Restore from an export file.
+- One home for notes and for logs (DB-001 and DB-002 in `docs/audit/AUDIT_TASKS.md`).
+- Security headers, Firestore rules tests and tighter rules (SEC-003, TEST-002, SEC-004).
