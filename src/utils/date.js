@@ -37,6 +37,12 @@ export function formatOrdinalDay(day) {
   }
 }
 
+/** The next full hour as HH:MM. From 23:00 on that would be tomorrow, so it is the last minute of today instead. */
+export function nextTimeToday(now = new Date()) {
+  const nextHour = now.getHours() + 1;
+  return nextHour > 23 ? '23:59' : `${String(nextHour).padStart(2, '0')}:00`;
+}
+
 /** When a reminder is due, such as "Today at 09:00 AM". Falls back to the stored strings. */
 export function formatReminderWhen(dateStr, timeStr, now = new Date()) {
   try {

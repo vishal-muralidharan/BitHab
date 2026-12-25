@@ -18,7 +18,7 @@ These hold for every item:
 | 1 | X1 | Deep Focus without fullscreen support | S | None | Done | [146](https://github.com/vishal-muralidharan/BitHab/pull/146) |
 | 2 | X2 | Save the chosen focus subject | S | None | Done | [147](https://github.com/vishal-muralidharan/BitHab/pull/147) |
 | 3 | X3 | Notes that share a day | M | None | Done | [148](https://github.com/vishal-muralidharan/BitHab/pull/148) |
-| 4 | X4 | "Today" reminder button after 23:00 | S | None | Not started | |
+| 4 | X4 | "Today" reminder button after 23:00 | S | None | Done | |
 | 5 | X5 | Count logs on unscheduled days | S | None | Not started | |
 | 6 | X6 | Keyboard focus in the schedule and list dialogs | S | None | Not started | |
 | 7 | X8 | Correct `CLAUDE.md` | S | None | Not started | |
@@ -57,8 +57,8 @@ These hold for every item:
 
 ### X4. "Today" reminder button after 23:00
 
-- [ ] After 23:00 the button picks a time that is still to come today.
-- [ ] Before 23:00 it still picks the next full hour.
+- [x] After 23:00 the button picks a time that is still to come today.
+- [x] Before 23:00 it still picks the next full hour.
 
 ### X5. Count logs on unscheduled days
 

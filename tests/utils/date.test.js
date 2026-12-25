@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatLocalDateStr, parseLocalDateStr, formatOrdinalDay, formatReminderWhen } from '../../src/utils/date';
+import { formatLocalDateStr, parseLocalDateStr, formatOrdinalDay, formatReminderWhen, nextTimeToday } from '../../src/utils/date';
 import { formatLocalDateStr as fromSchedule } from '../../src/context/ScheduleContext';
 
 describe('formatLocalDateStr', () => {
@@ -57,5 +57,17 @@ describe('formatReminderWhen', () => {
 
   it('shows the stored strings when they are not a date', () => {
     expect(formatReminderWhen('someday', 'noon', now)).toBe('someday noon');
+  });
+});
+
+describe('nextTimeToday', () => {
+  it.each([
+    [0, 0, '01:00'],
+    [9, 30, '10:00'],
+    [22, 59, '23:00'],
+    [23, 0, '23:59'],
+    [23, 58, '23:59'],
+  ])('is later today at %i:%i', (hour, minute, expected) => {
+    expect(nextTimeToday(new Date(2026, 0, 5, hour, minute))).toBe(expected);
   });
 });

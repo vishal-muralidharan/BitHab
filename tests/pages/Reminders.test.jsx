@@ -54,6 +54,32 @@ describe('Reminders Page', () => {
     expect(screen.getByText('Annual Doctor Checkup')).toBeInTheDocument();
   });
 
+  it('takes a reminder for today after 23:00', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 0, 20, 23, 30));
+    try {
+      render(
+        <MemoryRouter initialEntries={['/reminders']}>
+          <AuthProvider>
+            <ReminderProvider>
+              <Reminders />
+            </ReminderProvider>
+          </AuthProvider>
+        </MemoryRouter>
+      );
+      await act(async () => {});
+      fireEvent.click(screen.getByRole('button', { name: /Add New Reminder/i }));
+      fireEvent.change(screen.getByLabelText('Reminder details'), { target: { value: 'Lock the door' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Add Reminder' })); });
+
+      expect(screen.queryByText('Please select a future date and time')).not.toBeInTheDocument();
+      expect(screen.getByText(/^Today at 11:59/)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('opens edit modal and updates reminder content', async () => {
     render(
       <MemoryRouter initialEntries={['/reminders']}>
