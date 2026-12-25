@@ -23,7 +23,7 @@ These hold for every item:
 | 6 | X6 | Keyboard focus in the schedule and list dialogs | S | None | Done | [151](https://github.com/vishal-muralidharan/BitHab/pull/151) |
 | 7 | X8 | Correct `CLAUDE.md` | S | None | Done | [152](https://github.com/vishal-muralidharan/BitHab/pull/152) |
 | 8 | F3 | Ongoing schedules | M | X6 | Done | [153](https://github.com/vishal-muralidharan/BitHab/pull/153) |
-| 9 | F1 | Habit streaks and history | M | X5 | Not started | |
+| 9 | F1 | Habit streaks and history | M | X5 | Done | |
 | 10 | F4 | Archive habits | M | F1 | Not started | |
 | 11 | F2 | Today's plan on the dashboard | M | None | Not started | |
 | 12 | F5 | Complete and repeat reminders | M | X4 | Not started | |
@@ -86,15 +86,15 @@ Blocked: the owner has to supply the facts. Nothing is invented.
 
 A page with the current streak, best streak, 30-day completion rate and a year heatmap for each habit. Worked out from stored schedules and logs, so nothing new is stored.
 
-- [ ] A scheduled habit's streak counts scheduled days done in a row.
-- [ ] Skipped days do not break a streak; a missed past day does.
-- [ ] Today, if not done yet, does not break a streak.
-- [ ] A habit with no schedule counts calendar days logged in a row.
-- [ ] Extra logs on unscheduled days add to the total, not the streak.
-- [ ] Logging any sub-activity counts for the parent.
-- [ ] Streaks are correct across month ends, leap days and clock changes.
-- [ ] No habits, or no logs, shows an empty state with an action.
-- [ ] Heatmap days have text labels, not colour alone.
+- [x] A scheduled habit's streak counts scheduled days done in a row.
+- [x] Skipped days do not break a streak; a missed past day does.
+- [x] Today, if not done yet, does not break a streak.
+- [x] A habit with no schedule counts calendar days logged in a row.
+- [x] Extra logs on unscheduled days add to the total, not the streak.
+- [x] Logging any sub-activity counts for the parent.
+- [x] Streaks are correct across month ends, leap days and clock changes.
+- [x] No habits, or no logs, shows an empty state with an action.
+- [x] Heatmap days have text labels, not colour alone.
 
 Out of scope: badges, sharing, streak freezes.
 

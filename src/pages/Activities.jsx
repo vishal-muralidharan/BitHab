@@ -149,9 +149,14 @@ export default function Activities() {
       <div className="management-column">
         <div className="page-header">
           <h1>Activities</h1>
-          <button id="open-schedule-btn" className="schedule-link-btn" onClick={() => navigate('/schedule-activities')}>
-            <i className="fas fa-calendar-check"></i> Schedule Activities
-          </button>
+          <div className="page-header-actions">
+            <button className="schedule-link-btn" onClick={() => navigate('/history')}>
+              <i className="fas fa-fire" aria-hidden="true"></i> Streaks and History
+            </button>
+            <button id="open-schedule-btn" className="schedule-link-btn" onClick={() => navigate('/schedule-activities')}>
+              <i className="fas fa-calendar-check"></i> Schedule Activities
+            </button>
+          </div>
         </div>
 
         {actionError && (
