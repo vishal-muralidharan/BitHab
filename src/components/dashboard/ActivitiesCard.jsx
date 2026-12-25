@@ -19,6 +19,7 @@ export default function ActivitiesCard({
   loggedIds: currentLoggedIds,
   scheduledIds: currentScheduledIds,
   skippedIds: currentSkippedIds,
+  notice,
   onToggleLog
 }) {
   const navigate = useNavigate();
@@ -92,6 +93,7 @@ export default function ActivitiesCard({
           </button>
         )}
       </div>
+      {notice}
       <div ref={activityListRef} id="activity-list" className={`activity-list ${selectedDateStr ? 'inline-logging-active' : ''} ${(selectedDateStr ? isInlineExpanded : activitiesExpanded) ? 'expanded' : ''}`}>
         {selectedDateStr ? (
           activitiesLoading ? (

@@ -30,7 +30,7 @@ This document lists the personal and application data **BitHab** stores, field b
 | `schedules` | map of date to activity and sub-activity ids | `src/context/ScheduleContext.jsx` | `schedules` | Yes |
 | `logs` | map of date to completed ids | `src/context/ScheduleContext.jsx` | `logs.calendar_logs` | Yes |
 | `scheduleSkipped` | map of date to skipped ids | `src/context/ScheduleContext.jsx` | `schedule_skipped` | Yes |
-| `schedulePatterns` | map of id to `type` (`weekly`, `monthly`, `interval`), `weekdays`, `monthDays`, `everyDays`, `useLastDay`, `startDate`, `endDate`, `updatedAt` | `src/context/ScheduleContext.jsx` | `schedule_patterns` | Yes |
+| `schedulePatterns` | map of id to `type` (`weekly`, `monthly`, `interval`), `weekdays`, `monthDays`, `everyDays`, `useLastDay`, `startDate`, `endDate`, `ongoing` (boolean: no end date, and `endDate` is the day the schedule is filled up to), `updatedAt` | `src/context/ScheduleContext.jsx` | `schedule_patterns` | Yes |
 | `notes` | array: `id`, `type` (`daily`, `general`), `title`, `date`, `content`, `favorite`, `isFavorite`, `createdAt`, `updatedAt` | `src/context/NoteContext.jsx` | `notes.legacy_notes` | Yes |
 | `focusData` | `subjects` (array), `tasks` (array), `completedTasks` (map), `targetDuration` (minutes) | `src/context/FocusContext.jsx` | `focus_data` | Yes |
 | `lastUpdated` | number, time of the last write | most contexts | Not exported | Yes |

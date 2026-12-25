@@ -1655,6 +1655,41 @@ body.index-page .content {
     background: var(--text-secondary);
 }
 
+/* A schedule that runs out soon: on the dashboard and the Schedule page */
+.ending-schedules {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    flex: none;
+}
+
+.ending-schedule {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid var(--warning-color);
+    border-radius: calc(var(--radius) * 0.6);
+    background: transparent;
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 0.85rem;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.schedule-page .ending-schedules {
+    margin-bottom: 1rem;
+}
+
+@media (max-width: 768px) {
+    .ending-schedule {
+        min-height: 44px;
+    }
+}
+
 /* Staggered animations for components */
 .activities-component { 
     animation-delay: 0.1s; 

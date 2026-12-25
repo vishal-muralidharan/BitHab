@@ -650,6 +650,12 @@
     font-weight: 600;
 }
 
+.pattern-hint {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+}
+
 .pattern-date-range {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

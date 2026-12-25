@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import PatternModal from '../components/schedule/PatternModal';
 import DateStatusModal from '../components/schedule/DateStatusModal';
+import EndingSchedules from '../components/schedule/EndingSchedules';
 import { useActivities } from '../context/ActivityContext';
 import { userMessageFor } from '../utils/docSize';
 import { parseLocalDateStr } from '../utils/date';
 import {
   MAX_PATTERN_DAYS,
+  earliestOngoingStart,
   useSchedule,
   formatLocalDateStr,
   computeActivityProgress
@@ -24,7 +26,8 @@ function getDefaultPatternDraft(existingPattern, todayStr) {
       everyDays: existingPattern.everyDays || 2,
       useLastDay: existingPattern.useLastDay === true,
       startDate: existingPattern.startDate || todayStr,
-      endDate: existingPattern.endDate || todayStr
+      endDate: existingPattern.endDate || todayStr,
+      ongoing: existingPattern.ongoing === true
     };
   }
   const [y, m, d] = todayStr.split('-').map(Number);
@@ -36,25 +39,31 @@ function getDefaultPatternDraft(existingPattern, todayStr) {
     everyDays: 2,
     useLastDay: true,
     startDate: todayStr,
-    endDate: formatLocalDateStr(end)
+    endDate: formatLocalDateStr(end),
+    ongoing: false
   };
 }
 
 function formatPatternSummary(pattern) {
   if (!pattern) return '';
+  const range = pattern.ongoing
+    ? `from ${pattern.startDate}, no end date`
+    : `${pattern.startDate} to ${pattern.endDate}`;
   if (pattern.type === 'weekly') {
     const names = (pattern.weekdays || []).map(idx => WEEKDAY_LABELS[idx]).filter(Boolean);
-    return `Weekly (${names.join(', ') || 'none'}) · ${pattern.startDate} to ${pattern.endDate}`;
+    return `Weekly (${names.join(', ') || 'none'}) · ${range}`;
   }
   if (pattern.type === 'monthly') {
     const days = (pattern.monthDays || []).join(', ');
-    return `Monthly (days ${days || 'none'}) · ${pattern.startDate} to ${pattern.endDate}`;
+    return `Monthly (days ${days || 'none'}) · ${range}`;
   }
-  return `Every ${pattern.everyDays || 1} day(s) · ${pattern.startDate} to ${pattern.endDate}`;
+  return `Every ${pattern.everyDays || 1} day(s) · ${range}`;
 }
 
 export default function ScheduleActivities() {
   const navigate = useNavigate();
+  // Set when a notice elsewhere opens this page for one habit
+  const { state: opened } = useLocation();
   const { activities, loading: activitiesLoading } = useActivities();
   const {
     schedules,
@@ -71,8 +80,8 @@ export default function ScheduleActivities() {
   const [todayDate] = useState(() => new Date());
   const todayStr = formatLocalDateStr(todayDate);
 
-  const [selectedActivityId, setSelectedActivityId] = useState(null);
-  const [selectedSubActivityId, setSelectedSubActivityId] = useState(null);
+  const [selectedActivityId, setSelectedActivityId] = useState(opened?.activityId || null);
+  const [selectedSubActivityId, setSelectedSubActivityId] = useState(opened?.subActivityId || null);
   const [currentDate, setCurrentDate] = useState(() => new Date());
   const [clickMode, setClickMode] = useState('toggle'); // 'toggle' | 'status'
   const [toastMessage, setToastMessage] = useState('');
@@ -192,17 +201,23 @@ export default function ScheduleActivities() {
     });
   };
 
+  const earliestStart = earliestOngoingStart(todayStr);
+  const ongoingStartError = patternDraft.ongoing && !activePattern && patternDraft.startDate && patternDraft.startDate < earliestStart
+    ? `Choose a start date on or after ${earliestStart}.`
+    : '';
+
   const isPatternValid = () => {
-    if (!patternDraft.startDate || !patternDraft.endDate || patternDraft.endDate < patternDraft.startDate) {
-      return false;
-    }
+    if (!patternDraft.startDate || ongoingStartError) return false;
+    if (!patternDraft.ongoing && (!patternDraft.endDate || patternDraft.endDate < patternDraft.startDate)) return false;
     if (patternDraft.type === 'weekly') return patternDraft.weekdays.length > 0;
     if (patternDraft.type === 'monthly') return patternDraft.monthDays.length > 0;
     return Number(patternDraft.everyDays) >= 1;
   };
 
   const isPastPatternLimit = () => {
-    const start = parseLocalDateStr(patternDraft.startDate);
+    if (patternDraft.ongoing) return false;
+    // Turning an ongoing schedule into one with an end date starts it again from today
+    const start = parseLocalDateStr(activePattern?.ongoing && patternDraft.startDate < todayStr ? todayStr : patternDraft.startDate);
     const end = parseLocalDateStr(patternDraft.endDate);
     // Rounded, because a day with a clock change is not 24 hours long
     return Boolean(start && end) && Math.round((end - start) / 86400000) > MAX_PATTERN_DAYS;
@@ -381,6 +396,16 @@ export default function ScheduleActivities() {
             </button>
           </div>
         )}
+
+        <EndingSchedules
+          patterns={patterns}
+          activities={activities}
+          today={todayStr}
+          onOpen={(activityId, subActivityId) => {
+            setSelectedActivityId(activityId);
+            setSelectedSubActivityId(subActivityId);
+          }}
+        />
 
         <div className="schedule-controls">
           <p className="section-label">Select an activity to schedule:</p>
@@ -567,6 +592,7 @@ export default function ScheduleActivities() {
           toggleDraftWeekday={toggleDraftWeekday}
           toggleDraftMonthDay={toggleDraftMonthDay}
           isPastPatternLimit={isPastPatternLimit}
+          ongoingStartError={ongoingStartError}
           isPatternValid={isPatternValid}
           activePattern={activePattern}
           handleApplyPattern={handleApplyPattern}

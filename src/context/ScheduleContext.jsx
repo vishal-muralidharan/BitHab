@@ -1,12 +1,13 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { doc, getDoc, setDoc, onSnapshot, collection, getDocs } from 'firebase/firestore';
+import { doc, getDoc, setDoc, onSnapshot, collection, getDocs, runTransaction } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
 import { useOnSignOut } from '../hooks/useOnSignOut';
 import { useReadStatus } from '../hooks/useReadStatus';
+import { useToday } from '../hooks/useToday';
 import { assertWithinLimit } from '../utils/docSize';
 import { formatLocalDateStr } from '../utils/date';
-import { sanitizeDateMap, sanitizePatternEntry, sanitizePatternsMap, generatePatternDates } from '../utils/schedule';
+import { sanitizeDateMap, sanitizePatternsMap, generatePatternDates, extendOngoingPattern, planPatternChange } from '../utils/schedule';
 import { logError } from '../utils/reportError';
 
 const ScheduleContext = createContext();
@@ -16,7 +17,39 @@ export function useSchedule() {
 }
 
 export { formatLocalDateStr };
-export { MAX_PATTERN_DAYS, generatePatternDates, computeActivityProgress } from '../utils/schedule';
+export { MAX_PATTERN_DAYS, earliestOngoingStart, generatePatternDates, computeActivityProgress } from '../utils/schedule';
+
+/**
+ * Adds the next days of every ongoing pattern that runs short.
+ *
+ * Nobody asked for this write, so it must not undo one. A normal save replaces the whole schedules and logs maps with
+ * this device's copy; this one is a transaction that decides on the server's copy and merges in new days only. It
+ * fails offline instead of waiting to be sent later, and a second run finds nothing to do.
+ */
+async function extendPatterns(uid, today) {
+  const userDocRef = doc(db, 'users', uid);
+  await runTransaction(db, async (transaction) => {
+    const snap = await transaction.get(userDocRef);
+    if (!snap.exists()) return;
+    const data = snap.data();
+    const stored = sanitizeDateMap(data.schedules);
+    const newDays = {};
+    const newEnds = {};
+    Object.entries(sanitizePatternsMap(data.schedulePatterns)).forEach(([targetId, pattern]) => {
+      const extension = extendOngoingPattern(pattern, today);
+      if (!extension) return;
+      newEnds[targetId] = { endDate: extension.endDate };
+      extension.dates.forEach(dateStr => {
+        const day = newDays[dateStr] || stored[dateStr] || [];
+        if (!day.includes(targetId)) newDays[dateStr] = [...day, targetId];
+      });
+    });
+    if (Object.keys(newEnds).length === 0) return;
+    const payload = { schedules: newDays, schedulePatterns: newEnds, lastUpdated: Date.now() };
+    assertWithinLimit({ schedules: { ...stored, ...newDays }, logs: data.logs || {}, more: payload.schedulePatterns });
+    transaction.set(userDocRef, payload, { merge: true });
+  });
+}
 
 export function ScheduleProvider({ children }) {
   const { currentUser } = useAuth();
@@ -40,6 +73,8 @@ export function ScheduleProvider({ children }) {
   const pendingWritesRef = useRef(0);
   // Changes are refused until the stored data is read, so that they cannot replace it
   const { status, whenReady, markReady, markFailed } = useReadStatus(currentUser);
+  const today = useToday();
+  const extendChainRef = useRef(Promise.resolve());
 
   const applyLocalState = (next) => {
     schedulesRef.current = next.schedules;
@@ -175,6 +210,18 @@ export function ScheduleProvider({ children }) {
       if (typeof unsubscribe === 'function') unsubscribe();
     };
   }, [currentUser, markReady, markFailed]);
+
+  const runsShort = Object.values(patterns).some(pattern => extendOngoingPattern(pattern, today));
+
+  // Also runs again after each schedule change, because a save from this device can undo an extension it had not seen
+  useEffect(() => {
+    if (!currentUser || status !== 'ready' || !runsShort || navigator.onLine === false) return;
+    extendChainRef.current = extendChainRef.current
+      .then(() => writeChainRef.current.catch(() => undefined))
+      .then(() => extendPatterns(currentUser.uid, today))
+      // The next change, day or visit tries again. The page says so when the days are about to run out.
+      .catch(error => logError('Could not extend the ongoing schedules:', error));
+  }, [currentUser, status, runsShort, today, schedules, logs, skipped]);
 
   function commitScheduleUpdate(updater, touchedLogDates = []) {
     const prevState = {
@@ -334,28 +381,27 @@ export function ScheduleProvider({ children }) {
   // Apply or edit a recurring schedule pattern for an activity/sub-activity
   function applySchedulePattern(activityId, rawPattern) {
     if (!activityId) return Promise.resolve();
-    const cleanPattern = sanitizePatternEntry(rawPattern);
-    if (!cleanPattern) return Promise.resolve();
-
-    const targetDates = new Set(generatePatternDates(cleanPattern));
-    const prevPattern = patternsRef.current[activityId];
-    const prevDates = prevPattern ? new Set(generatePatternDates(prevPattern)) : new Set();
+    if (!rawPattern || typeof rawPattern !== 'object') return Promise.resolve();
+    const plan = planPatternChange({
+      previous: patternsRef.current[activityId],
+      next: rawPattern,
+      scheduled: dateStr => (schedulesRef.current[dateStr] || []).includes(activityId)
+    });
 
     return commitScheduleUpdate(prev => {
       let nextSchedules = { ...prev.schedules };
       let nextSkipped = { ...prev.skipped };
 
       // Remove uncompleted occurrences from prior pattern inside the previous pattern's dates
-      prevDates.forEach(dateStr => {
+      plan.remove.forEach(dateStr => {
         const isLogged = (prev.logs[dateStr] || []).includes(activityId);
-        if (!targetDates.has(dateStr) && !isLogged) {
+        if (!isLogged) {
           nextSchedules = removeIdFromDate(nextSchedules, dateStr, activityId);
           nextSkipped = removeIdFromDate(nextSkipped, dateStr, activityId);
         }
       });
 
-      // Add all generated pattern dates
-      targetDates.forEach(dateStr => {
+      plan.add.forEach(dateStr => {
         nextSchedules = addIdToDate(nextSchedules, dateStr, activityId);
       });
 
@@ -364,7 +410,7 @@ export function ScheduleProvider({ children }) {
         skipped: nextSkipped,
         patterns: {
           ...prev.patterns,
-          [activityId]: cleanPattern
+          [activityId]: plan.pattern
         }
       };
     });
@@ -375,7 +421,8 @@ export function ScheduleProvider({ children }) {
     if (!activityId) return Promise.resolve();
     const todayStr = formatLocalDateStr();
     const prevPattern = patternsRef.current[activityId];
-    const prevDates = prevPattern ? new Set(generatePatternDates(prevPattern)) : null;
+    // Past days of an ongoing schedule stay, as history
+    const prevDates = prevPattern && !prevPattern.ongoing ? new Set(generatePatternDates(prevPattern)) : null;
 
     return commitScheduleUpdate(prev => {
       let nextSchedules = { ...prev.schedules };

@@ -6,10 +6,11 @@ import { ScheduleProvider, formatLocalDateStr } from '../../src/context/Schedule
 import { AuthProvider } from '../../src/context/AuthContext';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import * as firestore from 'firebase/firestore';
+import { addDays } from '../../src/utils/date';
 
-function renderSchedulePage() {
+function renderSchedulePage(state) {
   return render(
-    <MemoryRouter initialEntries={['/schedule-activities']}>
+    <MemoryRouter initialEntries={[{ pathname: '/schedule-activities', state }]}>
       <AuthProvider>
         <ActivityProvider>
           <ScheduleProvider>
@@ -246,5 +247,61 @@ describe('ScheduleActivities Page', () => {
     fireEvent.keyDown(document.activeElement, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(opener).toHaveFocus();
+  });
+
+  describe('without an end date', () => {
+    const today = formatLocalDateStr();
+    async function openGym(data = {}, state) {
+      vi.spyOn(firestore, 'getDoc').mockResolvedValue({
+        exists: () => true,
+        data: () => ({ activities: [{ id: 'gym', name: 'Gym', subActivities: [] }], ...data })
+      });
+      renderSchedulePage(state);
+      await act(async () => {});
+      if (!state) await act(async () => { screen.getByRole('button', { name: /^\W*Gym$/ }).click(); });
+    }
+
+    it('saves a schedule that goes on, without asking for an end date', async () => {
+      await openGym();
+      fireEvent.click(screen.getByRole('button', { name: /Pattern/ }));
+      fireEvent.change(screen.getByLabelText('End date'), { target: { value: '' } });
+      expect(screen.getByRole('button', { name: 'Apply Pattern' })).toBeDisabled();
+
+      fireEvent.click(screen.getByLabelText('No end date'));
+      expect(screen.queryByLabelText('End date')).not.toBeInTheDocument();
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Apply Pattern' })); });
+
+      expect(screen.getByText(new RegExp(`from ${today}, no end date`))).toBeInTheDocument();
+      const [, written] = firestore.setDoc.mock.calls.find(([, d]) => d.schedulePatterns);
+      expect(written.schedulePatterns.gym).toMatchObject({ ongoing: true, endDate: addDays(today, 60) });
+    });
+
+    it('asks for a later start when a new one would start too long ago', async () => {
+      await openGym();
+      fireEvent.click(screen.getByRole('button', { name: /Pattern/ }));
+      fireEvent.click(screen.getByLabelText('No end date'));
+      fireEvent.change(screen.getByLabelText('Start date'), { target: { value: addDays(today, -672) } });
+      expect(screen.getByText(`Choose a start date on or after ${addDays(today, -671)}.`)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Apply Pattern' })).toBeDisabled();
+
+      fireEvent.change(screen.getByLabelText('Start date'), { target: { value: addDays(today, -671) } });
+      expect(screen.getByRole('button', { name: 'Apply Pattern' })).toBeEnabled();
+    });
+
+    it('says which schedule ends within a week and opens it', async () => {
+      const soon = { type: 'weekly', weekdays: [1], startDate: '2020-01-01', endDate: addDays(today, 3) };
+      await openGym({ schedulePatterns: { gym: soon } }, {});
+      expect(screen.getByText('Select an activity above to view or set its schedule')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /Gym: schedule ends on/ }));
+      expect(screen.getByText('Saved Pattern')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Pattern/ }));
+      expect(screen.getByLabelText('No end date')).not.toBeChecked();
+    });
+
+    it('opens for the habit another page asked for', async () => {
+      await openGym({}, { activityId: 'gym', subActivityId: null });
+      expect(screen.getByTestId('stat-scheduled')).toBeInTheDocument();
+    });
   });
 });

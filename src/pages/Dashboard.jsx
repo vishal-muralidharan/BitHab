@@ -1,10 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useActivities } from '../context/ActivityContext';
 import { useGoals } from '../context/GoalContext';
 import { useNotes } from '../context/NoteContext';
 import { useReminders } from '../context/ReminderContext';
 import { useSchedule } from '../context/ScheduleContext';
 import ActivitiesCard from '../components/dashboard/ActivitiesCard';
+import EndingSchedules from '../components/schedule/EndingSchedules';
 import Calendar from '../components/dashboard/Calendar';
 import YearMonthPicker from '../components/dashboard/YearMonthPicker';
 import NotesCard from '../components/dashboard/NotesCard';
@@ -21,8 +23,9 @@ export default function Dashboard() {
   const { goals, loading: goalsLoading, toggleGoal } = useGoals();
   const { notes, status: notesStatus, addNote, updateNote } = useNotes();
   const { reminders, loading: remindersLoading } = useReminders();
-  const { schedules, logs, skipped, toggleActivityLog } = useSchedule();
+  const { schedules, logs, skipped, patterns, toggleActivityLog } = useSchedule();
   const { run, error: actionError, clearError } = useAsyncAction();
+  const navigate = useNavigate();
 
   // Today reference
   const today = useNow();
@@ -255,6 +258,15 @@ export default function Dashboard() {
           loggedIds={currentLoggedIds}
           scheduledIds={currentScheduledIds}
           skippedIds={currentSkippedIds}
+          notice={(
+            <EndingSchedules
+              summary
+              patterns={patterns}
+              activities={activities}
+              today={todayStr}
+              onOpen={(activityId, subActivityId) => navigate('/schedule-activities', { state: { activityId, subActivityId } })}
+            />
+          )}
           onToggleLog={(id) => run(() => toggleActivityLog(id, selectedDateStr), 'Could not update the activity. Please try again.')}
         />
 

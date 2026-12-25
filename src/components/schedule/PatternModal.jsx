@@ -11,6 +11,7 @@ export default function PatternModal({
   toggleDraftWeekday,
   toggleDraftMonthDay,
   isPastPatternLimit,
+  ongoingStartError,
   isPatternValid,
   activePattern,
   handleApplyPattern,
@@ -126,20 +127,37 @@ export default function PatternModal({
                 onChange={e => setPatternDraft(prev => ({ ...prev, startDate: e.target.value }))}
               />
             </div>
-            <div className="pattern-date-field">
-              <label className="pattern-field-label" htmlFor="pattern-end-date">
-                End date
-              </label>
-              <input
-                id="pattern-end-date"
-                type="date"
-                className="pattern-input"
-                aria-label="End date"
-                value={patternDraft.endDate}
-                onChange={e => setPatternDraft(prev => ({ ...prev, endDate: e.target.value }))}
-              />
-            </div>
+            {!patternDraft.ongoing && (
+              <div className="pattern-date-field">
+                <label className="pattern-field-label" htmlFor="pattern-end-date">
+                  End date
+                </label>
+                <input
+                  id="pattern-end-date"
+                  type="date"
+                  className="pattern-input"
+                  aria-label="End date"
+                  value={patternDraft.endDate}
+                  onChange={e => setPatternDraft(prev => ({ ...prev, endDate: e.target.value }))}
+                />
+              </div>
+            )}
           </div>
+          <label className="pattern-field-label" htmlFor="pattern-ongoing">
+            <input
+              id="pattern-ongoing"
+              type="checkbox"
+              checked={patternDraft.ongoing}
+              onChange={e => setPatternDraft(prev => ({ ...prev, ongoing: e.target.checked }))}
+            />{' '}
+            No end date
+          </label>
+          {activePattern && (activePattern.ongoing || patternDraft.ongoing) && (
+            <p className="pattern-hint">Changes apply from today. Earlier days stay as they are.</p>
+          )}
+          {ongoingStartError && (
+            <p className="pattern-hint" role="status">{ongoingStartError}</p>
+          )}
           {isPastPatternLimit() && (
             <p className="pattern-field-label" role="status">
               Only the first {MAX_PATTERN_DAYS} days after the start date are scheduled.

@@ -1,4 +1,4 @@
-import { formatLocalDateStr, parseLocalDateStr } from './date';
+import { addDays, daysBetween, formatLocalDateStr, parseLocalDateStr } from './date';
 
 export function sanitizeDateMap(rawMap) {
   if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) return {};
@@ -37,6 +37,8 @@ export function sanitizePatternEntry(raw) {
     useLastDay: raw.useLastDay === true,
     startDate,
     endDate,
+    // No end: endDate is then the day up to which the schedule is filled in, and it moves on by itself
+    ongoing: raw.ongoing === true,
     updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : Date.now()
   };
 }
@@ -55,10 +57,18 @@ export function sanitizePatternsMap(rawPatterns) {
 /** A pattern is expanded at most this many days past its start date. */
 export const MAX_PATTERN_DAYS = 731;
 
+/** An ongoing pattern is filled in this far ahead, and again once fewer than the second number of days are left. */
+export const ONGOING_DAYS_AHEAD = 60;
+export const ONGOING_REFILL_BELOW = 30;
+
+/** The first day an ongoing pattern may start on, so that its first dates fit in the limit above. */
+export const earliestOngoingStart = (todayStr) => addDays(todayStr, ONGOING_DAYS_AHEAD - MAX_PATTERN_DAYS);
+
 /**
  * Expands a recurring pattern config into local YYYY-MM-DD strings bounded cleanly to <= 731 days.
+ * With `from`, only that day and later ones; "every N days" still counts from the start date.
  */
-export function generatePatternDates(pattern) {
+export function generatePatternDates(pattern, from = null) {
   const clean = sanitizePatternEntry(pattern);
   if (!clean) return [];
   const start = parseLocalDateStr(clean.startDate);
@@ -66,10 +76,12 @@ export function generatePatternDates(pattern) {
   if (!start || !end || end < start) return [];
 
   const result = [];
-  const cursor = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-  let diffDays = 0;
+  const firstDay = from && from > clean.startDate ? from : clean.startDate;
+  const cursor = parseLocalDateStr(firstDay);
+  let diffDays = daysBetween(clean.startDate, firstDay);
+  const lastDiff = diffDays + MAX_PATTERN_DAYS;
 
-  while (cursor <= end && diffDays <= MAX_PATTERN_DAYS) {
+  while (cursor <= end && diffDays <= lastDiff) {
     let matches = false;
     if (clean.type === 'weekly') {
       matches = clean.weekdays.includes(cursor.getDay());
@@ -91,6 +103,68 @@ export function generatePatternDates(pattern) {
   }
 
   return result;
+}
+
+/**
+ * The days an ongoing pattern has to gain now, and the day it is then filled up to; null when it has enough.
+ * Only days after the current endDate are added, so a day the user removed stays removed. Days missed during a long
+ * absence are added too: the result must not depend on how often the app was opened.
+ */
+export function extendOngoingPattern(pattern, todayStr = formatLocalDateStr()) {
+  if (!pattern?.ongoing || daysBetween(todayStr, pattern.endDate) >= ONGOING_REFILL_BELOW) return null;
+  const from = addDays(pattern.endDate, 1);
+  const goal = addDays(todayStr, ONGOING_DAYS_AHEAD);
+  const limit = addDays(from, MAX_PATTERN_DAYS);
+  const endDate = goal < limit ? goal : limit;
+  return { endDate, dates: generatePatternDates({ ...pattern, endDate }, from) };
+}
+
+/**
+ * What saving a pattern does: the pattern to store, and the days to add and to remove.
+ * `scheduled` tells whether the target is on the schedule on a day.
+ */
+export function planPatternChange({ previous, next, scheduled, todayStr = formatLocalDateStr() }) {
+  let pattern = sanitizePatternEntry(next);
+  if (pattern.ongoing) {
+    const base = pattern.startDate > todayStr ? pattern.startDate : todayStr;
+    pattern.endDate = addDays(base, ONGOING_DAYS_AHEAD);
+  }
+  if (!previous || (!previous.ongoing && !pattern.ongoing)) {
+    const add = generatePatternDates(pattern);
+    const keep = new Set(add);
+    return { pattern, add, remove: previous ? generatePatternDates(previous).filter(d => !keep.has(d)) : [] };
+  }
+
+  // A change to or from an ongoing schedule is about today and later. Earlier days stay, as history.
+  if (pattern.startDate < todayStr) {
+    const first = generatePatternDates({ ...pattern, endDate: addDays(todayStr, MAX_PATTERN_DAYS) }, todayStr)[0] || todayStr;
+    // The new start keeps the rhythm of "every N days", and keeps the stored range short
+    pattern = { ...pattern, startDate: first <= pattern.endDate ? first : pattern.endDate };
+  }
+  const target = generatePatternDates(pattern, todayStr);
+  const before = generatePatternDates(previous, todayStr);
+  const covered = new Set(before);
+  const keep = new Set(target);
+  return {
+    pattern,
+    // A day both patterns have and that is not scheduled was removed by the user
+    add: target.filter(d => !covered.has(d) || scheduled(d)),
+    remove: before.filter(d => !keep.has(d))
+  };
+}
+
+/** The schedules that run out within a week, the first one first. An ongoing one is here only when extending it fails. */
+export function endingSchedules(patterns, activities, todayStr = formatLocalDateStr()) {
+  const targets = activities.flatMap(activity => [
+    { id: activity.id, name: activity.name, activityId: activity.id, subActivityId: null },
+    ...(activity.subActivities || []).map(sub => ({
+      id: sub.id, name: `${activity.name} — ${sub.name}`, activityId: activity.id, subActivityId: sub.id
+    }))
+  ]);
+  return targets
+    .filter(({ id }) => patterns[id] && patterns[id].endDate >= todayStr && daysBetween(todayStr, patterns[id].endDate) <= 7)
+    .map(target => ({ ...target, endDate: patterns[target.id].endDate, ongoing: patterns[target.id].ongoing }))
+    .sort((a, b) => a.endDate.localeCompare(b.endDate));
 }
 
 /**
