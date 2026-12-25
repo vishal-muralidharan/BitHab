@@ -31,6 +31,7 @@ const Register = lazy(() => import('./pages/Register'));
 const Analytics = lazy(() => import('./pages/Analytics'));
 const DeepFocus = lazy(() => import('./pages/DeepFocus'));
 const ScheduleActivities = lazy(() => import('./pages/ScheduleActivities'));
+const History = lazy(() => import('./pages/History'));
 const SettingsPage = lazy(() => import('./pages/Settings'));
 const DPDPPage = lazy(() => import('./pages/DPDP'));
 const NotFound = lazy(() => import('./pages/NotFound'));
@@ -101,6 +102,7 @@ function App() {
                     <Route path="/analytics" element={<Analytics />} />
                     <Route path="/deep-focus" element={<DeepFocus />} />
                     <Route path="/schedule-activities" element={<ScheduleActivities />} />
+                    <Route path="/history" element={<History />} />
                     <Route path="/settings" element={<SettingsPage />} />
                     <Route path="/dpdp" element={<DPDPPage />} />
                     <Route path="*" element={<NotFound />} />

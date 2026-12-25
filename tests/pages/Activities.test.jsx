@@ -64,6 +64,25 @@ describe('Activities Page', () => {
     expect(screen.getByTestId('schedule-page')).toBeInTheDocument();
   });
 
+  it('opens the streaks and history page', async () => {
+    render(
+      <MemoryRouter initialEntries={['/activities']}>
+        <AuthProvider>
+          <ActivityProvider>
+            <Routes>
+              <Route path="/activities" element={<Activities />} />
+              <Route path="/history" element={<div data-testid="history-page" />} />
+            </Routes>
+          </ActivityProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await act(async () => { screen.getByRole('button', { name: 'Streaks and History' }).click(); });
+
+    expect(screen.getByTestId('history-page')).toBeInTheDocument();
+  });
+
   it('supports editing an activity through the edit modal', async () => {
     render(
       <MemoryRouter initialEntries={['/activities']}>

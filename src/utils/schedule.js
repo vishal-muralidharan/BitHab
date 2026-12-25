@@ -153,15 +153,26 @@ export function planPatternChange({ previous, next, scheduled, todayStr = format
   };
 }
 
-/** The schedules that run out within a week, the first one first. An ongoing one is here only when extending it fails. */
-export function endingSchedules(patterns, activities, todayStr = formatLocalDateStr()) {
-  const targets = activities.flatMap(activity => [
-    { id: activity.id, name: activity.name, activityId: activity.id, subActivityId: null },
+/** Everything that can be scheduled and logged: each activity, followed by its sub-activities. */
+export function habitTargets(activities) {
+  return activities.flatMap(activity => [
+    {
+      id: activity.id,
+      name: activity.name,
+      activityId: activity.id,
+      subActivityId: null,
+      // Logging one of these counts for the activity too
+      childIds: (activity.subActivities || []).map(sub => sub.id)
+    },
     ...(activity.subActivities || []).map(sub => ({
-      id: sub.id, name: `${activity.name} — ${sub.name}`, activityId: activity.id, subActivityId: sub.id
+      id: sub.id, name: `${activity.name} — ${sub.name}`, activityId: activity.id, subActivityId: sub.id, childIds: []
     }))
   ]);
-  return targets
+}
+
+/** The schedules that run out within a week, the first one first. An ongoing one is here only when extending it fails. */
+export function endingSchedules(patterns, activities, todayStr = formatLocalDateStr()) {
+  return habitTargets(activities)
     .filter(({ id }) => patterns[id] && patterns[id].endDate >= todayStr && daysBetween(todayStr, patterns[id].endDate) <= 7)
     .map(target => ({ ...target, endDate: patterns[target.id].endDate, ongoing: patterns[target.id].ongoing }))
     .sort((a, b) => a.endDate.localeCompare(b.endDate));
