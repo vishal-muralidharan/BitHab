@@ -106,4 +106,44 @@ describe('ThemeContext', () => {
 
     expect(localStorage.getItem('bithab-theme-preferences')).toBeNull();
   });
+
+  it('keeps text readable on every background, in all themes', () => {
+    let themes;
+    const Reader = () => {
+      ({ themes } = useTheme());
+      return null;
+    };
+    render(<AuthProvider><ThemeProvider><Reader /></ThemeProvider></AuthProvider>);
+
+    const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+    const mix = (top, under, share) => top.map((v, i) => v * share + under[i] * (1 - share));
+    const luminance = color => color
+      .map(v => v / 255)
+      .map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+      .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const contrast = (a, b) => {
+      const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+      return (high + 0.05) / (low + 0.05);
+    };
+
+    const tooLow = [];
+    let checked = 0;
+    Object.entries(themes).forEach(([name, theme]) => {
+      ['lightMode', 'darkMode'].forEach(mode => {
+        const [page, card, primary, secondary] = ['--background-color', '--surface-color', '--text-primary', '--text-secondary']
+          .map(key => rgb(theme[mode][key]));
+        // The last three are --bg-tertiary and --bg-hover in style.css
+        const backgrounds = { page, card, raised: mix(primary, card, 0.08), hoverCard: mix([255, 255, 255], card, 0.05), hoverPage: mix([255, 255, 255], page, 0.05) };
+        Object.entries(backgrounds).forEach(([where, background]) => {
+          [primary, secondary].forEach((text, i) => {
+            checked += 1;
+            const ratio = contrast(text, background);
+            if (ratio < 4.5) tooLow.push(`${name} ${mode} ${i ? 'secondary' : 'primary'} on ${where}: ${ratio.toFixed(2)}`);
+          });
+        });
+      });
+    });
+    expect(checked).toBe(6 * 2 * 5 * 2);
+    expect(tooLow).toEqual([]);
+  });
 });
