@@ -61,7 +61,7 @@ CI (`.github/workflows/ci.yml`) runs install, lint, rule checks, tests with cove
 
 - `npm run build` rewrites the tracked files `src/config/firebase.js` and `config/firebase-config.js` from `FIREBASE_*` env vars (public web config is the fallback). Run `git status` after a build and do not commit unintended diffs.
 - `src/context/ScheduleContext.jsx`, `src/context/NoteContext.jsx` and `src/pages/DeepFocus.jsx` carry the most logic. `src/pages/Dashboard.jsx` ties most contexts together.
-- Notes live in the `notes` array of the user document. The `notes` and `generalNotes` sub-collections hold copies from older versions: they are read once per account, until `notesMigratedAt` is set, and never written. A day has one daily note.
+- Notes live in the `notes` array of the user document. The `notes` and `generalNotes` sub-collections hold copies from older versions: they are read once per account, until `notesMigratedAt` is set, and never written. A day has one daily note. Logs work the same way, with `logsMigratedAt`.
 - Firestore rules, the `users/{uid}` root fields and the focus session schema are protected data. Changing them also means `docs/data-inventory.md`, the export in `src/api/user.js` and the delete function.
 - Merging does not publish `firestore.rules`. The owner runs `npx firebase-tools deploy --only firestore:rules --project <project id>`.
 - Terms consent comes only from Firestore (`agreed_to_terms`, `terms_version`). No account skips it; the default `getDoc` mock in `tests/setup.js` answers with consent.

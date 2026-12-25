@@ -79,7 +79,7 @@ describe('ongoing schedules', () => {
   });
 
   it('writes nothing when the pattern was cleared or got an end date meanwhile', async () => {
-    firestore.getDoc.mockImplementation(async () => ({ exists: () => true, data: () => ({ agreed_to_terms: true, schedulePatterns: { gym: pattern(), run: pattern() } }) }));
+    firestore.getDoc.mockImplementation(async () => ({ exists: () => true, data: () => ({ agreed_to_terms: true, logsMigratedAt: 1, schedulePatterns: { gym: pattern(), run: pattern() } }) }));
     server.schedulePatterns = { run: pattern({ ongoing: false }) };
     await open();
     await waitFor(() => expect(firestore.runTransaction).toHaveBeenCalled());

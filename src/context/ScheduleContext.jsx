@@ -51,6 +51,23 @@ async function extendPatterns(uid, today) {
   });
 }
 
+/**
+ * Makes the user document the only home of the logs: takes over the copies of an earlier version when it holds no logs,
+ * and marks it so that they are not read again. The copies stay where they are.
+ */
+async function moveLogs(uid, copies) {
+  const userDocRef = doc(db, 'users', uid);
+  await runTransaction(db, async (transaction) => {
+    const snap = await transaction.get(userDocRef);
+    // Another device may have moved or changed them since
+    if (!snap.exists() || snap.data().logsMigratedAt) return;
+    const isEmpty = Object.keys(sanitizeDateMap(snap.data().logs)).length === 0;
+    const payload = { ...(isEmpty && { logs: copies }), logsMigratedAt: Date.now() };
+    assertWithinLimit(payload);
+    transaction.set(userDocRef, payload, { merge: true });
+  });
+}
+
 export function ScheduleProvider({ children }) {
   const { currentUser } = useAuth();
 
@@ -121,34 +138,28 @@ export function ScheduleProvider({ children }) {
           // False when the old logs could not be read; an empty cache resolves instead of failing
           let legacyRead = true;
 
-          // Legacy subcollection fallback if top-level logs is empty
-          if (Object.keys(nextLogs).length === 0) {
+          // Older versions kept a copy per day. It is needed only for an account that has no logs in the user document.
+          if (Object.keys(nextLogs).length === 0 && !data.logsMigratedAt) {
             try {
-              const logsCol = collection(db, 'users', currentUser.uid, 'logs');
-              const subSnap = await getDocs(logsCol);
-              if (subSnap?.metadata?.fromCache) legacyRead = false;
-              if (subSnap && !subSnap.empty) {
-                const subLogs = {};
-                subSnap.forEach(subDoc => {
-                  const subData = subDoc.data();
-                  if (Array.isArray(subData.loggedSubActivityIds)) {
-                    subLogs[subDoc.id] = subData.loggedSubActivityIds;
-                  }
-                });
-                const cleanedSubLogs = sanitizeDateMap(subLogs);
-                if (Object.keys(cleanedSubLogs).length > 0) {
-                  nextLogs = cleanedSubLogs;
-                  // Only the copy to the root document: when it fails, the logs were still read
-                  try {
-                    await setDoc(userDocRef, { logs: cleanedSubLogs }, { merge: true });
-                  } catch (err) {
-                    console.warn('Could not copy the old logs to the user document:', err);
-                  }
-                }
-              }
+              const copies = await getDocs(collection(db, 'users', currentUser.uid, 'logs'));
+              if (copies?.metadata?.fromCache) legacyRead = false;
+              const found = {};
+              copies?.forEach(day => {
+                found[day.id] = day.data().loggedSubActivityIds;
+              });
+              nextLogs = sanitizeDateMap(found);
             } catch (err) {
               console.warn('Subcollection logs fallback check error:', err);
               legacyRead = false;
+            }
+            // Before changes are allowed, so that the move cannot undo one
+            if (isMounted && legacyRead && docSnap.exists() && !docSnap.metadata?.fromCache) {
+              try {
+                await moveLogs(currentUser.uid, nextLogs);
+              } catch (err) {
+                // The logs were still read. The next save or visit finishes the move.
+                console.warn('Could not copy the old logs to the user document:', err);
+              }
             }
           }
 
@@ -223,7 +234,7 @@ export function ScheduleProvider({ children }) {
       .catch(error => logError('Could not extend the ongoing schedules:', error));
   }, [currentUser, status, runsShort, today, schedules, logs, skipped]);
 
-  function commitScheduleUpdate(updater, touchedLogDates = []) {
+  function commitScheduleUpdate(updater) {
     const prevState = {
       schedules: schedulesRef.current,
       logs: logsRef.current,
@@ -257,25 +268,14 @@ export function ScheduleProvider({ children }) {
           logs: nextState.logs,
           scheduleSkipped: nextState.skipped,
           schedulePatterns: nextState.patterns,
+          // Changes are allowed only after the old logs were read, so these logs are complete
+          logsMigratedAt: Date.now(),
           lastUpdated: Date.now()
         };
         assertWithinLimit(payload);
         await setDoc(userDocRef, payload, {
-          mergeFields: ['schedules', 'logs', 'scheduleSkipped', 'schedulePatterns', 'lastUpdated']
+          mergeFields: ['schedules', 'logs', 'scheduleSkipped', 'schedulePatterns', 'logsMigratedAt', 'lastUpdated']
         });
-
-        for (const dateStr of touchedLogDates) {
-          if (!dateStr) continue;
-          try {
-            const subLogRef = doc(db, 'users', currentUser.uid, 'logs', dateStr);
-            await setDoc(subLogRef, {
-              loggedSubActivityIds: nextState.logs[dateStr] || [],
-              lastUpdated: Date.now()
-            }, { merge: true });
-          } catch {
-            // Gracefully continue
-          }
-        }
       })
       .catch((error) => {
         if (mutationSeqRef.current === seq) {
@@ -344,9 +344,6 @@ export function ScheduleProvider({ children }) {
   // Explicitly set a date's status: 'planned' | 'completed' | 'skipped' | 'none'
   function setDateStatus(activityId, dateStr, status) {
     if (!activityId || !dateStr) return Promise.resolve();
-    const touchedLogDates = status === 'completed' || (logsRef.current[dateStr] || []).includes(activityId)
-      ? [dateStr]
-      : [];
 
     return commitScheduleUpdate(prev => {
       if (status === 'planned') {
@@ -375,7 +372,7 @@ export function ScheduleProvider({ children }) {
         schedules: removeIdFromDate(prev.schedules, dateStr, activityId),
         skipped: removeIdFromDate(prev.skipped, dateStr, activityId)
       };
-    }, touchedLogDates);
+    });
   }
 
   // Apply or edit a recurring schedule pattern for an activity/sub-activity
@@ -462,7 +459,7 @@ export function ScheduleProvider({ children }) {
       skipped: !isCompleted
         ? removeIdFromDate(removeIdFromDate(prev.skipped, dateStr, activityId), dateStr, parentId)
         : prev.skipped
-    }), [dateStr]);
+    }));
   }
 
   // Remove deleted activity and sub-activity ids from all four maps in one write
@@ -470,25 +467,21 @@ export function ScheduleProvider({ children }) {
     const targets = new Set((ids || []).filter(Boolean));
     if (targets.size === 0) return Promise.resolve();
 
-    const touchedLogDates = [];
-    const stripDateMap = (map, trackDates) => {
+    const stripDateMap = (map) => {
       let changed = false;
       const next = {};
       Object.entries(map).forEach(([dateStr, dayIds]) => {
         const remaining = dayIds.filter(id => !targets.has(id));
-        if (remaining.length !== dayIds.length) {
-          changed = true;
-          if (trackDates) touchedLogDates.push(dateStr);
-        }
+        if (remaining.length !== dayIds.length) changed = true;
         if (remaining.length > 0) next[dateStr] = remaining;
       });
       return changed ? next : map;
     };
 
     const hasPattern = Object.keys(patternsRef.current).some(id => targets.has(id));
-    const nextSchedules = stripDateMap(schedulesRef.current, false);
-    const nextLogs = stripDateMap(logsRef.current, true);
-    const nextSkipped = stripDateMap(skippedRef.current, false);
+    const nextSchedules = stripDateMap(schedulesRef.current);
+    const nextLogs = stripDateMap(logsRef.current);
+    const nextSkipped = stripDateMap(skippedRef.current);
     if (
       !hasPattern &&
       nextSchedules === schedulesRef.current &&
@@ -503,7 +496,7 @@ export function ScheduleProvider({ children }) {
       logs: nextLogs,
       skipped: nextSkipped,
       patterns: Object.fromEntries(Object.entries(prev.patterns).filter(([id]) => !targets.has(id)))
-    }), touchedLogDates);
+    }));
   }
 
   // For an archived activity: its pattern and coming days go, its logs and past days stay
