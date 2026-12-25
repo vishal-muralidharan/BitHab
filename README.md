@@ -143,6 +143,7 @@ The application deploys to Netlify.
 - Publish directory: `dist`
 - Serverless functions directory: `netlify/functions`
 - Client side routing: configured via `netlify.toml` with redirect rules pointing `/*` to `/index.html` with status 200.
+- Security headers: set in `netlify.toml`. A new outside address, such as a font host or an API, must be added to the content security policy there, or browsers block it.
 
 ## Author and License
 

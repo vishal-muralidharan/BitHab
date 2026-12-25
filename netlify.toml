@@ -12,3 +12,20 @@
   from = "/*"
   to = "/index.html"
   status = 200
+
+# Netlify adds Strict-Transport-Security itself.
+# Content-Security-Policy, by what needs it:
+#   apis.google.com, *.firebaseapp.com: the Google sign-in window (Firebase Auth)
+#   *.googleapis.com: Firebase Auth and Firestore
+#   www.google.com: an image that Firestore loads to test the connection
+#   data: fonts and images that the build puts inside the stylesheet
+#   *.sentry.io: error reports, when SENTRY_DSN is set
+# Do not add Cross-Origin-Opener-Policy (it breaks the sign-in window) or limit fullscreen (Deep Focus uses it).
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self'; img-src 'self' data: https://www.google.com; font-src 'self' data:; connect-src 'self' https://*.googleapis.com https://*.sentry.io; frame-src https://*.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
