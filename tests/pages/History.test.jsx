@@ -84,6 +84,21 @@ describe('Streaks and History page', () => {
     expect(readout).toHaveTextContent(/Missed$/);
   });
 
+  it('keeps the history of an archived habit, last and without a current streak', async () => {
+    await open({
+      activities: [{ ...activities[1], archivedAt: Date.now() }, activities[0]],
+      logs: { [day(-3)]: ['read'], [day(-2)]: ['read'] }
+    });
+    const habits = within(screen.getByRole('list', { name: 'Habits' })).getAllByRole('button');
+    expect(habits.map(b => b.textContent)).toEqual(['Gym0 days', 'Gym — Legs0 days', 'ReadArchived']);
+
+    fireEvent.click(habits[2]);
+    expect(screen.getByTestId('best-streak')).toHaveTextContent('2 days');
+    expect(screen.getByTestId('total')).toHaveTextContent('2 days');
+    expect(screen.queryByTestId('current-streak')).not.toBeInTheDocument();
+    expect(document.querySelector(`[data-day="${day(-3)}"]`)).toHaveTextContent(/Done$/);
+  });
+
   it('offers an action when there are no habits or no logs', async () => {
     await open({ activities: [] });
     expect(screen.getByRole('link', { name: 'Add an activity' })).toHaveAttribute('href', '/activities');

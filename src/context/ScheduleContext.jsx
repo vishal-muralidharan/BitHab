@@ -7,7 +7,7 @@ import { useReadStatus } from '../hooks/useReadStatus';
 import { useToday } from '../hooks/useToday';
 import { assertWithinLimit } from '../utils/docSize';
 import { formatLocalDateStr } from '../utils/date';
-import { sanitizeDateMap, sanitizePatternsMap, generatePatternDates, extendOngoingPattern, planPatternChange } from '../utils/schedule';
+import { sanitizeDateMap, sanitizePatternsMap, generatePatternDates, extendOngoingPattern, planPatternChange, withoutPlans } from '../utils/schedule';
 import { logError } from '../utils/reportError';
 
 const ScheduleContext = createContext();
@@ -505,6 +505,13 @@ export function ScheduleProvider({ children }) {
     }), touchedLogDates);
   }
 
+  // For an archived activity: its pattern and coming days go, its logs and past days stay
+  function removePlans(activity) {
+    const current = { schedules: schedulesRef.current, logs: logsRef.current, skipped: skippedRef.current, patterns: patternsRef.current };
+    if (!withoutPlans(activity, current)) return Promise.resolve();
+    return commitScheduleUpdate(prev => withoutPlans(activity, prev));
+  }
+
   const value = {
     status,
     schedules,
@@ -513,6 +520,7 @@ export function ScheduleProvider({ children }) {
     patterns,
     loading,
     purgeTargets: (...args) => whenReady(() => purgeTargets(...args)),
+    removePlans: (...args) => whenReady(() => removePlans(...args)),
     scheduleActivity: (...args) => whenReady(() => scheduleActivity(...args)),
     unscheduleActivity: (...args) => whenReady(() => unscheduleActivity(...args)),
     setDateStatus: (...args) => whenReady(() => setDateStatus(...args)),

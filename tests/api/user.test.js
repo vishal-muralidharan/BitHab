@@ -9,7 +9,7 @@ const rootDoc = {
   agreed_to_terms_at: '2026-10-24T10:00:00.000Z',
   terms_version: '2026-10-24',
   themePreferences: { currentTheme: 'forest-whisper', isDarkMode: true, lastUpdated: 1700000000000 },
-  activities: [{ id: 'a1', name: 'Run', subActivities: [] }],
+  activities: [{ id: 'a1', name: 'Run', subActivities: [], archivedAt: 5 }],
   goals: [{ id: 'g1', name: 'Read', completed: false, subgoals: [] }],
   reminders: [{ id: 'r1', text: 'Call', date: '2026-12-01', time: '09:00', completed: false, createdAt: 1 }],
   schedules: { '2026-12-01': ['a1'] },

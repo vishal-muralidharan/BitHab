@@ -24,7 +24,7 @@ These hold for every item:
 | 7 | X8 | Correct `CLAUDE.md` | S | None | Done | [152](https://github.com/vishal-muralidharan/BitHab/pull/152) |
 | 8 | F3 | Ongoing schedules | M | X6 | Done | [153](https://github.com/vishal-muralidharan/BitHab/pull/153) |
 | 9 | F1 | Habit streaks and history | M | X5 | Done | [154](https://github.com/vishal-muralidharan/BitHab/pull/154) |
-| 10 | F4 | Archive habits | M | F1 | Not started | |
+| 10 | F4 | Archive habits | M | F1 | Done | |
 | 11 | F2 | Today's plan on the dashboard | M | None | Not started | |
 | 12 | F5 | Complete and repeat reminders | M | X4 | Not started | |
 | 13 | F6 | Reminder alerts while BitHab is open | M | F5 | Not started | |
@@ -130,13 +130,13 @@ Out of scope: changing how schedules are stored.
 
 Stop a habit without losing its history, and restore it later. New field: `activities[].archivedAt`.
 
-- [ ] Archiving keeps all logs.
-- [ ] Future unlogged dates and the pattern are removed, after a clear warning.
-- [ ] Archived habits are hidden from daily logging and scheduling.
-- [ ] Past calendar dots and the F1 history still show.
-- [ ] Restore brings the habit back without its old schedule, and says so.
-- [ ] Delete still works for archived habits.
-- [ ] If the second save fails, the user is told and can retry.
+- [x] Archiving keeps all logs.
+- [x] Future unlogged dates and the pattern are removed, after a clear warning.
+- [x] Archived habits are hidden from daily logging and scheduling.
+- [x] Past calendar dots and the F1 history still show.
+- [x] Restore brings the habit back without its old schedule, and says so.
+- [x] Delete still works for archived habits.
+- [x] If the second save fails, the user is told and can retry.
 
 Out of scope: archiving sub-activities, goals or lists.
 

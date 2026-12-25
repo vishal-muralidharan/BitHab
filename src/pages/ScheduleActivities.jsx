@@ -64,7 +64,7 @@ export default function ScheduleActivities() {
   const navigate = useNavigate();
   // Set when a notice elsewhere opens this page for one habit
   const { state: opened } = useLocation();
-  const { activities, loading: activitiesLoading } = useActivities();
+  const { activeActivities: activities, loading: activitiesLoading } = useActivities();
   const {
     schedules,
     logs,

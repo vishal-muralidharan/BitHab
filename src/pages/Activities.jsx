@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useActivities } from '../context/ActivityContext';
 import { useSchedule } from '../context/ScheduleContext';
 import { useAsyncAction } from '../hooks/useAsyncAction';
@@ -7,6 +7,8 @@ import { NotLoadedError } from '../hooks/useReadStatus';
 import { logError } from '../utils/reportError';
 import Modal from '../components/common/Modal';
 import ConfirmModal from '../components/common/ConfirmModal';
+import ArchivedActivities from '../components/schedule/ArchivedActivities';
+import { withoutPlans } from '../utils/schedule';
 
 // A button that keeps the look of the text it replaced
 const bareButton = { background: 'none', border: 'none', padding: 0, color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer' };
@@ -14,11 +16,14 @@ const bareButton = { background: 'none', border: 'none', padding: 0, color: 'inh
 export default function Activities() {
   const [newActivityName, setNewActivityName] = useState('');
   const { 
-    activities, 
+    activities: allActivities,
+    activeActivities: activities,
     loading, 
     addActivity, 
     editActivity, 
     deleteActivity,
+    archiveActivity,
+    restoreActivity,
     addSubActivity,
     editSubActivity,
     deleteSubActivity
@@ -32,6 +37,34 @@ export default function Activities() {
   const deleteWithSchedule = (remove) => (
     schedule?.status && schedule.status !== 'ready' ? Promise.reject(new NotLoadedError()) : remove()
   );
+
+  // Two saves: the activity, then its schedule. When the second one fails the archived row offers to do it again
+  const removePlans = (activity) => run(
+    () => schedule?.removePlans(activity),
+    `Could not remove the schedule of "${activity.name}". Try again below.`
+  );
+
+  const requestArchive = (activity) => {
+    setRestoredName('');
+    setConfirmDialog({
+      title: 'Archive activity',
+      confirmLabel: 'Archive',
+      message: `Archive "${activity.name}"? Its logs and history stay. Its schedule, with every coming day that is not logged, is removed for good, also when you restore it.`,
+      onConfirm: async () => {
+        const archived = await run(() => deleteWithSchedule(() => archiveActivity(activity.id)), 'Could not archive the activity. Please try again.');
+        setConfirmDialog(null);
+        if (archived) await removePlans(activity);
+      }
+    });
+  };
+
+  const handleRestore = async (activity) => {
+    setRestoredName('');
+    // First what archiving may have left, so that the old schedule never comes back
+    if (!(await removePlans(activity))) return;
+    const restored = await run(() => restoreActivity(activity.id), 'Could not restore the activity. Please try again.');
+    if (restored) setRestoredName(activity.name);
+  };
 
   const purgeSchedule = async (ids) => {
     if (!schedule || typeof schedule.purgeTargets !== 'function') return;
@@ -55,6 +88,7 @@ export default function Activities() {
   const [editSubActivityColorVal, setEditSubActivityColorVal] = useState('#3B82F6');
 
   const [confirmDialog, setConfirmDialog] = useState(null);
+  const [restoredName, setRestoredName] = useState('');
 
   const toggleExpand = (id) => {
     setExpandedActivities(prev => {
@@ -174,6 +208,12 @@ export default function Activities() {
           </div>
         )}
 
+        {restoredName && (
+          <p className="restored-note" role="status">
+            &quot;{restoredName}&quot; is back, without its old schedule. <Link to="/schedule-activities">Set a new one</Link>
+          </p>
+        )}
+
         <div className="add-item-form">
           <input 
             type="text" 
@@ -220,6 +260,14 @@ export default function Activities() {
                         onClick={() => openEditActivityModal(activity)}
                       >
                         <i className="fas fa-pen" aria-hidden="true"></i>
+                      </button>
+                      <button
+                        className="edit-btn archive-btn"
+                        aria-label="Archive activity"
+                        title="Archive"
+                        onClick={() => requestArchive(activity)}
+                      >
+                        <i className="fas fa-archive" aria-hidden="true"></i>
                       </button>
                       <button 
                         className="remove-btn delete-btn" 
@@ -292,6 +340,14 @@ export default function Activities() {
             })
           )}
         </ul>
+
+        <ArchivedActivities
+          activities={allActivities.filter(activity => activity.archivedAt)}
+          hasSchedule={(activity) => schedule?.status === 'ready' && Boolean(withoutPlans(activity, schedule))}
+          onRemoveSchedule={removePlans}
+          onRestore={handleRestore}
+          onDelete={requestDeleteActivity}
+        />
       </div>
 
       {/* Edit Activity Modal */}
@@ -350,10 +406,10 @@ export default function Activities() {
       {/* Confirmation Modal */}
       <ConfirmModal
         isOpen={Boolean(confirmDialog)}
-        title="Confirm"
+        title={confirmDialog?.title || 'Confirm'}
         message={confirmDialog?.message}
-        confirmLabel="Yes"
-        cancelLabel="No"
+        confirmLabel={confirmDialog?.confirmLabel || 'Yes'}
+        cancelLabel={confirmDialog?.confirmLabel ? 'Cancel' : 'No'}
         onConfirm={confirmDialog?.onConfirm}
         onCancel={() => setConfirmDialog(null)}
         isDanger

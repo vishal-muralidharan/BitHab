@@ -22,10 +22,16 @@ function Empty({ text, to, action }) {
 
 function HabitHistories({ activities, schedules, logs, skipped }) {
   const today = useToday();
-  const habits = useMemo(() => habitTargets(activities).map(target => ({
-    ...target,
-    ...habitHistory({ target, schedules, logs, skipped, todayStr: today })
-  })), [activities, schedules, logs, skipped, today]);
+  const habits = useMemo(() => {
+    const archivedIds = new Set(activities.filter(a => a.archivedAt).map(a => a.id));
+    return habitTargets(activities)
+      .map(target => ({
+        ...target,
+        archived: archivedIds.has(target.activityId),
+        ...habitHistory({ target, schedules, logs, skipped, todayStr: today })
+      }))
+      .sort((a, b) => a.archived - b.archived);
+  }, [activities, schedules, logs, skipped, today]);
   const [selectedId, setSelectedId] = useState(null);
 
   if (habits.length === 0) {
@@ -49,7 +55,7 @@ function HabitHistories({ activities, schedules, logs, skipped }) {
               onClick={() => setSelectedId(habit.id)}
             >
               <span className="history-habit-name">{habit.name}</span>
-              <span className="history-habit-streak">{dayCount(habit.current)}</span>
+              <span className="history-habit-streak">{habit.archived ? 'Archived' : dayCount(habit.current)}</span>
             </button>
           </li>
         ))}
@@ -58,9 +64,10 @@ function HabitHistories({ activities, schedules, logs, skipped }) {
       <section className="history-detail" aria-labelledby="history-habit-title">
         <h2 id="history-habit-title">{selected.name}</h2>
         <dl className="history-stats">
-          <div><dt>Current streak</dt><dd data-testid="current-streak">{dayCount(selected.current)}</dd></div>
+          {/* An archived habit has no days to do, so only what it reached is shown */}
+          {!selected.archived && <div><dt>Current streak</dt><dd data-testid="current-streak">{dayCount(selected.current)}</dd></div>}
           <div><dt>Best streak</dt><dd data-testid="best-streak">{dayCount(selected.best)}</dd></div>
-          <div><dt>Last {RATE_DAYS} days</dt><dd data-testid="rate">{percent(selected.rate)}</dd></div>
+          {!selected.archived && <div><dt>Last {RATE_DAYS} days</dt><dd data-testid="rate">{percent(selected.rate)}</dd></div>}
           <div><dt>Total</dt><dd data-testid="total">{dayCount(selected.total)}</dd></div>
         </dl>
         <YearHeatmap key={selected.id} name={selected.name} stateOf={selected.stateOf} today={today} />

@@ -119,6 +119,20 @@ export function ActivityProvider({ children }) {
     return commitActivitiesUpdate(prev => prev.filter(a => a.id !== activityId));
   }
 
+  // Hidden from daily use; nothing it holds is removed
+  function archiveActivity(activityId) {
+    return commitActivitiesUpdate(prev => prev.map(a => (a.id === activityId ? { ...a, archivedAt: Date.now() } : a)));
+  }
+
+  function restoreActivity(activityId) {
+    return commitActivitiesUpdate(prev => prev.map(a => {
+      if (a.id !== activityId) return a;
+      const restored = { ...a };
+      delete restored.archivedAt;
+      return restored;
+    }));
+  }
+
   function addSubActivity(activityId, name, color = '#3B82F6') {
     const newSub = {
       id: createId('sub_'),
@@ -164,19 +178,25 @@ export function ActivityProvider({ children }) {
 
   // One object until the data changes, so consumers are not redrawn for nothing. The functions captured here
   // read only refs, setters and the listed values
+  const activeActivities = useMemo(() => activities.filter(a => !a.archivedAt), [activities]);
+
   /* eslint-disable react-hooks/exhaustive-deps -- the functions change only with the listed values */
   const value = useMemo(() => ({
       status,
+      // Every activity, for history. Lists to choose, log or schedule from use activeActivities
       activities,
+      activeActivities,
       loading,
       addActivity: (...args) => whenReady(() => addActivity(...args)),
       editActivity: (...args) => whenReady(() => editActivity(...args)),
       deleteActivity: (...args) => whenReady(() => deleteActivity(...args)),
+      archiveActivity: (...args) => whenReady(() => archiveActivity(...args)),
+      restoreActivity: (...args) => whenReady(() => restoreActivity(...args)),
       addSubActivity: (...args) => whenReady(() => addSubActivity(...args)),
       editSubActivity: (...args) => whenReady(() => editSubActivity(...args)),
       deleteSubActivity: (...args) => whenReady(() => deleteSubActivity(...args)),
       saveActivities: (...args) => whenReady(() => saveActivities(...args))
-  }), [currentUser, status, activities, loading]);
+  }), [currentUser, status, activities, activeActivities, loading]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
   return (
