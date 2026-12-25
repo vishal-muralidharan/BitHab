@@ -16,7 +16,7 @@ These hold for every item:
 | # | ID | Name | Size | Depends on | Status | PR |
 |---|---|---|---|---|---|---|
 | 1 | X1 | Deep Focus without fullscreen support | S | None | Done | [146](https://github.com/vishal-muralidharan/BitHab/pull/146) |
-| 2 | X2 | Save the chosen focus subject | S | None | Not started | |
+| 2 | X2 | Save the chosen focus subject | S | None | Done | |
 | 3 | X3 | Notes that share a day | M | None | Not started | |
 | 4 | X4 | "Today" reminder button after 23:00 | S | None | Not started | |
 | 5 | X5 | Count logs on unscheduled days | S | None | Not started | |
@@ -44,9 +44,9 @@ These hold for every item:
 
 ### X2. Save the chosen focus subject
 
-- [ ] A session is saved under the subject picked on the Focus page.
-- [ ] With no subject picked, the first subject is used, as before.
-- [ ] Deep Focus shows which subject the session counts toward.
+- [x] A session is saved under the subject picked on the Focus page.
+- [x] With no subject picked, the first subject is used, as before.
+- [x] Deep Focus shows which subject the session counts toward.
 
 ### X3. Notes that share a day
 

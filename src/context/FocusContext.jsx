@@ -26,6 +26,11 @@ function sanitizeFocus(raw) {
   };
 }
 
+// The picked subject, or the first one when none is picked or the picked one was deleted (maybe on another device)
+function subjectFor(subjects, selectedSubject) {
+  return subjects.includes(selectedSubject) ? selectedSubject : subjects[0] || null;
+}
+
 async function writeFocus(uid, { subjects, tasks, completedTasks, targetDuration }) {
   const focusData = { subjects, tasks, completedTasks, lastUpdated: Date.now() };
   // Never write undefined to Firestore
@@ -116,10 +121,16 @@ export function FocusProvider({ children }) {
     return setDoc(doc(db, 'users', currentUser.uid), { focusData: { targetDuration } }, { merge: true });
   }
 
+  const getSessionSubject = useCallback(
+    () => subjectFor(getValue().subjects, selectedSubject),
+    [getValue, selectedSubject]
+  );
+
   // Writes one session document. Throws when the write fails, so the page can keep it for a retry.
-  const recordSession = useCallback(async ({ durationMs, endedAtMs, targetMinutes }) => {
+  // A retry passes the subject the session had when it ended.
+  const recordSession = useCallback(async ({ durationMs, endedAtMs, targetMinutes, subject = getSessionSubject() }) => {
     if (!currentUser) return;
-    const { subjects, tasks, completedTasks } = getValue();
+    const { tasks, completedTasks } = getValue();
     const endedAt = new Date(endedAtMs);
     const incomplete = tasks.filter(task => !completedTasks[task]);
 
@@ -128,7 +139,7 @@ export function FocusProvider({ children }) {
       startTime: new Date(endedAtMs - durationMs).toISOString(),
       endTime: endedAt.toISOString(),
       duration: Math.max(1, Math.round(durationMs / 60000)),
-      subject: subjects[0] || null,
+      subject,
       goalId: incomplete[0] || tasks[0] || null,
       deep: true,
       targetDuration: targetMinutes || 25,
@@ -136,7 +147,7 @@ export function FocusProvider({ children }) {
       date: formatLocalDateStr(endedAt),
       createdAt: new Date().toISOString()
     });
-  }, [currentUser, getValue]);
+  }, [currentUser, getValue, getSessionSubject]);
 
   const contextValue = {
     ...value,
@@ -144,6 +155,8 @@ export function FocusProvider({ children }) {
     retry,
     selectedSubject,
     setSelectedSubject,
+    sessionSubject: subjectFor(value.subjects, selectedSubject),
+    getSessionSubject,
     saveLists,
     saveTargetDuration,
     recordSession
