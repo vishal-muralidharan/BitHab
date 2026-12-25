@@ -752,6 +752,55 @@ body.index-page .content {
     border-width: 2px;
 }
 
+.plan-summary {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+}
+
+.plan-divider {
+    margin: 0.35rem 0 0;
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.due-row {
+    display: flex;
+    align-items: stretch;
+    gap: 0.35rem;
+    min-width: 0;
+}
+
+/* Something due has a line of its own, with room to skip it, also once it is done */
+.pills-container .due-row.due {
+    grid-column: 1 / -1;
+}
+
+.due-row > .pill,
+.due-row > .activity-group-title {
+    flex: 1;
+}
+
+.due-skip-btn {
+    flex: none;
+    min-width: 3.4rem;
+    min-height: 28px;
+    padding: 0 0.6rem;
+    border: 1px solid var(--border-color);
+    border-radius: calc(var(--radius) * 0.6);
+    background: transparent;
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+
+.due-skip-btn:hover {
+    background: var(--bg-hover);
+    border-color: var(--accent-primary);
+}
+
 .inline-activities-container > .pill {
     width: 100%;
     justify-content: flex-start;
@@ -2290,6 +2339,10 @@ body.index-page .content {
     .pills-container {
         grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
         gap: 0.5rem;
+    }
+
+    .due-skip-btn {
+        min-height: 44px;
     }
 
     .inline-activities-container .pill {

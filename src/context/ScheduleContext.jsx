@@ -449,7 +449,8 @@ export function ScheduleProvider({ children }) {
   }
 
   // Toggle activity completion for a date
-  function toggleActivityLog(activityId, dateStr) {
+  // Logging a sub-activity completes its parent too, so the parent's skip goes with it
+  function toggleActivityLog(activityId, dateStr, parentId = null) {
     if (!activityId || !dateStr) return Promise.resolve();
     const currentDayLogs = logsRef.current[dateStr] || [];
     const isCompleted = currentDayLogs.includes(activityId);
@@ -459,7 +460,7 @@ export function ScheduleProvider({ children }) {
         ? removeIdFromDate(prev.logs, dateStr, activityId)
         : addIdToDate(prev.logs, dateStr, activityId),
       skipped: !isCompleted
-        ? removeIdFromDate(prev.skipped, dateStr, activityId)
+        ? removeIdFromDate(removeIdFromDate(prev.skipped, dateStr, activityId), dateStr, parentId)
         : prev.skipped
     }), [dateStr]);
   }

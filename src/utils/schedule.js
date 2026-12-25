@@ -171,6 +171,31 @@ export function habitTargets(activities) {
 }
 
 /**
+ * The activities of one day, those with something due first, and how much of it is done.
+ * A skipped habit is due but does not count, unless it was done after all.
+ */
+export function planForDay(activities, { scheduledIds, loggedIds, skippedIds }) {
+  const groups = activities.map(activity => {
+    const [self, ...subs] = habitTargets([activity]).map(target => {
+      const done = [target.id, ...target.childIds].some(id => loggedIds.has(id));
+      return { ...target, done, due: scheduledIds.has(target.id), skipped: !done && skippedIds.has(target.id) };
+    });
+    return { activity, self, subs: subs.map((sub, i) => ({ ...sub, ...activity.subActivities[i] })).sort((a, b) => b.due - a.due) };
+  });
+  const isDue = ({ self, subs }) => self.due || subs.some(sub => sub.due);
+  const due = groups.flatMap(({ self, subs }) => [self, ...subs]).filter(target => target.due);
+  const counted = due.filter(target => !target.skipped);
+
+  return {
+    dueGroups: groups.filter(isDue),
+    otherGroups: groups.filter(group => !isDue(group)),
+    dueCount: due.length,
+    total: counted.length,
+    done: counted.filter(target => target.done).length
+  };
+}
+
+/**
  * The schedules, skipped days and patterns once an activity and its sub-activities have no plans any more, or null when
  * they have none. Every log stays, and so do past days and a coming day that is logged already.
  */
