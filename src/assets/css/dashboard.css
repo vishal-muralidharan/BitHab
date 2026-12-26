@@ -2019,6 +2019,7 @@ body.index-page .content {
     transition: color var(--transition), transform var(--transition);
     font-size: 1.3rem;
     color: var(--text-primary);
+    text-decoration: none;
     margin-left: auto;
 }
 
