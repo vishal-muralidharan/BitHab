@@ -143,6 +143,11 @@ input, textarea, select {
     font-size: 1rem !important;
   }
 
+  /* These are larger by design */
+  input.time-input, input.list-editor-title-input {
+    font-size: 1.2rem !important;
+  }
+
   /* Without this Safari on iPhone ignores box-sizing here, and the field sticks out of its dialog */
   input[type="date"], input[type="time"] {
     -webkit-appearance: none;
