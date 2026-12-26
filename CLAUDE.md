@@ -14,9 +14,10 @@ Single-page React app on Firebase (Auth + Firestore) with one Netlify function f
 
 ## Directory map
 
-- `src/pages/` route views (one file per route; `DeepFocus`, `ScheduleActivities`, `Lists` are the big ones)
-- `src/components/layout/` Layout, Header, BottomNav, MobileTopbar, legal layout and terms modal; `common/` shared UI (use `Modal` for every dialog); `dashboard/` the dashboard cards and calendar; `schedule/` the schedule, history and reminder parts; `settings/` the account dialogs
+- `src/pages/` route views (one file per route; `Lists`, `Reminders`, `Goals` are the big ones)
+- `src/components/layout/` Layout, Header, BottomNav, MobileTopbar, legal layout and terms modal; `common/` shared UI (use `Modal` for every dialog); `dashboard/` the dashboard cards and calendar; `schedule/` the schedule, history and reminder parts; `settings/` the account dialogs; `focus/` the Deep Focus parts
 - `src/context/` one provider per data domain (Auth, Theme, Activity, Goal, Note, Reminder, Schedule, List, Focus)
+- `src/api/schedule.js` the transactions that extend ongoing schedules and take over old logs
 - `src/api/user.js` data export, restore from an export (what it adds is decided in `src/utils/restore.js`), account deletion, terms acceptance
 - `src/config/firebase.js` Firebase client init (generated, see Fragile areas)
 - `src/hooks/` small hooks (`useNow`, `useOnSignOut`, `useAsyncAction`, `useSerializedDocField`, `useReadStatus`, `useDailyNoteDraft`, `useOpenedItem` for the item a search result opens, `useScrollToTop` for the start of an opened page)
