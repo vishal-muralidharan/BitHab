@@ -136,11 +136,15 @@ export default function Notes() {
     gridRef.current.querySelectorAll('.note-content-input').forEach(resizeNoteTextarea);
   }, [filteredNotes, activeType, currentFilter, drafts]);
 
-  // Focusing the text also scrolls the note into view
+  // Shows the note that a search result opened
   useEffect(() => {
     if (!noteToOpen) return;
     const card = [...(gridRef.current?.children || [])].find(el => el.dataset.noteId === noteToOpen.id);
-    card?.querySelector('.note-content-input').focus();
+    const text = card?.querySelector('.note-content-input');
+    if (!text) return;
+    // Safari on iPhone does not scroll to an element that gets focus
+    text.focus({ preventScroll: true });
+    text.scrollIntoView?.({ block: 'center' });
   }, [noteToOpen]);
 
   // Text wraps differently when the window changes width or the web font arrives
