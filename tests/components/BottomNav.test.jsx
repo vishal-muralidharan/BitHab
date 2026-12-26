@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { render, screen, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, Link } from 'react-router-dom';
 import BottomNav from '../../src/components/layout/BottomNav';
@@ -89,5 +90,11 @@ describe('BottomNav', () => {
     expect(more()).toHaveAttribute('aria-expanded', 'false');
     await act(async () => { screen.getByText('to notes').click(); });
     expect(more()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('does not show the More menu while it is only pressed, because Safari on iPhone then sends no click', () => {
+    const css = readFileSync('src/assets/css/dashboard.css', 'utf8');
+    expect(css).toContain('.more-bottom-nav.open .more-bottom-dropdown');
+    expect(css).not.toMatch(/\.more-bottom-nav:(active|hover)[^,{]*\.more-bottom-dropdown/);
   });
 });

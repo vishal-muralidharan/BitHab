@@ -2589,7 +2589,7 @@ body.index-page .content {
     flex-direction: column;
 }
 
-.more-bottom-nav:active .more-bottom-dropdown,
+/* Not on :active: Safari on iPhone then takes the tap for a hover and sends no click, so the menu never opened */
 .more-bottom-nav.open .more-bottom-dropdown,
 .more-bottom-dropdown.active {
     opacity: 1;
