@@ -52,6 +52,11 @@ describe('Analytics Page', () => {
     expect(screen.getByText('Focus Streak')).toBeInTheDocument();
     expect(screen.getByText('Total This Month')).toBeInTheDocument();
     expect(screen.getByText('1.3h')).toBeInTheDocument(); // 75 minutes = 1.3h
+
+    // A bar is a share of its track, which has the height (a percentage of the day column showed as a flat line)
+    const bars = [...document.querySelectorAll('.week-chart .bar-track > .bar')];
+    expect(bars).toHaveLength(7);
+    expect(bars.map(bar => bar.style.height).sort()).toEqual(['0%', '0%', '0%', '0%', '0%', '0%', '100%']);
   });
 
   it('displays empty states gracefully when no sessions or goals exist', async () => {
