@@ -199,10 +199,9 @@ export default function Analytics() {
                     return (
                       <div className="chart-day" data-day={day.name} key={idx}>
                         <span className="day-label">{day.label}</span>
-                        <div 
-                          className="bar" 
-                          style={{ height: `${day.minutes > 0 ? Math.max(heightPercent, 8) : 0}%` }}
-                        ></div>
+                        <div className="bar-track">
+                          <div className="bar" style={{ height: `${day.minutes > 0 ? Math.max(heightPercent, 8) : 0}%` }}></div>
+                        </div>
                         <span className="time-label">{day.minutes}m</span>
                       </div>
                     );
