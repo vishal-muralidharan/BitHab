@@ -44,4 +44,39 @@ describe('useScrollToTop', () => {
     await go('/goals?a=1#b');
     expect(window.scrollTo).toHaveBeenCalledTimes(1);
   });
+
+  describe('while the keyboard of a phone is open', () => {
+    let view;
+    beforeEach(() => {
+      view = Object.assign(new EventTarget(), { height: 384 });
+      vi.stubGlobal('visualViewport', view);
+      vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(714);
+    });
+    afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+    const keyboardCloses = () => { view.height = 714; view.dispatchEvent(new Event('resize')); };
+
+    it('goes to the top once more when the keyboard has closed, and only once', async () => {
+      await go('/goals');
+      await go('/goals', { replace: true });
+      expect(window.scrollTo).toHaveBeenCalledTimes(1);
+      keyboardCloses();
+      keyboardCloses();
+      expect(window.scrollTo).toHaveBeenCalledTimes(2);
+    });
+
+    it('leaves the page alone when the user touches it first', async () => {
+      await go('/goals');
+      window.dispatchEvent(new Event('touchstart'));
+      keyboardCloses();
+      expect(window.scrollTo).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not wait for a keyboard that stays open', async () => {
+      vi.useFakeTimers();
+      await go('/goals');
+      vi.advanceTimersByTime(2000);
+      keyboardCloses();
+      expect(window.scrollTo).toHaveBeenCalledTimes(1);
+    });
+  });
 });
