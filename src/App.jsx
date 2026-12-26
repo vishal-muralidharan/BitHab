@@ -17,6 +17,7 @@ import { ReminderProvider } from './context/ReminderContext';
 import { ScheduleProvider } from './context/ScheduleContext';
 import { ListProvider } from './context/ListContext';
 import { FocusProvider } from './context/FocusContext';
+import { useScrollToTop } from './hooks/useScrollToTop';
 import { Navigate } from 'react-router-dom';
 
 // Each page is downloaded the first time it is opened
@@ -48,6 +49,11 @@ function Spinner() {
   );
 }
 
+function ScrollToTop() {
+  useScrollToTop();
+  return null;
+}
+
 function PrivateRoute({ children }) {
   const { currentUser, loading } = useAuth();
   
@@ -75,6 +81,7 @@ function App() {
                   <FocusProvider>
                     <ThemeProvider>
                       <BrowserRouter>
+                        <ScrollToTop />
                         <TermsAgreementModal />
                         {/* For the pages outside the layout */}
                         <Suspense fallback={<Spinner />}>

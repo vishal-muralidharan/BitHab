@@ -16,6 +16,9 @@ Object.defineProperty(window, 'matchMedia', {
   })),
 });
 
+// jsdom has no scrolling
+window.scrollTo = vi.fn();
+
 const localStorageMock = (function () {
   let store = {};
   return {
