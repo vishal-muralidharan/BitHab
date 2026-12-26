@@ -5,18 +5,16 @@ import { useFocus } from '../context/FocusContext';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { logError } from '../utils/reportError';
 import Modal from '../components/common/Modal';
-import { isFullscreenActive, isFullscreenSupported, requestBrowserFullscreen, exitBrowserFullscreen } from '../utils/fullscreen';
+import { useFullscreen } from '../hooks/useFullscreen';
+import CurrentTime from '../components/focus/CurrentTime';
+import TimerControls from '../components/focus/TimerControls';
+import TargetDuration from '../components/focus/TargetDuration';
+import SubjectsAndTasks from '../components/focus/SubjectsAndTasks';
+import UnsavedSessions from '../components/focus/UnsavedSessions';
+import FullscreenPrompt from '../components/focus/FullscreenPrompt';
 
 export default function DeepFocus() {
   const { currentUser } = useAuth();
-
-  // Fullscreen state
-  const [isFullscreen, setIsFullscreen] = useState(() => isFullscreenActive());
-  // Where the browser has no fullscreen, the timer runs without it
-  const [canFullscreen] = useState(() => isFullscreenSupported());
-
-  // Clock
-  const [now, setNow] = useState(() => new Date());
 
   // Focus data, shared with the Focus page
   const {
@@ -59,14 +57,6 @@ export default function DeepFocus() {
   useEffect(() => {
     targetDurationRef.current = targetDurationMinutes;
   }, [targetDurationMinutes]);
-
-  // Current clock update
-  useEffect(() => {
-    const clockTimer = setInterval(() => {
-      setNow(new Date());
-    }, 1000);
-    return () => clearInterval(clockTimer);
-  }, []);
 
   // Write one session document. Throws when the write fails. endedAtMs keeps the original end time on a retry.
   const saveSession = useCallback(
@@ -234,55 +224,8 @@ export default function DeepFocus() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [timerState, pauseTimer, startTimer]);
 
-  const wasFullscreenRef = useRef(isFullscreenActive());
-
-  // Synchronize fullscreen state and enforce auto-pause if user exits
-  useEffect(() => {
-    const updateFullscreenState = () => {
-      const active = isFullscreenActive();
-      const previouslyActive = wasFullscreenRef.current;
-      wasFullscreenRef.current = active;
-      setIsFullscreen(active);
-
-      // If user actively exited fullscreen while session was running, enforce pause
-      if (previouslyActive && !active) {
-        if (sessionStartRef.current && !pausedAtRef.current) {
-          pauseTimer();
-        }
-      }
-    };
-
-    document.addEventListener('fullscreenchange', updateFullscreenState);
-    document.addEventListener('webkitfullscreenchange', updateFullscreenState);
-    document.addEventListener('mozfullscreenchange', updateFullscreenState);
-    document.addEventListener('MSFullscreenChange', updateFullscreenState);
-
-    updateFullscreenState();
-    if (!isFullscreenActive()) {
-      requestBrowserFullscreen();
-    }
-
-    return () => {
-      document.removeEventListener('fullscreenchange', updateFullscreenState);
-      document.removeEventListener('webkitfullscreenchange', updateFullscreenState);
-      document.removeEventListener('mozfullscreenchange', updateFullscreenState);
-      document.removeEventListener('MSFullscreenChange', updateFullscreenState);
-    };
-  }, [pauseTimer]);
-
-  const handleExitDeepWork = async () => {
-    if (isFullscreenActive()) {
-      await exitBrowserFullscreen();
-    }
-  };
-
-  const handleToggleFullscreen = async () => {
-    if (isFullscreenActive()) {
-      await exitBrowserFullscreen();
-    } else {
-      await requestBrowserFullscreen();
-    }
-  };
+  // Leaving fullscreen during a session pauses it. pauseTimer must stay the same function between renders.
+  const { isFullscreen, canFullscreen, exitDeepWork, toggleFullscreen } = useFullscreen(pauseTimer);
 
   // Primary action button (START / PAUSE / RESUME)
   const handlePrimaryAction = () => {
@@ -329,43 +272,6 @@ export default function DeepFocus() {
   const displaySeconds = totalSeconds % 60;
   const timerStr = `${String(displayMinutes).padStart(2, '0')}:${String(displaySeconds).padStart(2, '0')}`;
 
-  // Current Time Display
-  let currentHours = now.getHours();
-  const ampm = currentHours >= 12 ? 'PM' : 'AM';
-  currentHours = currentHours % 12 || 12;
-  const currentHoursStr = String(currentHours).padStart(2, '0');
-  const currentMinutesStr = String(now.getMinutes()).padStart(2, '0');
-
-  // Incomplete tasks
-  const incompleteTasks = tasks.filter(t => !completedTasks?.[t]);
-
-  // Primary & Secondary button texts and icons
-  let primaryIcon = '▶';
-  let primaryText = 'START';
-  let secondaryIcon = '↻';
-  let secondaryText = 'RESET';
-  let secondaryDisabled = true;
-
-  if (timerState === 'running') {
-    primaryIcon = '⏸';
-    primaryText = 'PAUSE';
-    secondaryIcon = '⏹';
-    secondaryText = 'STOP';
-    secondaryDisabled = false;
-  } else if (timerState === 'paused') {
-    primaryIcon = '▶';
-    primaryText = 'RESUME';
-    secondaryIcon = '↻';
-    secondaryText = 'RESET';
-    secondaryDisabled = false;
-  } else if (timerState === 'stopped') {
-    primaryIcon = '▶';
-    primaryText = 'START';
-    secondaryIcon = '↻';
-    secondaryText = 'RESET';
-    secondaryDisabled = false;
-  }
-
   return (
     <div className="deep-work-mode" id="deep-work-mode">
       <h1 className="visually-hidden">Deep Focus</h1>
@@ -380,7 +286,7 @@ export default function DeepFocus() {
             <button 
               className="deep-work-fullscreen-btn" 
               id="fullscreen-toggle-btn"
-              onClick={handleToggleFullscreen}
+              onClick={toggleFullscreen}
               title={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
               aria-label={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
             >
@@ -390,7 +296,7 @@ export default function DeepFocus() {
           <Link 
             className="exit-deep-work" 
             to="/focus" 
-            onClick={handleExitDeepWork}
+            onClick={exitDeepWork}
             title="Back to Focus" 
             id="exit-deep-work" 
             aria-label="Exit deep focus"
@@ -420,47 +326,12 @@ export default function DeepFocus() {
       )}
 
       {failedSessions.length > 0 && (
-        <div
-          role="alert"
-          style={{
-            position: 'fixed', top: '1rem', left: '50%', transform: 'translateX(-50%)',
-            zIndex: 4500, display: 'flex', alignItems: 'center', gap: '1rem',
-            padding: '0.75rem 1rem', maxWidth: '90%',
-            background: 'var(--surface-color)', color: 'var(--text-primary)',
-            border: '1px solid var(--error-color)', borderRadius: 'var(--radius)'
-          }}
-        >
-          <span>
-            {failedSessions.length === 1
-              ? 'Your last focus session could not be saved.'
-              : `${failedSessions.length} focus sessions could not be saved.`}
-          </span>
-          <button
-            type="button"
-            id="retry-save-session"
-            onClick={retryFailedSessions}
-            disabled={isRetrying}
-            style={{
-              padding: '0.4rem 0.9rem', border: 'none', borderRadius: 'var(--radius)',
-              background: 'var(--accent-primary)', color: 'var(--bg-primary)', cursor: 'pointer', fontWeight: 600
-            }}
-          >
-            {isRetrying ? 'Retrying...' : 'Retry'}
-          </button>
-        </div>
+        <UnsavedSessions count={failedSessions.length} isRetrying={isRetrying} onRetry={retryFailedSessions} />
       )}
 
       {/* Main content area */}
       <div className="deep-work-content">
-        {/* Current Time Display */}
-        <div className="deep-work-current-time">
-          <div className="current-time-display">
-            <span className="current-hours" id="current-hours">{currentHoursStr}</span>
-            <span className="current-separator">:</span>
-            <span className="current-minutes" id="current-minutes">{currentMinutesStr}</span>
-            <span className="current-ampm" id="current-ampm">{ampm}</span>
-          </div>
-        </div>
+        <CurrentTime />
 
         {/* Session Timer */}
         <div className="deep-work-timer" id="deep-timer">
@@ -487,100 +358,18 @@ export default function DeepFocus() {
           </div>
         </div>
 
-        {/* Timer Controls */}
-        <div className="deep-work-timer-controls">
-          <button 
-            className={`deep-work-control-btn ${timerState === 'running' ? 'pause-state' : 'start-state'}`} 
-            id="deep-primary-btn"
-            onClick={handlePrimaryAction}
-          >
-            <span className="btn-icon" aria-hidden="true">{primaryIcon}</span>
-            <span className="btn-text">{primaryText}</span>
-          </button>
-          <button 
-            className={`deep-work-control-btn ${timerState === 'running' ? 'stop-state' : 'reset-state'}`} 
-            id="deep-secondary-btn"
-            onClick={handleSecondaryAction}
-            disabled={secondaryDisabled}
-          >
-            <span className="btn-icon" aria-hidden="true">{secondaryIcon}</span>
-            <span className="btn-text">{secondaryText}</span>
-          </button>
-        </div>
+        <TimerControls timerState={timerState} onPrimary={handlePrimaryAction} onSecondary={handleSecondaryAction} />
 
-        {/* Target Duration Settings */}
-        <div className="deep-work-target">
-          <div className="target-selector">
-            <div className="target-label">Set Target Duration:</div>
-            <div className="time-inputs">
-              <label htmlFor="target-hours" className="visually-hidden">Target hours</label>
-              <input 
-                type="number" 
-                id="target-hours" 
-                className="time-input" 
-                min="0" 
-                max="23" 
-                value={targetHours}
-                onChange={e => setTargetHours(Math.max(0, parseInt(e.target.value) || 0))}
-              />
-              <span className="time-separator">h</span>
-              <label htmlFor="target-minutes" className="visually-hidden">Target minutes</label>
-              <input 
-                type="number" 
-                id="target-minutes" 
-                className="time-input" 
-                min="0" 
-                max="59" 
-                value={targetMinutes}
-                onChange={e => setTargetMinutes(Math.max(0, parseInt(e.target.value) || 0))}
-              />
-              <span className="time-separator">m</span>
-            </div>
-            <button className="save-target-btn" id="save-target" onClick={handleSaveTarget}>SAVE</button>
-          </div>
-        </div>
+        <TargetDuration
+          hours={targetHours}
+          minutes={targetMinutes}
+          onHoursChange={setTargetHours}
+          onMinutesChange={setTargetMinutes}
+          onSave={handleSaveTarget}
+        />
 
         {/* Minimalistic Subjects and Tasks Display */}
-        <div className="deep-work-subjects-tasks">
-          <div className="deep-work-section subjects">
-            <h4>
-              <i className="fas fa-book-open" aria-hidden="true"></i>
-              <span>Subjects</span>
-            </h4>
-            <ul className="deep-work-list" id="deep-subjects-list">
-              {subjects.length > 0 ? (
-                subjects.slice(0, 5).map((subject, i) => (
-                  <li key={i}>
-                    {subject}
-                  </li>
-                ))
-              ) : (
-                <li className="empty-notice">
-                  Add subjects in focus mode
-                </li>
-              )}
-            </ul>
-          </div>
-          <div className="deep-work-section tasks">
-            <h4>
-              <i className="fas fa-list-check" aria-hidden="true"></i>
-              <span>Tasks</span>
-            </h4>
-            <ul className="deep-work-list" id="deep-tasks-list">
-              {incompleteTasks.length > 0 ? (
-                incompleteTasks.slice(0, 5).map((task, i) => (
-                  <li key={i}>
-                    {task}
-                  </li>
-                ))
-              ) : (
-                <li className="empty-notice">
-                  Add tasks in focus mode
-                </li>
-              )}
-            </ul>
-          </div>
-        </div>
+        <SubjectsAndTasks subjects={subjects} tasks={tasks} completedTasks={completedTasks} />
       </div>
 
       {/* Completion Dialog */}
@@ -604,37 +393,7 @@ export default function DeepFocus() {
       )}
 
       {/* Compulsory Fullscreen Enforcement Overlay, where the browser can do it */}
-      {canFullscreen && !isFullscreen && (
-        <div className="fullscreen-enforcement-backdrop" id="fullscreen-prompt">
-          <div className="fullscreen-enforcement-card">
-            <div className="fullscreen-icon-badge">
-              <i className="fas fa-expand" aria-hidden="true"></i>
-            </div>
-            <h2 className="fullscreen-title">Fullscreen Mode Required</h2>
-            <p className="fullscreen-desc">
-              Deep Focus requires full screen mode to maintain an uninterrupted, distraction-free environment.
-            </p>
-            <div className="fullscreen-actions">
-              <button 
-                className="fullscreen-primary-btn" 
-                id="enter-fullscreen-btn" 
-                onClick={requestBrowserFullscreen}
-              >
-                <i className="fas fa-expand" aria-hidden="true"></i>
-                <span>Enter Fullscreen</span>
-              </button>
-              <Link 
-                className="fullscreen-secondary-btn" 
-                to="/focus" 
-                id="skip-fullscreen-btn" 
-                onClick={handleExitDeepWork}
-              >
-                <span>Return to Focus</span>
-              </Link>
-            </div>
-          </div>
-        </div>
-      )}
+      {canFullscreen && !isFullscreen && <FullscreenPrompt onExit={exitDeepWork} />}
     </div>
   );
 }
