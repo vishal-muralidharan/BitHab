@@ -176,7 +176,7 @@ export default function Analytics() {
           <div className="analytics-header">
             <h3>Focus Analytics</h3>
           </div>
-          <div className="analytics-content" style={{ background: 'transparent', border: 'none', padding: 0, maxHeight: 'none' }}>
+          <div className="analytics-content" style={{ background: 'transparent', backdropFilter: 'none', border: 'none', borderRadius: 0, margin: 0, padding: 0, maxHeight: 'none' }}>
             {status === 'loading' && (
               <div className="no-data" role="status">Loading...</div>
             )}

@@ -46,6 +46,12 @@
   box-sizing: border-box;
 }
 
+/* Safari on iPhone makes some texts bigger when the phone is turned sideways */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -63,7 +69,7 @@ html,
 body {
   background: var(--background-color);
   color: var(--text-primary);
-  transition: background-color var(--transition), color var(--transition);
+  transition: background-color var(--transition);
 }
 
 body {
@@ -82,12 +88,13 @@ h1, h2, h3, h4, h5, h6 {
   line-height: 1.2;
 }
 
-/* Improve transitions for all elements */
+/* Improve transitions for all elements. Neither these nor html, body and the page containers fade `color`: most
+   elements inherit it, and in Safari each level then waits for the one above, so text took over 2 seconds to follow
+   the dark and light switch. */
 *,
 *::before,
 *::after {
   transition: background-color var(--transition), 
-              color var(--transition), 
               border-color var(--transition),
               box-shadow var(--transition),
               fill var(--transition),
@@ -96,8 +103,7 @@ h1, h2, h3, h4, h5, h6 {
 
 /* Specific optimization for page content to prevent flashing */
 .content, .main-content, .page-container {
-  transition: background-color var(--transition), 
-              color var(--transition);
+  transition: background-color var(--transition);
 }
 
 /* Enhanced button transitions */
@@ -129,6 +135,26 @@ input, textarea, select {
               color var(--transition),
               border-color var(--transition),
               box-shadow var(--transition);
+}
+
+/* Safari on iPhone zooms in on a field with text under 16px, and the page stays zoomed in after it */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select {
+    font-size: 1rem !important;
+  }
+
+  /* These are larger by design */
+  input.time-input, input.list-editor-title-input {
+    font-size: 1.2rem !important;
+  }
+
+  /* Without this Safari on iPhone ignores box-sizing here, and the field sticks out of its dialog */
+  input[type="date"], input[type="time"] {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+    max-width: 100%;
+  }
 }
 
 .header {
@@ -1098,8 +1124,8 @@ body.dark .reminder-preview.expired .reminder-datetime {
 }
 
 /* Enhanced transitions for theme switching */
-body, .header, .sidebar, .content, .modal-content {
-  transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+.header, .sidebar, .content, .modal-content {
+  transition: background-color 0.3s ease, border-color 0.3s ease;
 }
 
 /* Smooth logo transitions */

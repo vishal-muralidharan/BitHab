@@ -39,6 +39,9 @@
     box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
     max-width: 500px;
     width: 100%;
+    /* Of the overlay, so its buttons stay reachable on a phone that is turned sideways */
+    max-height: 100%;
+    overflow-y: auto;
     transform: scale(0.9) translateY(20px);
     transition: transform 0.3s ease;
 }
