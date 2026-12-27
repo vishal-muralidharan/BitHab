@@ -3,6 +3,10 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import PatternModal from '../components/schedule/PatternModal';
 import DateStatusModal from '../components/schedule/DateStatusModal';
 import EndingSchedules from '../components/schedule/EndingSchedules';
+import ActivityPicker from '../components/schedule/ActivityPicker';
+import ScheduleCalendar from '../components/schedule/ScheduleCalendar';
+import ActivityProgress from '../components/schedule/ActivityProgress';
+import { WEEKDAY_LABELS, getDefaultPatternDraft } from '../utils/patternDraft';
 import { useActivities } from '../context/ActivityContext';
 import { userMessageFor } from '../utils/docSize';
 import { parseLocalDateStr } from '../utils/date';
@@ -14,51 +18,6 @@ import {
   computeActivityProgress
 } from '../context/ScheduleContext';
 import '../assets/css/schedule.css';
-
-const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-function getDefaultPatternDraft(existingPattern, todayStr) {
-  if (existingPattern) {
-    return {
-      type: existingPattern.type || 'weekly',
-      weekdays: existingPattern.weekdays || [],
-      monthDays: existingPattern.monthDays || [],
-      everyDays: existingPattern.everyDays || 2,
-      useLastDay: existingPattern.useLastDay === true,
-      startDate: existingPattern.startDate || todayStr,
-      endDate: existingPattern.endDate || todayStr,
-      ongoing: existingPattern.ongoing === true
-    };
-  }
-  const [y, m, d] = todayStr.split('-').map(Number);
-  const end = new Date(y, m - 1, d + 60);
-  return {
-    type: 'weekly',
-    weekdays: [new Date(y, m - 1, d).getDay()],
-    monthDays: [d],
-    everyDays: 2,
-    useLastDay: true,
-    startDate: todayStr,
-    endDate: formatLocalDateStr(end),
-    ongoing: false
-  };
-}
-
-function formatPatternSummary(pattern) {
-  if (!pattern) return '';
-  const range = pattern.ongoing
-    ? `from ${pattern.startDate}, no end date`
-    : `${pattern.startDate} to ${pattern.endDate}`;
-  if (pattern.type === 'weekly') {
-    const names = (pattern.weekdays || []).map(idx => WEEKDAY_LABELS[idx]).filter(Boolean);
-    return `Weekly (${names.join(', ') || 'none'}) · ${range}`;
-  }
-  if (pattern.type === 'monthly') {
-    const days = (pattern.monthDays || []).join(', ');
-    return `Monthly (days ${days || 'none'}) · ${range}`;
-  }
-  return `Every ${pattern.everyDays || 1} day(s) · ${range}`;
-}
 
 export default function ScheduleActivities() {
   const navigate = useNavigate();
@@ -275,95 +234,6 @@ export default function ScheduleActivities() {
     return { isScheduled: false, isLogged: false, isSkipped: false, dotVariant: null, label: 'not scheduled' };
   };
 
-  const renderCalendar = () => {
-    const year = currentDate.getFullYear();
-    const month = currentDate.getMonth();
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const firstDay = new Date(year, month, 1).getDay();
-
-    const headers = WEEKDAY_LABELS.map(day => (
-      <div key={`header-${day}`} className="calendar-weekday">
-        {day}
-      </div>
-    ));
-
-    const leadingEmpties = Array.from({ length: firstDay }, (_, idx) => (
-      <div key={`empty-${idx}`} className="calendar-day empty" aria-hidden="true"></div>
-    ));
-
-    const days = Array.from({ length: daysInMonth }, (_, idx) => idx + 1).map(dayNum => {
-      const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
-      const isToday = dateStr === todayStr;
-      const state = getDateVisualState(dateStr);
-
-      return (
-        <button
-          type="button"
-          key={`day-${dayNum}`}
-          className={`calendar-day ${state.isScheduled ? 'scheduled' : ''} ${isToday ? 'today' : ''} ${state.isLogged ? 'completed' : ''} ${state.isSkipped ? 'skipped' : ''}`}
-          aria-label={`${dateStr}, ${state.label}`}
-          onClick={() => handleDateClick(dayNum)}
-        >
-          <span className="day-number">{dayNum}</span>
-          {state.dotVariant && (
-            <span className={`status-indicator-dot ${state.dotVariant}`} aria-hidden="true"></span>
-          )}
-        </button>
-      );
-    });
-
-    return (
-      <div>
-        <div className="calendar-header">
-          <button
-            type="button"
-            onClick={handlePrevMonth}
-            className="calendar-nav-btn"
-            aria-label="Previous month"
-          >
-            <i className="fas fa-chevron-left" aria-hidden="true"></i>
-          </button>
-          <h2>
-            {currentDate.toLocaleDateString('default', { month: 'long', year: 'numeric' })}
-          </h2>
-          <button
-            type="button"
-            onClick={handleNextMonth}
-            className="calendar-nav-btn"
-            aria-label="Next month"
-          >
-            <i className="fas fa-chevron-right" aria-hidden="true"></i>
-          </button>
-        </div>
-
-        <div className="calendar-grid">
-          {headers}
-          {leadingEmpties}
-          {days}
-        </div>
-
-        <div className="schedule-legend">
-          <span className="legend-item">
-            <span className="status-indicator-dot completed" aria-hidden="true"></span>
-            Completed
-          </span>
-          <span className="legend-item">
-            <span className="status-indicator-dot missed" aria-hidden="true"></span>
-            Missed
-          </span>
-          <span className="legend-item">
-            <span className="status-indicator-dot planned" aria-hidden="true"></span>
-            Planned
-          </span>
-          <span className="legend-item">
-            <span className="status-indicator-dot skipped" aria-hidden="true"></span>
-            Skipped
-          </span>
-        </div>
-      </div>
-    );
-  };
-
   const modalDateState = dateModalStr ? getDateVisualState(dateModalStr) : null;
 
   return (
@@ -408,75 +278,17 @@ export default function ScheduleActivities() {
         />
 
         <div className="schedule-controls">
-          <p className="section-label">Select an activity to schedule:</p>
-          <div id="activity-grid" className="activity-grid">
-            {activitiesLoading ? (
-              <p style={{ opacity: 0.7 }}>Loading activities...</p>
-            ) : activities.length === 0 ? (
-              <p style={{ color: 'var(--text-secondary)' }}>No activities created yet.</p>
-            ) : (
-              activities.map(activity => {
-                const isSelected = selectedActivity?.id === activity.id;
-                return (
-                  <button
-                    type="button"
-                    key={activity.id}
-                    aria-pressed={isSelected}
-                    className={`activity-card ${isSelected ? 'selected' : ''}`}
-                    onClick={() => {
-                      setSelectedActivityId(activity.id);
-                      setSelectedSubActivityId(null);
-                    }}
-                  >
-                    <div className="activity-card-color" aria-hidden="true"></div>
-                    <div className="activity-card-content">
-                      <div className="activity-card-name">{activity.name}</div>
-                      {activity.subActivities && activity.subActivities.length > 0 && (
-                        <div className="activity-card-meta">
-                          {activity.subActivities.length} sub-activities
-                        </div>
-                      )}
-                    </div>
-                    {isSelected && (
-                      <i className="fas fa-check-circle activity-card-check" aria-hidden="true"></i>
-                    )}
-                  </button>
-                );
-              })
-            )}
-          </div>
-
-          {hasSubActivities && (
-            <div id="subactivity-section" className="subactivity-section">
-              <p className="section-label">Select a sub-activity (or schedule whole activity):</p>
-              <div id="subactivity-grid" className="subactivity-grid">
-                {selectedActivity.subActivities.map(sub => {
-                  const isSubSelected = validSubId === sub.id;
-                  return (
-                    <button
-                      type="button"
-                      key={sub.id}
-                      aria-pressed={isSubSelected}
-                      className={`subactivity-card ${isSubSelected ? 'selected' : ''}`}
-                      onClick={() => setSelectedSubActivityId(isSubSelected ? null : sub.id)}
-                    >
-                      <div
-                        className="activity-card-color"
-                        style={{ backgroundColor: sub.color || 'var(--accent-primary)' }}
-                        aria-hidden="true"
-                      ></div>
-                      <div className="activity-card-content">
-                        <div className="activity-card-name">{sub.name}</div>
-                      </div>
-                      {isSubSelected && (
-                        <i className="fas fa-check-circle activity-card-check" aria-hidden="true"></i>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          <ActivityPicker
+            activities={activities}
+            loading={activitiesLoading}
+            selectedActivity={selectedActivity}
+            selectedSubActivityId={validSubId}
+            onSelectActivity={id => {
+              setSelectedActivityId(id);
+              setSelectedSubActivityId(null);
+            }}
+            onSelectSubActivity={setSelectedSubActivityId}
+          />
 
           {effectiveScheduledId && (
             <div className="schedule-action-bar">
@@ -520,65 +332,19 @@ export default function ScheduleActivities() {
                   <p>Select an activity above to view or set its schedule</p>
                 </div>
               ) : (
-                renderCalendar()
+                <ScheduleCalendar
+                  currentDate={currentDate}
+                  todayStr={todayStr}
+                  getDateState={getDateVisualState}
+                  onDayClick={handleDateClick}
+                  onPrevMonth={handlePrevMonth}
+                  onNextMonth={handleNextMonth}
+                />
               )}
             </div>
           </div>
 
-          <div className="schedule-stats-section">
-            <div className="stats-card">
-              <h3>Activity Progress</h3>
-              <div id="activity-stats" className="activity-stats">
-                {!effectiveScheduledId ? (
-                  <div className="stat-placeholder">
-                    <i className="fas fa-chart-line" aria-hidden="true"></i>
-                    <p>Select an activity to view progress</p>
-                  </div>
-                ) : (
-                  <>
-                    <div className="schedule-stats-grid">
-                      <div className="stat-tile">
-                        <span className="stat-label">Scheduled Days</span>
-                        <span className="stat-value" data-testid="stat-scheduled">{progress.totalScheduled}</span>
-                      </div>
-                      <div className="stat-tile">
-                        <span className="stat-label">Completed Days</span>
-                        <span className="stat-value success" data-testid="stat-completed">{progress.totalLogged}</span>
-                      </div>
-                      <div className="stat-tile">
-                        <span className="stat-label">Skipped Days</span>
-                        <span className="stat-value warning" data-testid="stat-skipped">{progress.totalSkipped}</span>
-                      </div>
-                      <div className="stat-tile">
-                        <span className="stat-label">Completion Rate</span>
-                        <span className="stat-value accent" data-testid="stat-rate">{progress.completionRate}%</span>
-                      </div>
-                    </div>
-
-                    <div className="progress-container">
-                      <div className="progress-label">
-                        <span>Evaluated to date ({progress.totalCompleted}/{progress.evaluatedCount})</span>
-                        <span>{progress.completionRate}%</span>
-                      </div>
-                      <div className="progress-bar">
-                        <div
-                          className="progress-fill"
-                          style={{ width: `${progress.completionRate}%` }}
-                        ></div>
-                      </div>
-                    </div>
-
-                    {activePattern && (
-                      <div className="active-pattern-summary">
-                        <strong>Saved Pattern</strong>
-                        <span>{formatPatternSummary(activePattern)}</span>
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
+          <ActivityProgress hasTarget={Boolean(effectiveScheduledId)} progress={progress} activePattern={activePattern} />
         </div>
       </div>
 
