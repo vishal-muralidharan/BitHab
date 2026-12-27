@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import * as firestore from 'firebase/firestore';
+import * as firestore from '../../src/api/documents';
 import { exportUserData, previewRestore, restoreUserData } from '../../src/api/user';
 import { readExport, readExportFile, MAX_FILE_BYTES } from '../../src/utils/restore';
 

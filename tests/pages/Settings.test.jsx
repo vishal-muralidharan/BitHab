@@ -1,9 +1,9 @@
-import { render, screen, fireEvent, waitFor } from '../utils/test-utils';
+import { cleanup, render, screen, fireEvent, waitFor } from '../utils/test-utils';
 import SettingsPage from '../../src/pages/Settings';
 import { THEME_STORAGE_KEY } from '../../src/context/ThemeContext';
 import { ALERTS_STORAGE_KEY } from '../../src/utils/reminderAlerts';
 import * as userApi from '../../src/api/user';
-import * as firebaseAuth from 'firebase/auth';
+import * as authApi from '../../src/api/auth';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('../../src/api/user', () => ({
@@ -121,7 +121,7 @@ describe('Settings Page', () => {
 
     it('asks an email user for the password, re-authenticates and retries once', async () => {
       userApi.deleteUserAccount.mockRejectedValueOnce(reauthRequired());
-      const reauth = vi.spyOn(firebaseAuth, 'reauthenticateWithCredential').mockResolvedValue({});
+      const reauth = vi.spyOn(authApi, 'reauthenticateWithPassword').mockResolvedValue();
 
       confirmDeletion();
 
@@ -134,24 +134,45 @@ describe('Settings Page', () => {
       expect(reauth).toHaveBeenCalledTimes(1);
     });
 
-    it('re-authenticates a Google user with a popup and retries once', async () => {
-      vi.spyOn(firebaseAuth, 'onAuthStateChanged').mockImplementationOnce((_auth, cb) => {
-        cb({ uid: 'test-user-123', email: 'g@test.local', providerData: [{ providerId: 'google.com' }] });
-        return vi.fn();
-      });
+    const googleUser = (uid) => vi.spyOn(authApi, 'onAuthStateChanged').mockImplementationOnce((_auth, cb) => {
+      cb({ uid, email: 'g@test.local', providerData: [{ providerId: 'google.com' }] });
+      return vi.fn();
+    });
+
+    it('sends a Google user to Google, and asks again when the same person is back', async () => {
+      window.sessionStorage.clear();
+      googleUser('google-user');
       userApi.deleteUserAccount.mockRejectedValueOnce(reauthRequired());
-      const popup = vi.spyOn(firebaseAuth, 'reauthenticateWithPopup').mockResolvedValue({});
+      const google = vi.spyOn(authApi, 'signInWithGoogle').mockImplementation(() => new Promise(() => {}));
 
       confirmDeletion();
+      await waitFor(() => expect(google).toHaveBeenCalledWith(expect.anything(), { returnTo: '/settings', email: 'g@test.local' }));
+      expect(userApi.deleteUserAccount).toHaveBeenCalledTimes(1);
 
-      await waitFor(() => expect(userApi.deleteUserAccount).toHaveBeenCalledTimes(2));
-      expect(popup).toHaveBeenCalledTimes(1);
+      cleanup();
+      googleUser('google-user');
+      render(<SettingsPage />, { route: '/settings' });
+      expect(screen.getByPlaceholderText('Type DELETE to confirm')).toHaveValue('');
+      expect(userApi.deleteUserAccount).toHaveBeenCalledTimes(1);
+
+      // Only this once
+      cleanup();
+      render(<SettingsPage />, { route: '/settings' });
+      expect(screen.queryByPlaceholderText('Type DELETE to confirm')).not.toBeInTheDocument();
+    });
+
+    it('does not offer to delete the other account when somebody else comes back from Google', () => {
+      window.sessionStorage.setItem('bithab-delete-after-sign-in', 'google-user');
+      googleUser('another-user');
+      render(<SettingsPage />, { route: '/settings' });
+      expect(screen.queryByPlaceholderText('Type DELETE to confirm')).not.toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent('nothing was deleted');
     });
 
     it('shows an error and does not delete when the password is wrong', async () => {
       userApi.deleteUserAccount.mockRejectedValueOnce(reauthRequired());
-      vi.spyOn(firebaseAuth, 'reauthenticateWithCredential').mockRejectedValue(
-        Object.assign(new Error('wrong'), { code: 'auth/wrong-password' })
+      vi.spyOn(authApi, 'reauthenticateWithPassword').mockRejectedValue(
+        Object.assign(new Error('wrong'), { code: 'auth/invalid-credential' })
       );
       vi.spyOn(console, 'error').mockImplementation(() => {});
 

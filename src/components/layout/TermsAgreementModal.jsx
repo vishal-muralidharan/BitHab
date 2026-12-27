@@ -24,7 +24,7 @@ export default function TermsAgreementModal() {
   // Only mount when currentUser exists and has not agreed to the current terms version. The auth and legal
   // pages stay open, and so do Settings and Manage My Data: someone who does not accept can still export or
   // delete the account there
-  const bypassRoutes = ['/login', '/register', '/terms', '/terms-and-conditions', '/privacy', '/settings', '/dpdp'];
+  const bypassRoutes = ['/login', '/register', '/reset-password', '/terms', '/terms-and-conditions', '/privacy', '/settings', '/dpdp'];
   const hasCurrentConsent = agreedToTerms && termsVersion === CURRENT_TERMS_VERSION;
   const open = Boolean(currentUser) && !consentPending && !hasCurrentConsent && !bypassRoutes.includes(location.pathname);
 

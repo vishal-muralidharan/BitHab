@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { getDoc, onSnapshot } from 'firebase/firestore';
+import { getDoc, onSnapshot } from '../../src/api/documents';
 import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest';
 import App from '../../src/App';
 import { CURRENT_TERMS_VERSION } from '../../src/config/legal';

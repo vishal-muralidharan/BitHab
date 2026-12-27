@@ -4,7 +4,7 @@ import DeepFocus from '../../src/pages/DeepFocus';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { FocusProvider } from '../../src/context/FocusContext';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { addDoc, setDoc, getDoc, onSnapshot } from 'firebase/firestore';
+import { addDoc, setDoc, getDoc, onSnapshot } from '../../src/api/documents';
 
 describe('DeepFocus Page', () => {
   beforeEach(() => {
@@ -82,7 +82,7 @@ describe('DeepFocus Page', () => {
 
   it('shows the stored target, and says so when saving a new one fails', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const { getDoc } = await import('firebase/firestore');
+    const { getDoc } = await import('../../src/api/documents');
     getDoc
       .mockResolvedValueOnce({ exists: () => false, data: () => ({ agreed_to_terms: true }) })
       .mockResolvedValueOnce({ exists: () => true, data: () => ({ focusData: { targetDuration: 40 } }) });
@@ -159,7 +159,7 @@ describe('DeepFocus Page', () => {
   });
 
   it('renders subjects and incomplete tasks when focusData exists', async () => {
-    const { getDoc } = await import('firebase/firestore');
+    const { getDoc } = await import('../../src/api/documents');
     getDoc
       .mockResolvedValueOnce({ exists: () => false, data: () => ({ agreed_to_terms: true }) })
       .mockResolvedValueOnce({

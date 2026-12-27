@@ -161,7 +161,7 @@ describe('Lists Page', () => {
   });
 
   it('supports editing title and items inside popup, separated completed items, Escape close, and error alert', async () => {
-    const firestore = await import('firebase/firestore');
+    const firestore = await import('../../src/api/documents');
 
     render(
       <MemoryRouter initialEntries={['/lists']}>

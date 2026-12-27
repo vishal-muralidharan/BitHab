@@ -2,7 +2,7 @@ import { render, renderHook, screen, act } from '@testing-library/react';
 import { ThemeProvider, useTheme } from '../../src/context/ThemeContext';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import * as firebaseAuth from 'firebase/auth';
+import * as firebaseAuth from '../../src/api/auth';
 
 function ThemeConsumer() {
   const { currentTheme, isDarkMode, toggleDarkMode, setTheme, themes } = useTheme();

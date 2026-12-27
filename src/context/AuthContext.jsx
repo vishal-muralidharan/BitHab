@@ -1,10 +1,11 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef, Fragment, useMemo } from 'react';
-import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, GoogleAuthProvider, signInWithPopup, sendPasswordResetEmail } from 'firebase/auth';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { auth, db } from '../config/firebase';
+import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, signInWithGoogle as openGoogle, sendPasswordResetEmail } from '../api/auth';
+import { doc, getDoc, setDoc, serverTimestamp } from '../api/documents';
+import { auth, db } from '../config/supabase';
 import { CURRENT_TERMS_VERSION } from '../config/legal';
 import { logError } from '../utils/reportError';
 import { clearReminderAlerts } from '../utils/reminderAlerts';
+import { clearPendingConsent, keepPendingConsent, takePendingConsent } from '../utils/pendingConsent';
 
 const AuthContext = createContext();
 
@@ -33,7 +34,7 @@ export function AuthProvider({ children }) {
   // Records the consent ticked on the sign-up form. The user comes from the sign-in result, because
   // currentUser here is still the signed-out one of the render that started the sign-in.
   async function recordSignupConsent(user, options) {
-    if (!options.agreedToTerms || !user) return;
+    if (!options?.agreedToTerms || !user) return;
     const version = options.termsVersion || CURRENT_TERMS_VERSION;
     try {
       await setDoc(doc(db, 'users', user.uid), {
@@ -63,12 +64,17 @@ export function AuthProvider({ children }) {
     return sendPasswordResetEmail(auth, email);
   }
 
-  // options are the same consent options as signup's; without them nothing is recorded
+  // options are the same consent options as signup's; without them nothing is recorded.
+  // Google opens in place of this page, so the consent waits in the tab until the person is back and signed in
   async function signInWithGoogle(options = {}) {
-    const provider = new GoogleAuthProvider();
-    const cred = await signInWithPopup(auth, provider);
-    await recordSignupConsent(cred?.user, options);
-    return cred;
+    if (options.agreedToTerms) keepPendingConsent(options);
+    else clearPendingConsent();
+    try {
+      await openGoogle(auth, { returnTo: '/login' });
+    } catch (err) {
+      clearPendingConsent();
+      throw err;
+    }
   }
 
   const acceptTerms = useCallback(async (version = CURRENT_TERMS_VERSION) => {
@@ -103,9 +109,12 @@ export function AuthProvider({ children }) {
       setLoading(false);
 
       if (user) {
-        // Every user hydrates consent from Firestore
+        // Every user hydrates consent from the user document
         const userRef = doc(db, 'users', user.uid);
-        getDoc(userRef)
+        // Back from Google: the consent that was ticked before is stored first
+        const pendingConsent = takePendingConsent();
+        const stored = pendingConsent ? recordSignupConsent(user, pendingConsent).then(() => getDoc(userRef)) : getDoc(userRef);
+        stored
           .then((snapshot) => {
             if (!isMounted || currentUidRef.current !== user.uid) return;
             setConsentPending(false);
@@ -130,6 +139,7 @@ export function AuthProvider({ children }) {
       } else {
         // Here and not in useOnSignOut, which also runs while the page is still finding out who is signed in
         clearReminderAlerts();
+        clearPendingConsent();
         if (isMounted) {
           setAgreedToTerms(false);
           setTermsVersion(null);

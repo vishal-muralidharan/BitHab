@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { render, screen, act, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { getDoc, getDocs, setDoc, deleteDoc, onSnapshot } from 'firebase/firestore';
+import { getDoc, getDocs, setDoc, deleteDoc, onSnapshot } from '../../src/api/documents';
 
 // The user comes from a mock, so a test can sign out by changing it and rendering again.
 const auth = vi.hoisted(() => ({ user: null }));

@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { updateProfile } from 'firebase/auth';
+import { updateProfile } from '../../api/auth';
+import { auth } from '../../config/supabase';
 import Modal from '../common/Modal';
 import { friendlyAuthError } from '../../utils/authErrors';
 import { logError } from '../../utils/reportError';
 
 const MAX_NAME_LENGTH = 50;
 
-/** onSaved gets the new name, because Firebase changes the user object in place and React does not see that. */
+/** onSaved gets the new name, because the user object is changed in place and React does not see that. */
 export default function ChangeNameModal({ user, onSaved, onClose }) {
   const [name, setName] = useState(user.displayName || '');
   const [error, setError] = useState('');
@@ -27,7 +28,7 @@ export default function ChangeNameModal({ user, onSaved, onClose }) {
     setError('');
     setIsSaving(true);
     try {
-      await updateProfile(user, { displayName: next });
+      await updateProfile(auth, { displayName: next });
       onSaved(next);
     } catch (err) {
       logError('Could not change the display name:', err);

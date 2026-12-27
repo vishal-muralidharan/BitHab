@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, act } from '../utils/test-utils';
 import SettingsPage from '../../src/pages/Settings';
 import { setErrorReporter } from '../../src/utils/reportError';
-import * as firebaseAuth from 'firebase/auth';
+import * as authApi from '../../src/api/auth';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 vi.mock('../../src/api/user', () => ({ deleteUserAccount: vi.fn(), exportUserData: vi.fn() }));
@@ -12,7 +12,7 @@ let logged;
 let reported;
 
 async function open(currentUser = user('password')) {
-  firebaseAuth.onAuthStateChanged.mockImplementationOnce((_auth, next) => { next(currentUser); return () => {}; });
+  authApi.onAuthStateChanged.mockImplementationOnce((_auth, next) => { next(currentUser); return () => {}; });
   render(<SettingsPage />, { route: '/settings' });
   await act(async () => {});
 }
@@ -33,13 +33,12 @@ describe('managing the account', () => {
     logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     reported = vi.fn();
     setErrorReporter(reported);
-    reauthenticate = vi.spyOn(firebaseAuth, 'reauthenticateWithCredential').mockResolvedValue({});
-    vi.spyOn(firebaseAuth.EmailAuthProvider, 'credential').mockImplementation((email, password) => ({ email, password }));
+    reauthenticate = vi.spyOn(authApi, 'reauthenticateWithPassword').mockResolvedValue();
   });
   afterEach(() => {
     setErrorReporter(null);
-    firebaseAuth.updatePassword.mockReset().mockResolvedValue();
-    firebaseAuth.updateProfile.mockReset().mockResolvedValue();
+    authApi.updatePassword.mockReset().mockResolvedValue();
+    authApi.updateProfile.mockReset().mockResolvedValue();
     vi.restoreAllMocks();
   });
 
@@ -50,7 +49,7 @@ describe('managing the account', () => {
     expect(screen.getByLabelText('Display name')).toHaveFocus();
     fill('Display name', '  New   Name ');
     await submit();
-    expect(firebaseAuth.updateProfile).toHaveBeenCalledWith(expect.objectContaining({ uid: 'u1' }), { displayName: 'New Name' });
+    expect(authApi.updateProfile).toHaveBeenCalledWith(expect.anything(), { displayName: 'New Name' });
     expect(shownName()).toBe('New Name');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('Name changed.');
@@ -65,15 +64,15 @@ describe('managing the account', () => {
     fill('Display name', 'x'.repeat(51));
     await submit();
     expect(screen.getByRole('alert')).toHaveTextContent('Use at most 50 characters.');
-    expect(firebaseAuth.updateProfile).not.toHaveBeenCalled();
+    expect(authApi.updateProfile).not.toHaveBeenCalled();
     fill('Display name', '😀'.repeat(50));
     await submit();
-    expect(firebaseAuth.updateProfile).toHaveBeenCalledTimes(1);
+    expect(authApi.updateProfile).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the name and the text when it cannot be saved', async () => {
     await open();
-    firebaseAuth.updateProfile.mockRejectedValue({ code: 'auth/network-request-failed' });
+    authApi.updateProfile.mockRejectedValue({ code: 'auth/network-request-failed' });
     await press('Change name');
     fill('Display name', 'New Name');
     await submit();
@@ -88,9 +87,9 @@ describe('managing the account', () => {
     expect(screen.getByLabelText('Current password')).toHaveFocus();
     passwordForm('old-secret', 'new-secret', 'new-secret');
     await submit();
-    expect(reauthenticate).toHaveBeenCalledWith(expect.anything(), { email: 'test@bithab.local', password: 'old-secret' });
-    expect(firebaseAuth.updatePassword).toHaveBeenCalledWith(expect.objectContaining({ uid: 'u1' }), 'new-secret');
-    expect(reauthenticate.mock.invocationCallOrder[0]).toBeLessThan(firebaseAuth.updatePassword.mock.invocationCallOrder[0]);
+    expect(reauthenticate).toHaveBeenCalledWith(expect.anything(), 'old-secret');
+    expect(authApi.updatePassword).toHaveBeenCalledWith(expect.anything(), 'new-secret');
+    expect(reauthenticate.mock.invocationCallOrder[0]).toBeLessThan(authApi.updatePassword.mock.invocationCallOrder[0]);
     expect(screen.getByRole('alert')).toHaveTextContent('Password changed.');
     await press('Change password');
     expect(values()).toEqual(['', '', '']);
@@ -114,12 +113,12 @@ describe('managing the account', () => {
     ['auth/wrong-password', 'The current password is not correct.'],
     ['auth/too-many-requests', 'Too many attempts. Please wait a moment and try again.'],
     ['auth/weak-password', 'That password is too weak. Use at least 6 characters.'],
-    ['auth/password-does-not-meet-requirements', 'That password is too weak. Use a longer one'],
+    ['auth/same-password', 'The new password is the same as the current one.'],
     ['auth/internal-error', 'Could not change the password. Please try again.']
   ])('explains %s, clears the fields, and logs no password', async (code, message) => {
     await open();
     const error = Object.assign(new Error(`failed for old-secret and new-secret`), { code });
-    if (/weak|requirements/.test(code)) firebaseAuth.updatePassword.mockRejectedValue(error);
+    if (/weak|same/.test(code)) authApi.updatePassword.mockRejectedValue(error);
     else reauthenticate.mockRejectedValue(error);
     await press('Change password');
     passwordForm('old-secret', 'new-secret', 'new-secret');

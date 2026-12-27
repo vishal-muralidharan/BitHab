@@ -5,7 +5,7 @@ import Focus from '../../src/pages/Focus';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { FocusProvider } from '../../src/context/FocusContext';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { getDoc, setDoc } from 'firebase/firestore';
+import { getDoc, setDoc } from '../../src/api/documents';
 
 describe('Focus Page', () => {
   beforeEach(() => {

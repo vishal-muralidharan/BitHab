@@ -5,7 +5,7 @@ import { ActivityProvider } from '../../src/context/ActivityContext';
 import { ScheduleProvider, formatLocalDateStr } from '../../src/context/ScheduleContext';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import * as firestore from 'firebase/firestore';
+import * as firestore from '../../src/api/documents';
 import { addDays } from '../../src/utils/date';
 
 function renderSchedulePage(state) {

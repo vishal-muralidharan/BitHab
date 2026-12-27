@@ -4,7 +4,7 @@ import Header from '../../src/components/layout/Header';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { ThemeProvider } from '../../src/context/ThemeContext';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import * as auth from 'firebase/auth';
+import * as auth from '../../src/api/auth';
 
 describe('Header', () => {
   beforeEach(() => {

@@ -1,5 +1,5 @@
-import { doc, runTransaction } from 'firebase/firestore';
-import { db } from '../config/firebase';
+import { doc, runTransaction } from './documents';
+import { db } from '../config/supabase';
 import { assertWithinLimit } from '../utils/docSize';
 import { sanitizeDateMap, sanitizePatternsMap, extendOngoingPattern } from '../utils/schedule';
 

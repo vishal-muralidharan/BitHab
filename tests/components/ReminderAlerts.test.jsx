@@ -1,8 +1,8 @@
 import { render, screen, act, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import * as firestore from 'firebase/firestore';
-import * as firebaseAuth from 'firebase/auth';
+import * as firestore from '../../src/api/documents';
+import * as firebaseAuth from '../../src/api/auth';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { ReminderProvider } from '../../src/context/ReminderContext';
 import ReminderAlerts from '../../src/components/schedule/ReminderAlerts';

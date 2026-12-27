@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { render, act } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { getDoc, onSnapshot } from 'firebase/firestore';
+import { getDoc, onSnapshot } from '../../src/api/documents';
 import { AuthProvider, useAuth } from '../../src/context/AuthContext';
 import { ActivityProvider, useActivities } from '../../src/context/ActivityContext';
 import { GoalProvider, useGoals } from '../../src/context/GoalContext';

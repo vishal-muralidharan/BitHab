@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { doc, getDoc, setDoc, onSnapshot, collection, getDocs } from 'firebase/firestore';
-import { db } from '../config/firebase';
+import { doc, getDoc, setDoc, onSnapshot, collection, getDocs } from '../api/documents';
+import { db } from '../config/supabase';
 import { useAuth } from './AuthContext';
 import { useOnSignOut } from '../hooks/useOnSignOut';
 import { useReadStatus } from '../hooks/useReadStatus';

@@ -4,7 +4,7 @@ import Notes from '../../src/pages/Notes';
 import { NoteProvider } from '../../src/context/NoteContext';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import * as firestore from 'firebase/firestore';
+import * as firestore from '../../src/api/documents';
 
 describe('Notes Page', () => {
   beforeEach(() => {

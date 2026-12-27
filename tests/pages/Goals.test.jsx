@@ -5,7 +5,7 @@ import Goals from '../../src/pages/Goals';
 import { GoalProvider } from '../../src/context/GoalContext';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { setDoc } from 'firebase/firestore';
+import { setDoc } from '../../src/api/documents';
 
 describe('Goals Page', () => {
   beforeEach(() => {

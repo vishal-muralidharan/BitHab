@@ -4,7 +4,7 @@ import Reminders from '../../src/pages/Reminders';
 import { ReminderProvider } from '../../src/context/ReminderContext';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { getDoc, onSnapshot, setDoc } from 'firebase/firestore';
+import { getDoc, onSnapshot, setDoc } from '../../src/api/documents';
 
 describe('Reminders Page', () => {
   beforeEach(() => {

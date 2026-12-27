@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import { render, act } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import * as firebaseAuth from 'firebase/auth';
-import { getDoc, setDoc, addDoc, onSnapshot } from 'firebase/firestore';
+import * as firebaseAuth from '../../src/api/auth';
+import { getDoc, setDoc, addDoc, onSnapshot } from '../../src/api/documents';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { FocusProvider, useFocus } from '../../src/context/FocusContext';
 

@@ -5,7 +5,7 @@ import { AuthProvider } from '../../src/context/AuthContext';
 import { GoalProvider } from '../../src/context/GoalContext';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { formatLocalDateStr } from '../../src/utils/date';
-import * as firestore from 'firebase/firestore';
+import * as firestore from '../../src/api/documents';
 
 describe('Analytics Page', () => {
   beforeEach(() => {

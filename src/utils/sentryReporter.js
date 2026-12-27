@@ -13,7 +13,7 @@ const EXPECTED_CODES = new Set([
   'auth/invalid-credential',
 ]);
 
-/** Firebase messages can hold a document path with the uid, and JSON parse messages quote the text they read. */
+/** Database messages can hold a document path with the uid, and JSON parse messages quote the text they read. */
 export function scrubText(text) {
   return String(text)
     .replace(/\busers\/[^\s)"',]+/g, 'users/[removed]')

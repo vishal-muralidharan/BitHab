@@ -1,8 +1,8 @@
 import { render, screen, act } from '@testing-library/react';
 import { AuthProvider, useAuth } from '../../src/context/AuthContext';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import * as auth from 'firebase/auth';
-import * as firestore from 'firebase/firestore';
+import * as auth from '../../src/api/auth';
+import * as firestore from '../../src/api/documents';
 
 function AuthConsumer() {
   const { currentUser, agreedToTerms, login, signup, logout, signInWithGoogle } = useAuth();
@@ -64,7 +64,7 @@ describe('AuthContext', () => {
     await act(async () => {
       screen.getByText('Google').click();
     });
-    expect(auth.signInWithPopup).toHaveBeenCalled();
+    expect(auth.signInWithGoogle).toHaveBeenCalled();
   });
 
   it('renders logged-out state when onAuthStateChanged yields null', async () => {
@@ -96,7 +96,7 @@ describe('AuthContext', () => {
   });
 
   it('does not grant consent to the test address when the profile has none', async () => {
-    // Regression for the removed test@bithab.local bypass: consent comes only from Firestore.
+    // Regression for the removed test@bithab.local bypass: consent comes only from the user document.
     vi.spyOn(firestore, 'getDoc').mockResolvedValueOnce({ exists: () => true, data: () => ({}) });
 
     await act(async () => {
@@ -125,7 +125,7 @@ describe('AuthContext', () => {
     expect(screen.getByTestId('consent')).toHaveTextContent('false');
   });
 
-  it('shows a loading message until Firebase says who is signed in, and only then the children', async () => {
+  it('shows a loading message until it is known who is signed in, and only then the children', async () => {
     let report;
     vi.mocked(auth.onAuthStateChanged).mockImplementationOnce((_, callback) => {
       report = callback;

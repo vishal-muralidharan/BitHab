@@ -1,65 +1,60 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const auth = vi.hoisted(() => ({ listener: null }));
-vi.mock('firebase/app', () => ({ initializeApp: vi.fn(() => ({})) }));
-vi.mock('firebase/auth', () => ({
-  browserSessionPersistence: 'session',
-  initializeAuth: vi.fn(() => ({})),
-  onIdTokenChanged: vi.fn((_, next) => {
-    auth.listener = next;
-    return vi.fn();
+const supabase = vi.hoisted(() => ({ listener: null, unsubscribe: vi.fn(), client: null }));
+vi.mock('@supabase/supabase-js', () => ({
+  createClient: vi.fn(() => {
+    supabase.client = {
+      auth: {
+        onAuthStateChange: vi.fn((next) => {
+          supabase.listener = next;
+          return { data: { subscription: { unsubscribe: supabase.unsubscribe } } };
+        }),
+      },
+    };
+    return supabase.client;
   }),
-  signInWithEmailAndPassword: vi.fn(),
-  signOut: vi.fn(),
-  connectAuthEmulator: vi.fn(),
 }));
-vi.mock('firebase/firestore', () => ({
-  connectFirestoreEmulator: vi.fn(),
-  doc: vi.fn((_, ...path) => path.join('/')),
-  getFirestore: vi.fn(() => ({})),
-  onSnapshot: vi.fn(),
-  runTransaction: vi.fn(),
-}));
+vi.mock('../../src/config/supabase', () => ({ supabaseConfig: { url: 'https://p.example.test', key: 'public' } }));
 
-vi.mock('../../src/config/firebase', () => ({ firebaseConfig: { projectId: 'p' } }));
-
-import { initializeApp } from 'firebase/app';
-import { initializeAuth } from 'firebase/auth';
-import { onSnapshot, runTransaction } from 'firebase/firestore';
+import { createClient } from '@supabase/supabase-js';
+import { onSnapshot, runTransaction } from '../../src/api/documents';
+import { signInWithEmailAndPassword } from '../../src/api/auth';
 import { createAdminClient } from '../../src/admin/adminClient';
 import { DEFAULT_FEATURE_FLAGS } from '../../src/utils/featureFlags';
 
-const user = (claims) => ({ email: 'a@example.com', getIdTokenResult: async () => ({ claims }) });
+const session = (app_metadata, user_metadata) => ({ user: { id: 'u', email: 'a@example.com', app_metadata, user_metadata } });
 let client;
 beforeEach(() => {
-  client = createAdminClient({});
+  vi.clearAllMocks();
+  client = createAdminClient();
 });
 
 describe('admin client', () => {
-  it('has its own Firebase app and a session that ends with the tab', () => {
-    expect(initializeApp).toHaveBeenCalledWith(expect.anything(), 'admin');
-    expect(initializeAuth).toHaveBeenCalledWith(expect.anything(), { persistence: 'session' });
+  it('has its own session, which ends with the tab', () => {
+    expect(createClient).toHaveBeenCalledWith('https://p.example.test', 'public', {
+      auth: { storageKey: 'bithab-admin-auth', storage: window.sessionStorage, detectSessionInUrl: false },
+    });
   });
 
   it.each([
-    ['admin', { admin: true }],
-    ['denied', {}],
-    ['denied', { admin: 'true' }],
-  ])('gives the session %s for the claims %o', async (status, claims) => {
+    ['admin', { admin: true }, {}],
+    ['denied', {}, {}],
+    ['denied', { admin: 'true' }, {}],
+    ['denied', {}, { admin: true }],
+  ])('gives the session %s for %o and the own data %o', (status, app, own) => {
     const next = vi.fn();
     client.onSession(next);
-    await auth.listener(user(claims));
+    supabase.listener('SIGNED_IN', session(app, own));
     expect(next).toHaveBeenLastCalledWith({ status, email: 'a@example.com' });
+    supabase.listener('SIGNED_OUT', null);
+    expect(next).toHaveBeenLastCalledWith({ status: 'signedOut' });
   });
 
-  it('stays signed out when the sign out comes before the claim is read', async () => {
-    const next = vi.fn();
-    client.onSession(next);
-    const pending = auth.listener(user({ admin: true }));
-    await auth.listener(null);
-    await pending;
-    expect(next).toHaveBeenCalledTimes(1);
-    expect(next).toHaveBeenCalledWith({ status: 'signedOut' });
+  it('signs in with its own client, and stops listening', async () => {
+    await client.signIn('a@example.com', 'pw');
+    expect(signInWithEmailAndPassword).toHaveBeenCalledWith(expect.objectContaining({ client: supabase.client }), 'a@example.com', 'pw');
+    client.onSession(vi.fn())();
+    expect(supabase.unsubscribe).toHaveBeenCalled();
   });
 
   it('reads the saved flags on top of the defaults', () => {
@@ -73,7 +68,7 @@ describe('admin client', () => {
     const set = vi.fn();
     vi.mocked(runTransaction).mockImplementation(async (_, run) => run({ set }));
     await client.saveFlags({ lists: false });
-    expect(set).toHaveBeenCalledWith('system_config/feature_flags', { lists: false }, { merge: true });
+    expect(set).toHaveBeenCalledWith(expect.objectContaining({ path: 'system_config/feature_flags' }), { lists: false }, { merge: true });
   });
 
   it('refuses a flag that is not listed, and passes on a failed write', async () => {

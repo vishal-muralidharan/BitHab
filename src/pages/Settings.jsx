@@ -3,13 +3,26 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useFeatureFlags } from '../context/FeatureFlagContext';
 import { useTheme, THEME_STORAGE_KEY } from '../context/ThemeContext';
-import { GoogleAuthProvider, EmailAuthProvider, reauthenticateWithPopup, reauthenticateWithCredential } from 'firebase/auth';
+import { reauthenticateWithPassword, signInWithGoogle } from '../api/auth';
+import { auth } from '../config/supabase';
 import { deleteUserAccount } from '../api/user';
 import { clearReminderAlerts } from '../utils/reminderAlerts';
 import ConfirmModal from '../components/common/ConfirmModal';
 import ChangeNameModal from '../components/settings/ChangeNameModal';
 import ChangePasswordModal from '../components/settings/ChangePasswordModal';
 import { logError } from '../utils/reportError';
+import { friendlyAuthError } from '../utils/authErrors';
+
+// Set while the person signs in with Google again to delete the account: the uid of that account
+const DELETE_AFTER_SIGN_IN_KEY = 'bithab-delete-after-sign-in';
+
+function readDeletingUid() {
+  try {
+    return window.sessionStorage.getItem(DELETE_AFTER_SIGN_IN_KEY);
+  } catch {
+    return null;
+  }
+}
 
 export default function SettingsPage() {
   const { isEnabled } = useFeatureFlags();
@@ -20,15 +33,23 @@ export default function SettingsPage() {
   const navigate = useNavigate();
 
   const [isSignOutModalOpen, setSignOutModalOpen] = useState(false);
-  const [isDeleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deletingUid] = useState(readDeletingUid);
+  // Back from Google: the dialog opens again, and DELETE has to be typed again
+  const [isDeleteModalOpen, setDeleteModalOpen] = useState(Boolean(deletingUid) && deletingUid === currentUser?.uid);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
   const [isReauthModalOpen, setReauthModalOpen] = useState(false);
   const [reauthPassword, setReauthPassword] = useState('');
   const [reauthError, setReauthError] = useState('');
-  const [toast, setToast] = useState(null);
+  const [toast, setToast] = useState(deletingUid && deletingUid !== currentUser?.uid
+    ? { message: 'You signed in with another account, so nothing was deleted.', type: 'error' }
+    : null);
   const [accountDialog, setAccountDialog] = useState(null); // 'name' | 'password'
   const [savedName, setSavedName] = useState('');
+
+  useEffect(() => {
+    if (deletingUid) window.sessionStorage.removeItem(DELETE_AFTER_SIGN_IN_KEY);
+  }, [deletingUid]);
 
   // Auto-dismiss transient toast alerts
   useEffect(() => {
@@ -93,9 +114,15 @@ export default function SettingsPage() {
         if (err?.code !== 'reauth-required') throw err;
 
         if (providerId === 'google.com') {
-          // Sign in with Google again, then retry once
-          await reauthenticateWithPopup(currentUser, new GoogleAuthProvider());
-          await deleteUserAccount();
+          // Google opens in place of this page and comes back to it
+          window.sessionStorage.setItem(DELETE_AFTER_SIGN_IN_KEY, currentUser.uid);
+          try {
+            await signInWithGoogle(auth, { returnTo: '/settings', email: currentUser.email });
+          } catch (googleError) {
+            window.sessionStorage.removeItem(DELETE_AFTER_SIGN_IN_KEY);
+            throw new Error(friendlyAuthError(googleError?.code), { cause: googleError });
+          }
+          return;
         } else {
           // Email accounts confirm the password in a second dialog
           setReauthPassword('');
@@ -123,8 +150,7 @@ export default function SettingsPage() {
     try {
       setIsDeleting(true);
       setReauthError('');
-      const credential = EmailAuthProvider.credential(currentUser.email, reauthPassword);
-      await reauthenticateWithCredential(currentUser, credential);
+      await reauthenticateWithPassword(auth, reauthPassword);
       // Retry once with the fresh sign-in
       await deleteUserAccount();
       await finishDeletion();

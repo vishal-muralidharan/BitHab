@@ -1,6 +1,6 @@
 import { render, screen, act, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
-import { getDoc, onSnapshot, setDoc } from 'firebase/firestore';
+import { getDoc, onSnapshot, setDoc } from '../../src/api/documents';
 import Dashboard from '../../src/pages/Dashboard';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { ActivityProvider } from '../../src/context/ActivityContext';

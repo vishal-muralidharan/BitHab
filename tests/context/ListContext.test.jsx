@@ -3,7 +3,7 @@ import { render, screen, act } from '@testing-library/react';
 import { ListProvider, useLists } from '../../src/context/ListContext';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import * as firestore from 'firebase/firestore';
+import * as firestore from '../../src/api/documents';
 
 function ListConsumer() {
   const { 

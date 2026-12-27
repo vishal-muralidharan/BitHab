@@ -31,6 +31,7 @@ const Themes = lazy(() => import('./pages/Themes'));
 const Lists = lazy(() => import('./pages/Lists'));
 const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 const Analytics = lazy(() => import('./pages/Analytics'));
 const DeepFocus = lazy(() => import('./pages/DeepFocus'));
 const ScheduleActivities = lazy(() => import('./pages/ScheduleActivities'));
@@ -90,6 +91,8 @@ function App() {
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Feature flag="signup" fallback={<Navigate to="/login" replace />}><Register /></Feature>} />
               
+              <Route path="/reset-password" element={<ResetPassword />} />
+
               {/* Public Legal routes with PublicLegalLayout */}
               <Route path="/privacy" element={<PublicLegalLayout><PrivacyPage /></PublicLegalLayout>} />
               <Route path="/terms" element={<PublicLegalLayout><TermsPage /></PublicLegalLayout>} />

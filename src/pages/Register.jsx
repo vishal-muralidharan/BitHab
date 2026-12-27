@@ -53,7 +53,6 @@ export default function Register() {
       setError('');
       setLoading(true);
       await signInWithGoogle({ agreedToTerms: agreeTerms, termsVersion: CURRENT_TERMS_VERSION });
-      navigate('/');
     } catch (err) {
       setError(friendlyAuthError(err?.code));
     }

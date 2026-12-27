@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import * as firestore from 'firebase/firestore';
+import * as firestore from '../../src/api/documents';
 import { exportUserData, deleteUserAccount } from '../../src/api/user';
-import { auth } from '../../src/config/firebase';
+import { auth, db } from '../../src/config/supabase';
 
 // Every root-document field listed in docs/data-inventory.md section 2.
 const rootDoc = {
@@ -144,15 +144,14 @@ describe('exportUserData', () => {
 
 describe('deleteUserAccount', () => {
   const original = auth.currentUser;
-  let getIdToken;
 
   beforeEach(() => {
-    getIdToken = vi.fn(() => Promise.resolve('fresh-token'));
-    auth.currentUser = { ...original, getIdToken };
+    db.auth = { getSession: vi.fn(async () => ({ data: { session: { access_token: 'fresh-token' } }, error: null })) };
   });
 
   afterEach(() => {
     auth.currentUser = original;
+    delete db.auth;
     vi.unstubAllGlobals();
   });
 
@@ -166,15 +165,14 @@ describe('deleteUserAccount', () => {
     return fetchMock;
   };
 
-  it('posts to the delete function with a freshly issued Bearer token', async () => {
+  it('posts to the delete function with the token of the session', async () => {
     const fetchMock = respond(200, { success: true });
 
     await expect(deleteUserAccount()).resolves.toEqual({ success: true });
 
-    expect(getIdToken).toHaveBeenCalledWith(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, options] = fetchMock.mock.calls[0];
-    expect(url).toBe('/.netlify/functions/delete-account');
+    expect(url).toBe('/api/delete-account');
     expect(options.method).toBe('POST');
     expect(options.headers.Authorization).toBe('Bearer fresh-token');
   });
@@ -195,6 +193,14 @@ describe('deleteUserAccount', () => {
     respond(502);
 
     await expect(deleteUserAccount()).rejects.toThrow('Server error (502)');
+  });
+
+  it('refuses when the session is over and sends nothing', async () => {
+    const fetchMock = respond(200, { success: true });
+    db.auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+
+    await expect(deleteUserAccount()).rejects.toThrow('No authenticated user');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('refuses without a signed-in user and sends nothing', async () => {

@@ -110,7 +110,7 @@ export function notesOf(data) {
   return older.reduce(mergeNotes, extractNotes(data.notes));
 }
 
-// Never passes undefined to Firestore (Rule 5). A note keeps its own updatedAt.
+// Never passes undefined to the database (Rule 5). A note keeps its own updatedAt.
 export const toStored = (n) => ({
   id: n.id || createId('note_'),
   type: n.type || 'daily',

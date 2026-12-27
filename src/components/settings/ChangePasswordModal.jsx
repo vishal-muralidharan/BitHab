@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
+import { reauthenticateWithPassword, updatePassword } from '../../api/auth';
+import { auth } from '../../config/supabase';
 import Modal from '../common/Modal';
 import { friendlyAuthError } from '../../utils/authErrors';
 import { logError } from '../../utils/reportError';
@@ -12,7 +13,7 @@ const FIELDS = [
 ];
 const WRONG_PASSWORD = ['auth/wrong-password', 'auth/invalid-credential'];
 // What a person can put right themselves, so not worth a report
-const EXPECTED = [...WRONG_PASSWORD, 'auth/weak-password', 'auth/password-does-not-meet-requirements', 'auth/too-many-requests'];
+const EXPECTED = [...WRONG_PASSWORD, 'auth/weak-password', 'auth/same-password', 'auth/too-many-requests'];
 
 function problemWith({ current, next, confirm }) {
   if (!current || !next || !confirm) return 'Fill in all three fields.';
@@ -37,8 +38,8 @@ export default function ChangePasswordModal({ user, onSaved, onClose }) {
     // Not kept in the form from here on, whether this works or not
     setPasswords(EMPTY);
     try {
-      await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, passwords.current));
-      await updatePassword(user, passwords.next);
+      await reauthenticateWithPassword(auth, passwords.current);
+      await updatePassword(auth, passwords.next);
       onSaved();
     } catch (err) {
       const code = err?.code;

@@ -37,7 +37,7 @@ export default function TermsPage() {
             <li>Abuse, disrupt, probe, or compromise the integrity, security, or availability of BitHab's infrastructure, databases, or client applications.</li>
             <li>Use automated scripts, bots, spiders, or scrapers to extract data from BitHab without prior written permission.</li>
             <li>Reverse engineer, decompile, disassemble, or derive source code from any portion of the service, except where permitted by applicable mandatory law.</li>
-            <li>Circumvent or attempt to bypass authentication mechanisms, authorization checks, or Firestore security rules.</li>
+            <li>Circumvent or attempt to bypass authentication mechanisms, authorization checks, or database access rules.</li>
             <li>Store or transmit unlawful, infringing, fraudulent, defamatory, or harmful code or material.</li>
           </ul>
         </section>
@@ -65,7 +65,7 @@ export default function TermsPage() {
         <section className="legal-page-section">
           <h2>6. Data Backup and Export</h2>
           <p>
-            While BitHab employs industry-standard cloud database persistence (via Google Cloud Firestore), network outages, hardware failures, software updates, or user errors may occur.
+            While BitHab employs industry-standard cloud database persistence (via Supabase), network outages, hardware failures, software updates, or user errors may occur.
           </p>
           <p>
             You are strongly encouraged to maintain independent backups of your personal reflections and logs by using the "Download My Data" export feature located on the Manage My Data page (/dpdp). BitHab does not warrant uninterrupted data availability and is not liable for data loss or corruption resulting from unforeseen technical faults.

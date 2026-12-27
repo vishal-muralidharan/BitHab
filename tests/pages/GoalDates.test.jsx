@@ -3,7 +3,7 @@ import { render, screen, fireEvent, act, within } from '../utils/test-utils';
 import Goals from '../../src/pages/Goals';
 import GoalsCard from '../../src/components/dashboard/GoalsCard';
 import { addDays, formatLocalDateStr } from '../../src/utils/date';
-import { onSnapshot, setDoc } from 'firebase/firestore';
+import { onSnapshot, setDoc } from '../../src/api/documents';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const TODAY = formatLocalDateStr();

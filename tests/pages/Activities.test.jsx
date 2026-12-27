@@ -5,7 +5,7 @@ import Activities from '../../src/pages/Activities';
 import { ActivityProvider } from '../../src/context/ActivityContext';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { setDoc } from 'firebase/firestore';
+import { setDoc } from '../../src/api/documents';
 
 describe('Activities Page', () => {
   beforeEach(() => {

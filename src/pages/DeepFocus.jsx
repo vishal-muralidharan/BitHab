@@ -64,7 +64,7 @@ export default function DeepFocus() {
     [writeSession]
   );
 
-  // Record session to Firestore; a failed save is kept in state for a retry
+  // Record session to the database; a failed save is kept in state for a retry
   const recordSession = useCallback(async (durationMs) => {
     if (!currentUser || durationMs < 5000) return; // Ignore less than 5 seconds
     const endedAt = Date.now();

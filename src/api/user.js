@@ -1,11 +1,11 @@
-import { doc, getDoc, getDocs, collection, runTransaction } from 'firebase/firestore';
-import { auth, db } from '../config/firebase';
+import { doc, getDoc, getDocs, collection, runTransaction } from './documents';
+import { auth, db } from '../config/supabase';
 import { assertRoomFor, planRestore, RestoreError } from '../utils/restore';
 
 const DELETE_REQUEST_TIMEOUT_MS = 15000;
 
 /**
- * Delete current user account and all personal data via Netlify Serverless Function
+ * Delete current user account and all personal data via the delete-account function
  * @returns {Promise<{ success: boolean }>}
  */
 export async function deleteUserAccount() {
@@ -14,19 +14,22 @@ export async function deleteUserAccount() {
     throw new Error('No authenticated user found. Please sign in again.');
   }
 
-  // Request fresh ID token to ensure user was recently authenticated
-  const idToken = await currentUser.getIdToken(true);
+  // The function checks in this token when the user last signed in
+  const { data } = await db.auth.getSession();
+  if (!data.session) {
+    throw new Error('No authenticated user found. Please sign in again.');
+  }
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), DELETE_REQUEST_TIMEOUT_MS);
 
   let response;
   try {
-    response = await fetch('/.netlify/functions/delete-account', {
+    response = await fetch('/api/delete-account', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${idToken}`
+        'Authorization': `Bearer ${data.session.access_token}`
       },
       signal: controller.signal
     });
@@ -53,7 +56,7 @@ export async function deleteUserAccount() {
 }
 
 /**
- * Export all personal user data directly from Cloud Firestore client-side
+ * Export all personal user data directly from the database, client-side
  * @returns {Promise<object>} Complete user data export object
  */
 export async function exportUserData() {
@@ -192,14 +195,14 @@ async function storedSessionIds(uid) {
 
 /** What restoreUserData would add from this export file (see planRestore). Writes nothing. */
 export async function previewRestore(file) {
-  const uid = auth.currentUser?.uid;
+  const { uid, previousUid } = auth.currentUser || {};
   if (!uid) throw new Error('No authenticated user found. Please sign in again.');
 
   const [snap, sessionIds] = await Promise.all([getDoc(doc(db, 'users', uid)), storedSessionIds(uid)]);
   const root = assertReadyForRestore(snap);
   const plan = planRestore(file, root, sessionIds, uid);
   assertRoomFor(root, plan.fields);
-  return { ...plan, isOtherAccount: file.user_id !== uid };
+  return { ...plan, isOtherAccount: ![uid, previousUid].includes(file.user_id) };
 }
 
 /**

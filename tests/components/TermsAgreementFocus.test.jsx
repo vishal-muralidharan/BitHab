@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import * as firestore from 'firebase/firestore';
+import * as firestore from '../../src/api/documents';
 import TermsAgreementModal from '../../src/components/layout/TermsAgreementModal';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { CURRENT_TERMS_VERSION } from '../../src/config/legal';

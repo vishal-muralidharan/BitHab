@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useFeatureFlags } from '../context/FeatureFlagContext';
 import { useTheme } from '../context/ThemeContext';
 import { friendlyAuthError } from '../utils/authErrors';
+import { auth } from '../config/supabase';
 
 const RESET_NOTICE = 'If an account exists for that email, a password reset email was sent.';
 
@@ -11,7 +12,8 @@ export default function Login() {
   const { isEnabled } = useFeatureFlags();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  // Google comes back to this page, also when it did not work
+  const [error, setError] = useState(() => (auth.redirectError ? friendlyAuthError(auth.redirectError.code) : ''));
   const [resetNotice, setResetNotice] = useState('');
   const [loading, setLoading] = useState(false);
   const { currentUser, login, signInWithGoogle, resetPassword } = useAuth();
@@ -30,6 +32,9 @@ export default function Login() {
       navigate('/', { replace: true });
     }
   }, [currentUser, navigate]);
+
+  // Shown once
+  useEffect(() => { auth.redirectError = null; }, []);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -73,7 +78,6 @@ export default function Login() {
       setError('');
       setLoading(true);
       await signInWithGoogle();
-      navigate('/');
     } catch (err) {
       setError(friendlyAuthError(err?.code));
     }

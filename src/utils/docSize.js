@@ -1,6 +1,6 @@
-// Firestore caps one document at 1 MiB, and the root document users/{uid} holds activities, goals,
+// Every save sends and every change reads whole documents, so one must stay small. The root document users/{uid} holds activities, goals,
 // reminders, lists, schedules, logs, skipped marks, patterns, legacy notes and focus logs.
-// This guard measures the fields a single write sends and refuses one that is close to the cap,
+// This guard measures the fields a single write sends and refuses one that is too large,
 // so the user gets a clear message instead of a generic write failure.
 //
 // The user document is the only home of notes and logs. DB-001 and DB-002 in docs/audit/AUDIT_TASKS.md planned the

@@ -5,7 +5,7 @@ import Register from '../../src/pages/Register';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { ThemeProvider } from '../../src/context/ThemeContext';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import * as auth from 'firebase/auth';
+import * as auth from '../../src/api/auth';
 import { friendlyAuthError } from '../../src/utils/authErrors';
 
 describe('friendlyAuthError', () => {
@@ -16,7 +16,7 @@ describe('friendlyAuthError', () => {
     ['auth/email-already-in-use', 'An account with this email already exists. Try logging in instead.'],
     ['auth/weak-password', 'That password is too weak. Use at least 6 characters.'],
     ['auth/too-many-requests', 'Too many attempts. Please wait a moment and try again.'],
-    ['auth/popup-closed-by-user', 'The sign-in window was closed before it finished. Please try again.'],
+    ['auth/popup-closed-by-user', 'The Google sign-in was not finished. Please try again.'],
     ['auth/network-request-failed', 'Network error. Check your connection and try again.']
   ])('maps %s to a friendly message', (code, message) => {
     expect(friendlyAuthError(code)).toBe(message);
@@ -73,13 +73,13 @@ describe('Auth Pages (Login and Register)', () => {
       );
     });
 
-    it('shows a friendly alert, not the raw Firebase message, when login fails', async () => {
+    it('shows a friendly alert, not the raw message, when login fails', async () => {
       vi.spyOn(auth, 'onAuthStateChanged').mockImplementation((_auth, cb) => {
         cb(null);
         return vi.fn();
       });
       auth.signInWithEmailAndPassword.mockRejectedValueOnce(
-        Object.assign(new Error('Firebase: Error (auth/invalid-credential).'), { code: 'auth/invalid-credential' })
+        Object.assign(new Error('Invalid login credentials'), { code: 'auth/invalid-credential' })
       );
 
       render(
@@ -102,7 +102,7 @@ describe('Auth Pages (Login and Register)', () => {
 
       const alert = screen.getByRole('alert');
       expect(alert).toHaveTextContent('Incorrect email or password.');
-      expect(alert).not.toHaveTextContent('Firebase');
+      expect(alert).not.toHaveTextContent('Invalid login');
     });
 
     it('handles Google sign in on login page', async () => {
@@ -128,7 +128,7 @@ describe('Auth Pages (Login and Register)', () => {
         screen.getByText('Continue with Google').click();
       });
 
-      expect(auth.signInWithPopup).toHaveBeenCalled();
+      expect(auth.signInWithGoogle).toHaveBeenCalled();
     });
   });
 
@@ -176,7 +176,7 @@ describe('Auth Pages (Login and Register)', () => {
 
     it('shows the same confirmation when no account exists for the email', async () => {
       vi.spyOn(auth, 'sendPasswordResetEmail').mockRejectedValueOnce(
-        Object.assign(new Error('Firebase: Error (auth/user-not-found).'), { code: 'auth/user-not-found' })
+        Object.assign(new Error('not found'), { code: 'auth/user-not-found' })
       );
       renderLogin();
 
@@ -187,7 +187,7 @@ describe('Auth Pages (Login and Register)', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
-    it('asks for an email first and does not call Firebase when the field is empty', async () => {
+    it('asks for an email first and sends nothing when the field is empty', async () => {
       const send = vi.spyOn(auth, 'sendPasswordResetEmail').mockResolvedValue(undefined);
       send.mockClear();
       renderLogin();
@@ -286,7 +286,7 @@ describe('Auth Pages (Login and Register)', () => {
         return vi.fn();
       });
       auth.createUserWithEmailAndPassword.mockRejectedValueOnce(
-        Object.assign(new Error('Firebase: Error (auth/email-already-in-use).'), { code: 'auth/email-already-in-use' })
+        Object.assign(new Error('User already registered'), { code: 'auth/email-already-in-use' })
       );
 
       render(

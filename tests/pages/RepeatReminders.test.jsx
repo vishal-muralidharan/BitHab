@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { render, screen, act, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import * as firestore from 'firebase/firestore';
+import * as firestore from '../../src/api/documents';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { ReminderProvider, useReminders } from '../../src/context/ReminderContext';
 import RemindersCard from '../../src/components/dashboard/RemindersCard';

@@ -63,7 +63,7 @@ const idOf = (item) => {
   // The same item gets the same id every time, so a second restore finds it
   return `restored_${textId(JSON.stringify(item))}`;
 };
-// Milliseconds, a Firestore date or a date text
+// Milliseconds, a date object of an older export or a date text
 function timeOf(value) {
   if (Number.isFinite(value)) return value;
   if (Number.isFinite(value?.seconds)) return value.seconds * 1000;
@@ -160,7 +160,7 @@ function cleanSession(session, uid) {
   SESSION_TEXTS.forEach(name => {
     const value = session[name];
     if (typeof value === 'string' || value === null) data[name] = value;
-    // A Firestore date in the file
+    // A Firestore date, in a file from before the move to Supabase
     else if (Number.isFinite(value?.seconds)) data[name] = new Date(value.seconds * 1000).toISOString();
   });
   return { id: session.id, data };

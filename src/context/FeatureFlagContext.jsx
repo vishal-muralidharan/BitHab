@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { doc, onSnapshot } from 'firebase/firestore';
-import { db } from '../config/firebase';
+import { doc, onSnapshot } from '../api/documents';
+import { db } from '../config/supabase';
 import { DEFAULT_FEATURE_FLAGS, resolveFlags } from '../utils/featureFlags';
 import { logError } from '../utils/reportError';
 

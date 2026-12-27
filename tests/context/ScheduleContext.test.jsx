@@ -8,7 +8,7 @@ import {
 } from '../../src/context/ScheduleContext';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import * as firestore from 'firebase/firestore';
+import * as firestore from '../../src/api/documents';
 
 function ScheduleConsumer() {
   const { 

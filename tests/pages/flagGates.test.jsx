@@ -1,7 +1,7 @@
 // What people see when a feature flag is off. The flags come from the document, as in the real app.
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { onAuthStateChanged } from 'firebase/auth';
-import { getDoc, onSnapshot } from 'firebase/firestore';
+import { onAuthStateChanged } from '../../src/api/auth';
+import { getDoc, onSnapshot } from '../../src/api/documents';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../../src/App';
 import { CURRENT_TERMS_VERSION } from '../../src/config/legal';

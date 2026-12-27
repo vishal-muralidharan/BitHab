@@ -4,7 +4,7 @@ import { MemoryRouter, Routes, Route, Link } from 'react-router-dom';
 import BottomNav from '../../src/components/layout/BottomNav';
 import { AuthProvider } from '../../src/context/AuthContext';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import * as auth from 'firebase/auth';
+import * as auth from '../../src/api/auth';
 
 describe('BottomNav', () => {
   beforeEach(() => {

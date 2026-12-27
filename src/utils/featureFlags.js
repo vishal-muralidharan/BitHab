@@ -6,16 +6,16 @@
  *   2. Check it where the feature is shown: isEnabled('yourKey'), or <Feature flag="yourKey"> around it.
  * tests/utils/flagCoverage.test.js fails when a flag is listed but never checked, or checked but not listed.
  *
- * Defaults are used before Firestore answers, and when the document or a key is missing. A flag only hides a
+ * Defaults are used before the database answers, and when the document or a key is missing. A flag only hides a
  * feature. It never deletes data. Activities are the core of BitHab, and sign in, sign out, the legal pages, data
  * export and account deletion must always be reachable, so none of these has a flag.
  *
- * Firestore location: system_config/feature_flags
+ * Saved in: system_config/feature_flags
  */
 
 /**
  * @typedef {object} FeatureFlag
- * @property {string} key      the field name in Firestore. Never rename a key: its saved value would be lost.
+ * @property {string} key      the field name in the database. Never rename a key: its saved value would be lost.
  * @property {string} label    the name on the admin page
  * @property {string} group    the heading it is listed under
  * @property {string} description  what people lose when it is off

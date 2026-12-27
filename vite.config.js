@@ -1,9 +1,19 @@
 import react from '@vitejs/plugin-react'
 import { configDefaults, defineConfig } from 'vitest/config'
 
+// Without these the page would open empty, so a deployment stops here instead
+if (process.env.VERCEL) {
+  const missing = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY'].filter(name => !process.env[name])
+  if (missing.length > 0) throw new Error(`Set ${missing.join(' and ')} in the Vercel project settings`)
+}
+
+// The address in the link preview of index.html. Vercel gives the main domain of the project to every build
+const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:5173'
+const siteAddress = { name: 'site-address', transformIndexHtml: html => html.replaceAll('%SITE_URL%', siteUrl) }
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), siteAddress],
   // SENTRY_DSN is a public address, so the client may read it. No other SENTRY_ name is exposed.
   envPrefix: ['VITE_', 'SENTRY_DSN'],
   build: {
@@ -15,8 +25,7 @@ export default defineConfig({
         // between deploys. A module goes to the first group that matches it.
         codeSplitting: {
           groups: [
-            { name: 'firebase-firestore', test: /node_modules[\\/](@firebase[\\/]firestore|firebase[\\/]firestore)[\\/]/ },
-            { name: 'firebase', test: /node_modules[\\/](@firebase|firebase)[\\/]/ },
+            { name: 'supabase', test: /node_modules[\\/]@supabase[\\/]/ },
             { name: 'react', test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/ },
           ],
         },
@@ -27,8 +36,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./tests/setup.js'],
     globals: true,
-    // The rule tests need the Firestore emulator: `npm run test:rules`
-    exclude: [...configDefaults.exclude, '.agents/**', 'tests/rules/**'],
+    exclude: [...configDefaults.exclude, '.agents/**'],
     coverage: {
       provider: 'v8',
       include: ['src/**'],

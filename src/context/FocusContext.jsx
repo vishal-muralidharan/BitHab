@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { doc, getDoc, setDoc, onSnapshot, collection, addDoc } from 'firebase/firestore';
-import { db } from '../config/firebase';
+import { doc, getDoc, setDoc, onSnapshot, collection, addDoc } from '../api/documents';
+import { db } from '../config/supabase';
 import { useAuth } from './AuthContext';
 import { useOnSignOut } from '../hooks/useOnSignOut';
 import { useSerializedDocField } from '../hooks/useSerializedDocField';
@@ -33,10 +33,10 @@ function subjectFor(subjects, selectedSubject) {
 
 async function writeFocus(uid, { subjects, tasks, completedTasks, targetDuration }) {
   const focusData = { subjects, tasks, completedTasks, lastUpdated: Date.now() };
-  // Never write undefined to Firestore
+  // Never write undefined to the database
   if (targetDuration !== null) focusData.targetDuration = targetDuration;
   try {
-    // mergeFields replaces the whole focusData map, so a deleted task's key does not survive in Firestore
+    // mergeFields replaces the whole focusData map, so a deleted task's key does not survive there
     await setDoc(doc(db, 'users', uid), { focusData }, { mergeFields: ['focusData'] });
   } catch (error) {
     logError('Failed to save focus data', error);

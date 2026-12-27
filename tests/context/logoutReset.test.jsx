@@ -1,6 +1,6 @@
 import { render, screen, act } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import * as firestore from 'firebase/firestore';
+import * as firestore from '../../src/api/documents';
 
 // The user comes from a mock, so a test can sign out by changing it and rendering again.
 const auth = vi.hoisted(() => ({ user: null }));

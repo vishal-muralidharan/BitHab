@@ -46,8 +46,8 @@ if (!document.exitFullscreen) {
   document.exitFullscreen = vi.fn().mockResolvedValue(undefined);
 }
 
-// Global Firebase Mocks
-vi.mock('firebase/auth', async (importOriginal) => {
+// The data layer and sign-in are mocked for every suite. tests/db runs the real data layer: it passes its own client
+vi.mock('../src/api/auth', async (importOriginal) => {
   const actual = await importOriginal();
   return {
     ...actual,
@@ -61,12 +61,12 @@ vi.mock('firebase/auth', async (importOriginal) => {
     signOut: vi.fn(() => Promise.resolve()),
     updateProfile: vi.fn(() => Promise.resolve()),
     updatePassword: vi.fn(() => Promise.resolve()),
-    GoogleAuthProvider: vi.fn(),
-    signInWithPopup: vi.fn(() => Promise.resolve({ user: { uid: 'test-user-123' } })),
+    reauthenticateWithPassword: vi.fn(() => Promise.resolve()),
+    signInWithGoogle: vi.fn(() => Promise.resolve()),
   };
 });
 
-vi.mock('firebase/firestore', async (importOriginal) => {
+vi.mock('../src/api/documents', async (importOriginal) => {
   const actual = await importOriginal();
   return {
     ...actual,
@@ -80,7 +80,6 @@ vi.mock('firebase/firestore', async (importOriginal) => {
     }),
     setDoc: vi.fn(() => Promise.resolve()),
     runTransaction: vi.fn(() => Promise.resolve()),
-    updateDoc: vi.fn(() => Promise.resolve()),
     deleteDoc: vi.fn(() => Promise.resolve()),
     addDoc: vi.fn(() => Promise.resolve({ id: 'mock-doc-id' })),
     collection: vi.fn((_db, ...pathSegments) => ({ path: pathSegments.join('/') })),
@@ -91,7 +90,7 @@ vi.mock('firebase/firestore', async (importOriginal) => {
   };
 });
 
-vi.mock('../src/config/firebase', () => ({
+vi.mock('../src/config/supabase', () => ({
   db: {},
   auth: { currentUser: { uid: 'test-user-123', email: 'test@bithab.local' } },
 }));

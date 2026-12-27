@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
-import { db } from '../config/firebase';
-import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
+import { db } from '../config/supabase';
+import { doc, getDoc, setDoc, onSnapshot } from '../api/documents';
 import { useAuth } from './AuthContext';
 import { logError } from '../utils/reportError';
 
@@ -214,7 +214,7 @@ export function ThemeProvider({ children }) {
         isDarkModeRef.current = isDarkMode;
     }, [currentTheme, isDarkMode]);
 
-    // Firebase Real-time Sync
+    // Real-time sync
     useEffect(() => {
         if (!currentUser) return;
 
@@ -234,7 +234,7 @@ export function ThemeProvider({ children }) {
                     }
                 }
             } catch (e) {
-                logError('Failed to load theme initial fetch from Firestore', e);
+                logError('Failed to load theme initial fetch from the database', e);
             }
         }
         initialFetch();
@@ -296,7 +296,7 @@ export function ThemeProvider({ children }) {
         document.body.classList.remove('dark', 'light-mode');
         document.body.classList.add(isDarkMode ? 'dark' : 'light-mode');
 
-        // Sync back to Firebase only when explicitly triggered by user action
+        // Sync back to the database only when explicitly triggered by user action
         if (currentUser && isUserActionRef.current) {
             isUserActionRef.current = false;
             const userRef = doc(db, 'users', currentUser.uid);
