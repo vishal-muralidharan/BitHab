@@ -16,6 +16,11 @@ What users notice: they sign in once more, with the same password or the same Go
 
 A document of an account that no longer exists has no place in Supabase. The import names each one, and it stays in the dump.
 
+## Decide before the final import
+
+- **Unconfirmed emails.** BitHab never checked that a password account owns its email address. The import marks every address as confirmed, because Supabase lets nobody in otherwise. The risk: when someone registered with another person's address, and that person later signs in with Google, both share one account. The import prints how many password accounts never confirmed their email.
+- **Terms.** The Privacy Policy now names Supabase and Vercel. To ask every user to agree again, raise `CURRENT_TERMS_VERSION` in `src/config/legal.js` before the merge.
+
 ## Part 1: set up (the live site is not touched)
 
 ### Supabase
@@ -65,36 +70,40 @@ Then open the new site and check, with your own account:
 
 Do not go on when the password sign-in fails.
 
-## Part 3: the move (plan about 30 minutes)
+## Part 3: the move (plan about an hour, BitHab is offline meanwhile)
 
-1. **Netlify:** stop automatic publishing (Project configuration > Build & deploy > Stop builds). Without this, merging would put the new code on the old site.
-2. **Freeze Firebase:** Firebase console > Firestore > Rules. Copy the current rules somewhere, then publish the content of `scripts/migrate/freeze.rules`. People can still read, but not change anything.
-3. Export again, into a new folder:
+The old site has to be offline during the export. The Firestore rules do not stop sign-ups, password changes or account deletions, and whatever happens there after the export would be lost, or a deleted account would come back. The check in step 7 cannot see that: it compares Supabase with the export.
+
+1. **Stop Netlify builds** (Project configuration > Build & deploy > Stop builds). Otherwise the merge would put the new code on the old site.
+2. **Take the old site offline:** make a folder with one file `index.html` that says "BitHab is moving and will be back soon", and drop it on the Deploys page of the Netlify project. This also takes the old account deletion offline.
+3. **Freeze Firebase,** for tabs that are still open: in the Firebase console, turn off sign-up and account deletion under Authentication > Settings > User actions. Then open Firestore > Rules, copy the current rules somewhere, and publish the content of `scripts/migrate/freeze.rules`. Wait 5 minutes.
+4. Sign out of the new site and close every tab of it, on every device you tested with. A tab left open could write rehearsal data over the final data.
+5. Export again, into a new folder:
 
    ```bash
    GOOGLE_APPLICATION_CREDENTIALS="$HOME/bithab-move/service-account.json" node scripts/migrate/export.js --project bithab-12345 --out "$HOME/bithab-move/final"
    ```
 
-4. Replace the rehearsal. `--discard-changes` drops what you changed in the new site while testing. Use it only now, before other people use the new site:
+6. Replace the rehearsal. `--discard-changes` drops what you changed in the new site while testing. Use it only now, before other people use the new site:
 
    ```bash
    node --env-file=.env scripts/migrate/import.js --from "$HOME/bithab-move/final" --apply --replace --discard-changes
    ```
 
-5. Check every account and every document again. It has to end with "Everything is the same.":
+7. Check every account and every document again. It has to end with "Everything is the same.":
 
    ```bash
    node --env-file=.env scripts/migrate/verify.js --from "$HOME/bithab-move/final"
    ```
 
-6. Merge the pull request, and check that Vercel published `main`.
-7. **Send people to the new address:** make a folder with one file named `_redirects` that holds the line below, and drop the folder on the Deploys page of the Netlify project.
+8. Merge the pull request, and check that Vercel published `main` and that you can sign in.
+9. **Send people to the new address:** make a folder with one file named `_redirects` that holds the line below, and drop it on the Deploys page of the Netlify project.
 
    ```text
    /* https://<new address>/:splat 301!
    ```
 
-**The way back**, until people have used the new site: publish the old Firestore rules again and publish the last deploy in Netlify again. Nothing in Firebase was changed. Later, what people changed in Supabase would be missing there.
+**The way back**, until people have used the new site: publish the old Firestore rules again, turn sign-up and account deletion on again, and publish the last real deploy in Netlify again. No data in Firebase was changed. Later, what people changed in Supabase would be missing there.
 
 ## Part 4: clean up, after a few weeks
 

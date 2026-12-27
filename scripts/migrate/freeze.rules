@@ -1,7 +1,7 @@
 rules_version = '2';
-// For the final move only. The old app can still show everything, and nobody can change anything in Firebase any more,
-// so nothing is saved after the export. To go back, publish the earlier rules again (Firebase console > Firestore >
-// Rules keeps their history).
+// For the final move only. The old app can still show everything, and nobody can change a document in Firebase any more.
+// Accounts are not covered by rules: docs/move-to-supabase.md says what else has to be off. To go back, publish the
+// earlier rules again (Firebase console > Firestore > Rules keeps their history).
 service cloud.firestore {
   match /databases/{database}/documents {
     match /users/{userId} {
