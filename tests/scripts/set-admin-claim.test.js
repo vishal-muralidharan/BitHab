@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { run } from '../../scripts/set-admin-claim';
 
-function setup() {
-  const auth = { getUser: vi.fn(async () => ({ customClaims: { plan: 'pro' } })), setCustomUserClaims: vi.fn() };
+function setup(error = null) {
+  const updateUserById = vi.fn(async () => ({ error }));
   const lines = [];
-  return { auth, lines, deps: { openAuth: vi.fn(() => auth), write: (line) => lines.push(line) } };
+  return { updateUserById, lines, deps: { open: vi.fn(() => ({ auth: { admin: { updateUserById } } })), write: (line) => lines.push(line) } };
 }
 
 describe('set-admin-claim', () => {
@@ -17,19 +17,18 @@ describe('set-admin-claim', () => {
   it('only says what it would do in a dry run', async () => {
     const { deps } = setup();
     expect(await run(['u1', '--dry-run'], deps)).toBe(0);
-    expect(deps.openAuth).not.toHaveBeenCalled();
+    expect(deps.open).not.toHaveBeenCalled();
   });
 
-  it('keeps the other claims of the user', async () => {
-    const { deps, auth } = setup();
+  it('writes to the part of the account that its owner cannot change', async () => {
+    const { deps, updateUserById } = setup();
     expect(await run(['u1'], deps)).toBe(0);
-    expect(auth.setCustomUserClaims).toHaveBeenCalledWith('u1', { plan: 'pro', admin: true });
+    expect(updateUserById).toHaveBeenCalledWith('u1', { app_metadata: { admin: true } });
   });
 
-  it('never prints a part of a credential that is not JSON', async () => {
-    const { deps, lines } = setup();
-    deps.openAuth.mockImplementation(() => JSON.parse('secret-value'));
+  it('says so when it fails', async () => {
+    const { deps, lines } = setup(new Error('User not found'));
     expect(await run(['u1'], deps)).toBe(1);
-    expect(lines.join()).not.toContain('secret');
+    expect(lines.join()).toContain('User not found');
   });
 });
