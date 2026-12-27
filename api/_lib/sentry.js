@@ -1,5 +1,5 @@
 // Sends the log lines of the functions to Sentry. Does nothing when SENTRY_DSN is not set.
-// This file is outside netlify/functions, because Netlify turns every file there into an endpoint.
+// Vercel makes no endpoint of a folder whose name starts with an underscore.
 import * as Sentry from '@sentry/node';
 
 const enabled = Boolean(process.env.SENTRY_DSN);
@@ -7,7 +7,7 @@ const enabled = Boolean(process.env.SENTRY_DSN);
 if (enabled) {
   Sentry.init({
     dsn: process.env.SENTRY_DSN,
-    environment: process.env.CONTEXT || 'production',
+    environment: process.env.VERCEL_ENV || 'production',
     // The default integrations collect request data and console output: only the lines below are sent
     defaultIntegrations: false,
     dataCollection: {
@@ -25,7 +25,7 @@ if (enabled) {
 /** Anyone can send a bad token, so it is a log line and not an issue: it must not use up the error quota. */
 const LOG_ONLY = new Set(['token-rejected']);
 
-/** Send one log line, and raise an issue for a server failure. The user hash stays in the Netlify log. */
+/** Send one log line, and raise an issue for a server failure. The user hash stays in the Vercel log. */
 export function sendLog(level, event, details = {}) {
   if (!enabled) return;
   const { user: _user, ...safe } = details;

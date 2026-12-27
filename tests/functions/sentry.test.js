@@ -10,7 +10,7 @@ vi.mock('@sentry/node', () => sentry);
 
 const load = async () => {
   vi.resetModules();
-  return import('../../netlify/lib/sentry.js');
+  return import('../../api/_lib/sentry.js');
 };
 
 describe('function reports to Sentry', () => {
