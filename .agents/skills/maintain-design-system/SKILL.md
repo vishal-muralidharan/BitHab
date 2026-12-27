@@ -39,7 +39,7 @@ For complete design tokens, color variables, and theme definitions, see `src/ass
   5. `sunrise-coral`: Warm coral, peach, and amber hues.
   6. `cherry-blossom`: Rose, blossom pink, and magenta accents.
 - **Multi-Theme Parity:** Every UI element must maintain accessible contrast across all 6 themes and in both Light (`[data-mode="light"]`) and Dark (`[data-mode="dark"]`) modes.
-- **Instant Zero-Flicker Switching:** Theme and mode toggles apply synchronous DOM attribute updates (`data-theme`, `data-mode`) and `localStorage` writes before background Firestore synchronization.
+- **Instant Zero-Flicker Switching:** Theme and mode toggles apply synchronous DOM attribute updates (`data-theme`, `data-mode`) and `localStorage` writes before background database synchronization.
 - **Body Class Coordination:** Layout rules coordinate with standard body classes (`index-page`, `themes-page`, `focus-mode`, `auth-page`) managed by `src/components/layout/Layout.jsx`.
 - **Deep Focus Ergonomic Controls:** Timer controls use green (`#10b981`) for start, yellow (`#f59e0b`) for pause, and red (`#ef4444`) for stop; compulsory fullscreen modal with auto-pause on exit.
 <!-- END CUSTOM: notes -->

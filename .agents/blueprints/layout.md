@@ -7,68 +7,75 @@ Extracted responsive breakpoints, navigation shells, and mobile viewport constra
 - `Breakpoint: 768px`: evidence `src/assets/css/clock.css:261`
 - `Breakpoint: 480px`: evidence `src/assets/css/clock.css:297`
 - `Breakpoint: 768px`: evidence `src/assets/css/clock.css:370`
-- `Breakpoint: 640px`: evidence `src/assets/css/custom-dialogs.css:138`
-- `Breakpoint: 1200px`: evidence `src/assets/css/dashboard.css:1309`
-- `Breakpoint: 1024px`: evidence `src/assets/css/dashboard.css:1332`
-- `Breakpoint: 768px`: evidence `src/assets/css/dashboard.css:1354`
-- `Breakpoint: 1201px`: evidence `src/assets/css/dashboard.css:1784`
-- `Breakpoint: 1200px`: evidence `src/assets/css/dashboard.css:1801`
-- `Breakpoint: 1200px`: evidence `src/assets/css/dashboard.css:1884`
-- `Breakpoint: 768px`: evidence `src/assets/css/dashboard.css:1899`
-- `Breakpoint: 1024px`: evidence `src/assets/css/dashboard.css:1951`
-- `Breakpoint: 768px`: evidence `src/assets/css/dashboard.css:2032`
-- `Breakpoint: 768px`: evidence `src/assets/css/dashboard.css:2163`
-- `Breakpoint: 375px`: evidence `src/assets/css/dashboard.css:2264`
-- `Breakpoint: 1024px`: evidence `src/assets/css/dashboard.css:2480`
-- `Breakpoint: 450px`: evidence `src/assets/css/dashboard.css:2487`
-- `Breakpoint: 1024px`: evidence `src/assets/css/dashboard.css:26`
-- `Breakpoint: 1100px`: evidence `src/assets/css/dashboard.css:401`
-- `Breakpoint: 768px`: evidence `src/assets/css/dashboard.css:411`
-- `Breakpoint: 768px`: evidence `src/assets/css/deep-focus.css:368`
-- `Breakpoint: 540px`: evidence `src/assets/css/deep-focus.css:457`
-- `Breakpoint: 1024px`: evidence `src/assets/css/deep-focus.css:640`
-- `Breakpoint: 768px`: evidence `src/assets/css/deep-focus.css:689`
-- `Breakpoint: 480px`: evidence `src/assets/css/deep-focus.css:824`
-- `Breakpoint: 1024px`: evidence `src/assets/css/focus.css:1322`
-- `Breakpoint: 768px`: evidence `src/assets/css/focus.css:1341`
-- `Breakpoint: 640px`: evidence `src/assets/css/focus.css:1412`
-- `Breakpoint: 480px`: evidence `src/assets/css/focus.css:1431`
-- `Breakpoint: 1024px`: evidence `src/assets/css/focus.css:1525`
-- `Breakpoint: 768px`: evidence `src/assets/css/focus.css:1547`
-- `Breakpoint: 1024px`: evidence `src/assets/css/focus.css:1564`
-- `Breakpoint: 480px`: evidence `src/assets/css/focus.css:1610`
-- `Breakpoint: 768px`: evidence `src/assets/css/focus.css:1615`
-- `Breakpoint: 768px`: evidence `src/assets/css/focus.css:1892`
-- `Breakpoint: 1024px`: evidence `src/assets/css/focus.css:2024`
-- `Breakpoint: 480px`: evidence `src/assets/css/focus.css:2059`
-- `Breakpoint: 1200px`: evidence `src/assets/css/focus.css:2231`
-- `Breakpoint: 1024px`: evidence `src/assets/css/focus.css:2265`
-- `Breakpoint: 768px`: evidence `src/assets/css/focus.css:2301`
-- `Breakpoint: 768px`: evidence `src/assets/css/focus.css:2457`
-- `Breakpoint: 768px`: evidence `src/assets/css/focus.css:2514`
+- `Breakpoint: 640px`: evidence `src/assets/css/custom-dialogs.css:141`
+- `Breakpoint: 1200px`: evidence `src/assets/css/dashboard.css:1437`
+- `Breakpoint: 1024px`: evidence `src/assets/css/dashboard.css:1460`
+- `Breakpoint: 768px`: evidence `src/assets/css/dashboard.css:1482`
+- `Breakpoint: 768px`: evidence `src/assets/css/dashboard.css:1735`
+- `Breakpoint: 1201px`: evidence `src/assets/css/dashboard.css:1945`
+- `Breakpoint: 1200px`: evidence `src/assets/css/dashboard.css:1962`
+- `Breakpoint: 1200px`: evidence `src/assets/css/dashboard.css:2046`
+- `Breakpoint: 768px`: evidence `src/assets/css/dashboard.css:2061`
+- `Breakpoint: 1025px`: evidence `src/assets/css/dashboard.css:2113`
+- `Breakpoint: 1024px`: evidence `src/assets/css/dashboard.css:2121`
+- `Breakpoint: 768px`: evidence `src/assets/css/dashboard.css:2202`
+- `Breakpoint: 768px`: evidence `src/assets/css/dashboard.css:2333`
+- `Breakpoint: 375px`: evidence `src/assets/css/dashboard.css:2438`
+- `Breakpoint: 1024px`: evidence `src/assets/css/dashboard.css:2654`
+- `Breakpoint: 450px`: evidence `src/assets/css/dashboard.css:2661`
+- `Breakpoint: 1100px`: evidence `src/assets/css/dashboard.css:479`
+- `Breakpoint: 768px`: evidence `src/assets/css/dashboard.css:489`
+- `Breakpoint: 1025px`: evidence `src/assets/css/dashboard.css:95`
+- `Breakpoint: 768px`: evidence `src/assets/css/deep-focus.css:381`
+- `Breakpoint: 540px`: evidence `src/assets/css/deep-focus.css:470`
+- `Breakpoint: 1024px`: evidence `src/assets/css/deep-focus.css:653`
+- `Breakpoint: 768px`: evidence `src/assets/css/deep-focus.css:702`
+- `Breakpoint: 480px`: evidence `src/assets/css/deep-focus.css:837`
+- `Breakpoint: 1024px`: evidence `src/assets/css/focus.css:1372`
+- `Breakpoint: 768px`: evidence `src/assets/css/focus.css:1391`
+- `Breakpoint: 640px`: evidence `src/assets/css/focus.css:1462`
+- `Breakpoint: 480px`: evidence `src/assets/css/focus.css:1481`
+- `Breakpoint: 1024px`: evidence `src/assets/css/focus.css:1575`
+- `Breakpoint: 768px`: evidence `src/assets/css/focus.css:1597`
+- `Breakpoint: 1024px`: evidence `src/assets/css/focus.css:1614`
+- `Breakpoint: 480px`: evidence `src/assets/css/focus.css:1660`
+- `Breakpoint: 768px`: evidence `src/assets/css/focus.css:1665`
+- `Breakpoint: 768px`: evidence `src/assets/css/focus.css:1947`
+- `Breakpoint: 1024px`: evidence `src/assets/css/focus.css:2080`
+- `Breakpoint: 480px`: evidence `src/assets/css/focus.css:2115`
+- `Breakpoint: 1200px`: evidence `src/assets/css/focus.css:2302`
+- `Breakpoint: 1024px`: evidence `src/assets/css/focus.css:2336`
+- `Breakpoint: 768px`: evidence `src/assets/css/focus.css:2372`
+- `Breakpoint: 768px`: evidence `src/assets/css/focus.css:2528`
+- `Breakpoint: 768px`: evidence `src/assets/css/focus.css:2585`
 - `Breakpoint: 768px`: evidence `src/assets/css/legal.css:180`
-- `Breakpoint: 768px`: evidence `src/assets/css/lists.css:1023`
-- `Breakpoint: 769px`: evidence `src/assets/css/management.css:192`
-- `Breakpoint: 768px`: evidence `src/assets/css/management.css:200`
-- `Breakpoint: 768px`: evidence `src/assets/css/management.css:834`
-- `Breakpoint: 768px`: evidence `src/assets/css/notes.css:420`
-- `Breakpoint: 480px`: evidence `src/assets/css/notes.css:487`
-- `Breakpoint: 1024px`: evidence `src/assets/css/schedule.css:755`
-- `Breakpoint: 768px`: evidence `src/assets/css/schedule.css:761`
-- `Breakpoint: 480px`: evidence `src/assets/css/schedule.css:806`
-- `Breakpoint: 480px`: evidence `src/assets/css/style.css:1043`
-- `Breakpoint: 1025px`: evidence `src/assets/css/style.css:1172`
-- `Breakpoint: 1024px`: evidence `src/assets/css/style.css:1183`
-- `Breakpoint: 768px`: evidence `src/assets/css/style.css:1216`
-- `Breakpoint: 375px`: evidence `src/assets/css/style.css:1267`
-- `Breakpoint: 769px`: evidence `src/assets/css/style.css:263`
-- `Breakpoint: 768px`: evidence `src/assets/css/style.css:367`
-- `Breakpoint: 768px`: evidence `src/assets/css/style.css:676`
-- `Breakpoint: 480px`: evidence `src/assets/css/style.css:702`
-- `Breakpoint: 768px`: evidence `src/assets/css/style.css:864`
-- `Breakpoint: 480px`: evidence `src/assets/css/style.css:936`
-- `Breakpoint: 1024px`: evidence `src/assets/css/themes.css:433`
-- `Breakpoint: 768px`: evidence `src/assets/css/themes.css:440`
+- `Breakpoint: 480px`: evidence `src/assets/css/legal.css:724`
+- `Breakpoint: 768px`: evidence `src/assets/css/lists.css:1069`
+- `Breakpoint: 768px`: evidence `src/assets/css/management.css:1175`
+- `Breakpoint: 769px`: evidence `src/assets/css/management.css:197`
+- `Breakpoint: 768px`: evidence `src/assets/css/management.css:205`
+- `Breakpoint: 768px`: evidence `src/assets/css/management.css:712`
+- `Breakpoint: 480px`: evidence `src/assets/css/management.css:810`
+- `Breakpoint: 480px`: evidence `src/assets/css/management.css:868`
+- `Breakpoint: 768px`: evidence `src/assets/css/management.css:884`
+- `Breakpoint: 768px`: evidence `src/assets/css/notes.css:429`
+- `Breakpoint: 480px`: evidence `src/assets/css/notes.css:496`
+- `Breakpoint: 1024px`: evidence `src/assets/css/schedule.css:763`
+- `Breakpoint: 768px`: evidence `src/assets/css/schedule.css:769`
+- `Breakpoint: 480px`: evidence `src/assets/css/schedule.css:820`
+- `Breakpoint: 480px`: evidence `src/assets/css/style.css:1093`
+- `Breakpoint: 1025px`: evidence `src/assets/css/style.css:1222`
+- `Breakpoint: 1024px`: evidence `src/assets/css/style.css:1233`
+- `Breakpoint: 768px`: evidence `src/assets/css/style.css:1266`
+- `Breakpoint: 375px`: evidence `src/assets/css/style.css:1317`
+- `Breakpoint: 769px`: evidence `src/assets/css/style.css:296`
+- `Breakpoint: 768px`: evidence `src/assets/css/style.css:407`
+- `Breakpoint: 768px`: evidence `src/assets/css/style.css:721`
+- `Breakpoint: 480px`: evidence `src/assets/css/style.css:747`
+- `Breakpoint: 768px`: evidence `src/assets/css/style.css:909`
+- `Breakpoint: 480px`: evidence `src/assets/css/style.css:981`
+- `Breakpoint: 1024px`: evidence `src/assets/css/themes.css:236`
+- `Breakpoint: 768px`: evidence `src/assets/css/themes.css:243`
 
 ## Navigation shells
 
@@ -82,16 +89,17 @@ Extracted responsive breakpoints, navigation shells, and mobile viewport constra
 ## Mobile and viewport constraints
 
 - Viewport meta tag: `index.html:7` (`<meta name="viewport" content="width=device-width, initial-scale=1.0" />`)
+- Dynamic viewport unit (dvh): `src/admin/admin.css:13` (`min-height: 100dvh;`)
 - Safe area insets constraint: `src/assets/css/deep-focus.css:13` (`padding-top: env(safe-area-inset-top, 0px);`)
 - Safe area insets constraint: `src/assets/css/deep-focus.css:14` (`padding-bottom: env(safe-area-inset-bottom, 0px);`)
-- Safe area insets constraint: `src/assets/css/deep-focus.css:374` (`padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 80px) env`)
-- Safe area insets constraint: `src/assets/css/schedule.css:763` (`padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));`)
-- Safe area insets constraint: `src/assets/css/style.css:1127` (`padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));`)
-- Safe area insets constraint: `src/assets/css/style.css:1211` (`padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px)`)
-- Safe area insets constraint: `src/assets/css/style.css:1212` (`min-height: calc(100vh - 72px - (var(--bottom-nav-height) + env(safe-area-inset-`)
-- Safe area insets constraint: `src/assets/css/style.css:1250` (`padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px)`)
-- Safe area insets constraint: `src/assets/css/style.css:1251` (`min-height: calc(100vh - 72px - (var(--bottom-nav-height) + env(safe-area-inset-`)
-- Safe area insets constraint: `src/assets/css/style.css:1270` (`padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px)`)
+- Safe area insets constraint: `src/assets/css/deep-focus.css:387` (`padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 80px) env`)
+- Safe area insets constraint: `src/assets/css/schedule.css:771` (`padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));`)
+- Safe area insets constraint: `src/assets/css/style.css:1177` (`padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));`)
+- Safe area insets constraint: `src/assets/css/style.css:1261` (`padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px)`)
+- Safe area insets constraint: `src/assets/css/style.css:1262` (`min-height: calc(100vh - 72px - (var(--bottom-nav-height) + env(safe-area-inset-`)
+- Safe area insets constraint: `src/assets/css/style.css:1300` (`padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px)`)
+- Safe area insets constraint: `src/assets/css/style.css:1301` (`min-height: calc(100vh - 72px - (var(--bottom-nav-height) + env(safe-area-inset-`)
+- Safe area insets constraint: `src/assets/css/style.css:1320` (`padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px)`)
 
 <!-- BEGIN CUSTOM: contracts -->
 <!-- END CUSTOM: contracts -->

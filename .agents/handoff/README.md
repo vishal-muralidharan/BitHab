@@ -35,7 +35,7 @@ If `INDEX.md` is missing, create it with this header:
 
 ## Queue
 
-A queue lets Antigravity run several ready specs in one go. Use it only for independent tasks, such as small removals or separate fixes. Do not queue tasks where 1 needs the code of another. Tasks that touch Firestore rules, auth, or data migrations may be queued only when they are independent of the others, and each needs a careful review.
+A queue lets Antigravity run several ready specs in one go. Use it only for independent tasks, such as small removals or separate fixes. Do not queue tasks where 1 needs the code of another. Tasks that touch database policies, auth, or data migrations may be queued only when they are independent of the others, and each needs a careful review.
 
 1. Run `/handoff <feature>` once per task. Each task gets its own branch cut from the same Base, with its failing tests committed. Its row in `INDEX.md` has the Status `spec ready`.
 2. Optional: run `bash .agents/handoff/queue-check.sh TASK-001 TASK-002 TASK-003`. It checks that the tree is clean, that every branch exists, that all specs have the same Base, and that no 2 specs share a file.
@@ -44,7 +44,7 @@ A queue lets Antigravity run several ready specs in one go. Use it only for inde
 
 Branches are never stacked. A fix spec (`TASK-NNNb`) is not queued: run it alone with `/execute-handoff`.
 
-Optional shortcut: `/run-ready` in Claude Code executes every `spec ready` task in subagents and then reviews them, with no Antigravity. Each task is goal oriented: the coordinator writes a goal and 2 to 4 invariants to `TASK-NNN.goal.md`, the subagent makes at most 2 corrective rounds inside the allowlist until they hold, and the review checks each invariant itself. Use it only for low risk tasks. It refuses Firestore rules, auth, migrations, deploy files, secrets and gated tasks. The review is weaker, because Claude Code reviews work that it ran itself.
+Optional shortcut: `/run-ready` in Claude Code executes every `spec ready` task in subagents and then reviews them, with no Antigravity. Each task is goal oriented: the coordinator writes a goal and 2 to 4 invariants to `TASK-NNN.goal.md`, the subagent makes at most 2 corrective rounds inside the allowlist until they hold, and the review checks each invariant itself. Use it only for low risk tasks. It refuses database policies, auth, migrations, deploy files, secrets and gated tasks. The review is weaker, because Claude Code reviews work that it ran itself.
 
 ## From an audit or a plan
 

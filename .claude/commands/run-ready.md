@@ -10,7 +10,7 @@ This is an optional shortcut for low risk tasks. The normal loop stays: `/execut
 
 1. Run `git status --short`. It must be empty. If not, stop and say so (move any stray generated file out of the tree, never delete it).
 2. Read `.agents/handoff/INDEX.md`. The list is every row whose Status is exactly `spec ready`, in table order. If the list is empty, say "No ready specs." and stop.
-3. Read each spec. Do not run a task here, and tell the owner to run it in Antigravity with `/execute` instead, if its spec touches Firestore rules, auth, a migration, a deploy or workflow file, a secret or an env file, or says it is gated or needs the owner's input.
+3. Read each spec. Do not run a task here, and tell the owner to run it in Antigravity with `/execute` instead, if its spec touches database policies, auth, a migration, a deploy or workflow file, a secret or an env file, or says it is gated or needs the owner's input.
 4. If any id left in the list ends in a letter (a fix spec), keep only the first id. Fix specs share a branch and never run in a group.
 5. If 2 or more ids are left, run `bash .agents/handoff/queue-check.sh ID1 ID2 ...` in order. If its output does not end with `QUEUE CHECK PASSED`, stop, show the output, and run nothing.
 

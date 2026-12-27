@@ -1,9 +1,9 @@
-<!-- build-forge:generated v1 body=af7d2f632d2ea3f0e2996b6c474f70f9421b08f2095fce71334985a0a787b455 -->
+<!-- build-forge:generated v1 body=0d9b048697abe24d07e7b7369aedc0b96506391749dbe41874c3414fe38161a9 -->
 <!-- Generated from .agents/project-profile.yaml by project-bootstrap. Edit the profile, then re-render. -->
 
 # Agent Guidelines for bithab
 
-Habit tracker and analytics web application built with React, Vite, and Firebase. Stack: Firebase, Vite, Firestore, React, css.
+Habit tracker and analytics web application built with React, Vite, and Supabase. Stack: Supabase, Vite, Postgres, React, css.
 
 Read the skill listed for each area before you touch it. Skills live in `.agents/skills`. Facts live in `.agents/project-profile.yaml`. Rule details live in the skills. Do not copy them here. If your agent does not load skills on its own, open the skill file named in the table.
 
@@ -73,8 +73,9 @@ Never run `git push` unless the user says to push.
 | `pages` | Page routes and views |
 | `layout` | UI layout components |
 | `context` | React state management |
-| `api` | API client integrations |
-| `config` | Firebase and build configuration |
+| `api` | Data and sign-in adapters, and the server functions |
+| `db` | Database migrations, access policies and data scripts |
+| `config` | Supabase, hosting and build configuration |
 | `styles` | CSS stylesheets and design tokens |
 | `focus` | Focus and deep focus timer engines |
 | `notes` | Daily and general note systems |

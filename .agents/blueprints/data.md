@@ -4,96 +4,203 @@ Extracted database schemas, models, schemas, and storage keys.
 
 ## Generated facts
 
+- **Policy: Admin changes the flags on public.system_config**
+  - Evidence: `supabase/migrations/20261227000000_documents.sql:76` (confidence: high)
+    - `create policy "Admin changes the flags" on public.system_config for update to authenticated`
+- **Policy: Admin creates the flags on public.system_config**
+  - Evidence: `supabase/migrations/20261227000000_documents.sql:74` (confidence: high)
+    - `create policy "Admin creates the flags" on public.system_config for insert to authenticated`
+- **Policy: Everyone reads the flags on public.system_config**
+  - Evidence: `supabase/migrations/20261227000000_documents.sql:72` (confidence: high)
+    - `create policy "Everyone reads the flags" on public.system_config for select to anon, authenticated`
+- **Policy: Owner changes on public.user_documents**
+  - Evidence: `supabase/migrations/20261227000000_documents.sql:55` (confidence: high)
+    - `create policy "Owner changes" on public.user_documents for update to authenticated`
+- **Policy: Owner changes on public.user_subdocuments**
+  - Evidence: `supabase/migrations/20261227000000_documents.sql:64` (confidence: high)
+    - `create policy "Owner changes" on public.user_subdocuments for update to authenticated`
+- **Policy: Owner creates on public.user_documents**
+  - Evidence: `supabase/migrations/20261227000000_documents.sql:53` (confidence: high)
+    - `create policy "Owner creates" on public.user_documents for insert to authenticated`
+- **Policy: Owner creates on public.user_subdocuments**
+  - Evidence: `supabase/migrations/20261227000000_documents.sql:62` (confidence: high)
+    - `create policy "Owner creates" on public.user_subdocuments for insert to authenticated`
+- **Policy: Owner deletes on public.user_subdocuments**
+  - Evidence: `supabase/migrations/20261227000000_documents.sql:67` (confidence: high)
+    - `create policy "Owner deletes" on public.user_subdocuments for delete to authenticated`
+- **Policy: Owner reads on public.user_documents**
+  - Evidence: `supabase/migrations/20261227000000_documents.sql:51` (confidence: high)
+    - `create policy "Owner reads" on public.user_documents for select to authenticated`
+- **Policy: Owner reads on public.user_subdocuments**
+  - Evidence: `supabase/migrations/20261227000000_documents.sql:60` (confidence: high)
+    - `create policy "Owner reads" on public.user_subdocuments for select to authenticated`
+- **RLS Enabled: public.system_config**
+  - Evidence: `supabase/migrations/20261227000000_documents.sql:41` (confidence: high)
+    - `Row level security is enabled`
+- **RLS Enabled: public.user_documents**
+  - Evidence: `supabase/migrations/20261227000000_documents.sql:39` (confidence: high)
+    - `Row level security is enabled`
+- **RLS Enabled: public.user_subdocuments**
+  - Evidence: `supabase/migrations/20261227000000_documents.sql:40` (confidence: high)
+    - `Row level security is enabled`
+- **SQL Table: public.system_config**
+  - Evidence: `supabase/migrations/20261227000000_documents.sql:30` (confidence: high)
+    - `id text primary key`
+    - `data jsonb not null default '{}'::jsonb check (jsonb_typeof(data) = 'object')`
+    - `version bigint not null default 1`
+    - `updated_at timestamptz not null default now()`
+- **SQL Table: public.user_documents**
+  - Evidence: `supabase/migrations/20261227000000_documents.sql:12` (confidence: high)
+    - `user_id uuid primary key references auth.users (id) on delete cascade`
+    - `data jsonb not null default '{}'::jsonb check (jsonb_typeof(data) = 'object')`
+    - `version bigint not null default 1`
+    - `updated_at timestamptz not null default now()`
+- **SQL Table: public.user_subdocuments**
+  - Evidence: `supabase/migrations/20261227000000_documents.sql:20` (confidence: high)
+    - `user_id uuid not null references auth.users (id) on delete cascade`
+    - `collection text not null`
+    - `id text not null check (id <> '')`
+    - `data jsonb not null default '{}'::jsonb check (jsonb_typeof(data) = 'object')`
+    - `version bigint not null default 1`
+    - `updated_at timestamptz not null default now()`
+    - `primary key (user_id, collection, id)`
+- **Storage Key: bithab-delete-after-sign-in**
+  - Evidence: `src/pages/Settings.jsx:118` (confidence: high)
+    - `Constant DELETE_AFTER_SIGN_IN_KEY resolves to 'bithab-delete-after-sign-in'`
+- **Storage Key: bithab-delete-after-sign-in**
+  - Evidence: `src/pages/Settings.jsx:122` (confidence: high)
+    - `Constant DELETE_AFTER_SIGN_IN_KEY resolves to 'bithab-delete-after-sign-in'`
+- **Storage Key: bithab-delete-after-sign-in**
+  - Evidence: `src/pages/Settings.jsx:21` (confidence: high)
+    - `Constant DELETE_AFTER_SIGN_IN_KEY resolves to 'bithab-delete-after-sign-in'`
+- **Storage Key: bithab-delete-after-sign-in**
+  - Evidence: `src/pages/Settings.jsx:51` (confidence: high)
+    - `Constant DELETE_AFTER_SIGN_IN_KEY resolves to 'bithab-delete-after-sign-in'`
+- **Storage Key: bithab-delete-after-sign-in**
+  - Evidence: `tests/pages/Settings.test.jsx:165` (confidence: high)
+    - `window.sessionStorage.setItem('bithab-delete-after-sign-in', 'google-user');`
+- **Storage Key: bithab-pending-consent**
+  - Evidence: `src/utils/pendingConsent.js:10` (confidence: high)
+    - `Constant KEY resolves to 'bithab-pending-consent'`
+- **Storage Key: bithab-pending-consent**
+  - Evidence: `src/utils/pendingConsent.js:18` (confidence: high)
+    - `Constant KEY resolves to 'bithab-pending-consent'`
+- **Storage Key: bithab-pending-consent**
+  - Evidence: `src/utils/pendingConsent.js:27` (confidence: high)
+    - `Constant KEY resolves to 'bithab-pending-consent'`
+- **Storage Key: bithab-pending-consent**
+  - Evidence: `tests/pages/GoogleSignup.test.jsx:108` (confidence: high)
+    - `Constant PENDING resolves to 'bithab-pending-consent'`
+- **Storage Key: bithab-pending-consent**
+  - Evidence: `tests/pages/GoogleSignup.test.jsx:93` (confidence: high)
+    - `Constant PENDING resolves to 'bithab-pending-consent'`
+- **Storage Key: bithab-pending-consent**
+  - Evidence: `tests/pages/GoogleSignup.test.jsx:95` (confidence: high)
+    - `Constant PENDING resolves to 'bithab-pending-consent'`
+- **Storage Key: bithab-pending-consent**
+  - Evidence: `tests/pages/GoogleSignup.test.jsx:97` (confidence: high)
+    - `Constant PENDING resolves to 'bithab-pending-consent'`
+- **Storage Key: bithab-reminder-alerts**
+  - Evidence: `src/utils/reminderAlerts.js:25` (confidence: high)
+    - `Constant ALERTS_STORAGE_KEY resolves to 'bithab-reminder-alerts'`
+- **Storage Key: bithab-reminder-alerts**
+  - Evidence: `src/utils/reminderAlerts.js:41` (confidence: high)
+    - `Constant ALERTS_STORAGE_KEY resolves to 'bithab-reminder-alerts'`
+- **Storage Key: bithab-reminder-alerts**
+  - Evidence: `src/utils/reminderAlerts.js:52` (confidence: high)
+    - `Constant ALERTS_STORAGE_KEY resolves to 'bithab-reminder-alerts'`
 - **Storage Key: bithab-theme-preferences**
-  - Evidence: `src/context/ThemeContext.jsx:178` (confidence: high)
-    - `Constant STORAGE_KEY resolves to 'bithab-theme-preferences'`
+  - Evidence: `src/context/ThemeContext.jsx:180` (confidence: high)
+    - `Constant THEME_STORAGE_KEY resolves to 'bithab-theme-preferences'`
 - **Storage Key: bithab-theme-preferences**
-  - Evidence: `src/context/ThemeContext.jsx:193` (confidence: high)
-    - `Constant STORAGE_KEY resolves to 'bithab-theme-preferences'`
+  - Evidence: `src/context/ThemeContext.jsx:195` (confidence: high)
+    - `Constant THEME_STORAGE_KEY resolves to 'bithab-theme-preferences'`
 - **Storage Key: bithab-theme-preferences**
-  - Evidence: `src/context/ThemeContext.jsx:287` (confidence: high)
-    - `Constant STORAGE_KEY resolves to 'bithab-theme-preferences'`
+  - Evidence: `src/context/ThemeContext.jsx:266` (confidence: high)
+    - `Constant THEME_STORAGE_KEY resolves to 'bithab-theme-preferences'`
 - **Storage Key: bithab-theme-preferences**
-  - Evidence: `tests/context/ThemeContext.test.jsx:58` (confidence: high)
+  - Evidence: `tests/context/ThemeContext.test.jsx:102` (confidence: high)
+    - `localStorage.removeItem('bithab-theme-preferences');`
+- **Storage Key: bithab-theme-preferences**
+  - Evidence: `tests/context/ThemeContext.test.jsx:107` (confidence: high)
+    - `expect(localStorage.getItem('bithab-theme-preferences')).toBeNull();`
+- **Storage Key: bithab-theme-preferences**
+  - Evidence: `tests/context/ThemeContext.test.jsx:59` (confidence: high)
     - `const stored = JSON.parse(localStorage.getItem('bithab-theme-preferences'));`
 - **Storage Key: bithab-theme-preferences**
-  - Evidence: `tests/context/ThemeContext.test.jsx:78` (confidence: high)
+  - Evidence: `tests/context/ThemeContext.test.jsx:79` (confidence: high)
     - `const stored = JSON.parse(localStorage.getItem('bithab-theme-preferences'));`
-- **Storage Key: bithab_theme_prefs**
-  - Evidence: `src/pages/Settings.jsx:62` (confidence: high)
-    - `window.localStorage.removeItem('bithab_theme_prefs');`
+- **Storage Key: bithab-theme-preferences**
+  - Evidence: `tests/context/ThemeContext.test.jsx:99` (confidence: high)
+    - `expect(localStorage.getItem('bithab-theme-preferences')).not.toBeNull();`
 
 ## Signals (evidence only, not facts)
 
-- Time serialization signal: `src/api/user.js:88` (`exported_at: new Date().toISOString(),`)
-- Time serialization signal: `src/context/ActivityContext.jsx:107` (`lastUpdated: Date.now()`)
-- Time serialization signal: `src/context/ActivityContext.jsx:119` (`id: 'activity-' + Date.now(),`)
-- Time serialization signal: `src/context/ActivityContext.jsx:122` (`createdAt: Date.now()`)
-- Time serialization signal: `src/context/ActivityContext.jsx:142` (`id: `sub_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,`)
-- Time serialization signal: `src/context/ActivityContext.jsx:80` (`lastUpdated: Date.now()`)
-- Time serialization signal: `src/context/ActivityContext.jsx:95` (`id: `focus-${Date.now()}`,`)
-- Time serialization signal: `src/context/ActivityContext.jsx:98` (`timestamp: Date.now()`)
-- Time serialization signal: `src/context/GoalContext.jsx:136` (`id: `sub_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,`)
-- Time serialization signal: `src/context/GoalContext.jsx:139` (`createdAt: Date.now()`)
-- Time serialization signal: `src/context/GoalContext.jsx:80` (`lastUpdated: Date.now(),`)
-- Time serialization signal: `src/context/GoalContext.jsx:93` (`id: 'goal_' + Date.now(),`)
-- Time serialization signal: `src/context/GoalContext.jsx:98` (`createdAt: Date.now()`)
-- Time serialization signal: `src/context/ListContext.jsx:114` (`lastUpdated: Date.now()`)
-- Time serialization signal: `src/context/ListContext.jsx:13` (`return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;`)
-- Time serialization signal: `src/context/ListContext.jsx:143` (`createdAt: Date.now()`)
-- Time serialization signal: `src/context/ListContext.jsx:24` (`createdAt: typeof list.createdAt === 'number' ? list.createdAt : Date.now(),`)
-- Time serialization signal: `src/context/NoteContext.jsx:14` (`const dateStr = n.date || (/^\d{4}-\d{2}-\d{2}$/.test(n.id) ? n.id : (isDaily ? new Date().toISOStri`)
-- Time serialization signal: `src/context/NoteContext.jsx:15` (`const id = n.id || (dateStr ? `note_${dateStr}` : `note_${Date.now()}_${Math.random().toString(36).s`)
-- Time serialization signal: `src/context/NoteContext.jsx:182` (`id: n.id || String(Date.now()),`)
-- Time serialization signal: `src/context/NoteContext.jsx:189` (`createdAt: n.createdAt || Date.now(),`)
-- Time serialization signal: `src/context/NoteContext.jsx:190` (`updatedAt: Date.now()`)
-- Time serialization signal: `src/context/NoteContext.jsx:194` (`lastUpdated: Date.now(),`)
-- Time serialization signal: `src/context/NoteContext.jsx:245` (`id: n.id || String(Date.now()),`)
-- Time serialization signal: `src/context/NoteContext.jsx:252` (`createdAt: n.createdAt || Date.now(),`)
-- Time serialization signal: `src/context/NoteContext.jsx:253` (`updatedAt: Date.now()`)
-- Time serialization signal: `src/context/NoteContext.jsx:260` (`lastUpdated: Date.now(),`)
-- Time serialization signal: `src/context/NoteContext.jsx:277` (`updatedAt: Date.now()`)
-- Time serialization signal: `src/context/NoteContext.jsx:28` (`createdAt: n.createdAt || Date.now(),`)
-- Time serialization signal: `src/context/NoteContext.jsx:29` (`updatedAt: n.updatedAt || Date.now()`)
+- Time serialization signal: `api/delete-account.js:64` (`if (!(Date.now() / 1000 - lastSignIn(token) <= MAX_SIGN_IN_AGE_SECONDS)) {`)
+- Time serialization signal: `scripts/migrate/convert.js:53` (`const seconds = new Date(value.seconds * 1000).toISOString().slice(0, 19);`)
+- Time serialization signal: `scripts/migrate/convert.js:95` (`firebase_created_at: new Date(user.createdAt).toISOString(),`)
+- Time serialization signal: `scripts/migrate/export.js:110` (`const content = JSON.stringify({ project, exportedAt: new Date().toISOString(), hashConfig, users, d`)
+- Time serialization signal: `src/api/schedule.js:32` (`const payload = { schedules: newDays, schedulePatterns: newEnds, lastUpdated: Date.now() };`)
+- Time serialization signal: `src/api/schedule.js:49` (`const payload = { ...(isEmpty && { logs: copies }), logsMigratedAt: Date.now() };`)
+- Time serialization signal: `src/api/user.js:127` (`exported_at: new Date().toISOString(),`)
+- Time serialization signal: `src/api/user.js:225` (`transaction.set(userRef, { ...next.fields, lastUpdated: Date.now(), lastUpdatedBy: 'restore' }, { me`)
+- Time serialization signal: `src/components/schedule/ReminderAlerts.jsx:34` (`const [openedAt] = useState(() => Date.now());`)
+- Time serialization signal: `src/context/ActivityContext.jsx:106` (`createdAt: Date.now()`)
+- Time serialization signal: `src/context/ActivityContext.jsx:124` (`return commitActivitiesUpdate(prev => prev.map(a => (a.id === activityId ? { ...a, archivedAt: Date.`)
+- Time serialization signal: `src/context/ActivityContext.jsx:29` (`lastUpdated: Date.now()`)
+- Time serialization signal: `src/context/FocusContext.jsx:139` (`startTime: new Date(endedAtMs - durationMs).toISOString(),`)
+- Time serialization signal: `src/context/FocusContext.jsx:140` (`endTime: endedAt.toISOString(),`)
+- Time serialization signal: `src/context/FocusContext.jsx:148` (`createdAt: new Date().toISOString()`)
+- Time serialization signal: `src/context/FocusContext.jsx:35` (`const focusData = { subjects, tasks, completedTasks, lastUpdated: Date.now() };`)
+- Time serialization signal: `src/context/GoalContext.jsx:113` (`createdAt: Date.now()`)
+- Time serialization signal: `src/context/GoalContext.jsx:155` (`createdAt: Date.now()`)
+- Time serialization signal: `src/context/GoalContext.jsx:45` (`lastUpdated: Date.now(),`)
+- Time serialization signal: `src/context/ListContext.jsx:118` (`createdAt: Date.now()`)
+- Time serialization signal: `src/context/ListContext.jsx:25` (`createdAt: typeof list.createdAt === 'number' ? list.createdAt : Date.now(),`)
+- Time serialization signal: `src/context/ListContext.jsx:53` (`lastUpdated: Date.now()`)
+- Time serialization signal: `src/context/NoteContext.jsx:242` (`notesMigratedAt: Date.now(),`)
+- Time serialization signal: `src/context/NoteContext.jsx:243` (`lastUpdated: Date.now(),`)
+- Time serialization signal: `src/context/NoteContext.jsx:290` (`createdAt: Date.now(),`)
 - Time serialization signal: `src/context/NoteContext.jsx:291` (`updatedAt: Date.now()`)
-- Time serialization signal: `src/context/NoteContext.jsx:305` (`const todayStr = new Date().toISOString().split('T')[0];`)
-- Time serialization signal: `src/context/NoteContext.jsx:307` (`id: 'note_' + Date.now(),`)
-- Time serialization signal: `src/context/NoteContext.jsx:314` (`createdAt: Date.now(),`)
-- Time serialization signal: `src/context/NoteContext.jsx:315` (`updatedAt: Date.now()`)
-- Time serialization signal: `src/context/NoteContext.jsx:329` (`updatedAt: Date.now()`)
-- Time serialization signal: `src/context/NoteContext.jsx:341` (`return { ...n, favorite: nextFav, isFavorite: nextFav, updatedAt: Date.now() };`)
-- Time serialization signal: `src/context/ReminderContext.jsx:101` (`createdAt: Date.now()`)
-- Time serialization signal: `src/context/ReminderContext.jsx:19` (`const todayStr = new Date().toISOString().split('T')[0];`)
-- Time serialization signal: `src/context/ReminderContext.jsx:79` (`lastUpdated: Date.now(),`)
-- Time serialization signal: `src/context/ReminderContext.jsx:92` (`const defaultDate = date || today.toISOString().split('T')[0];`)
-- Time serialization signal: `src/context/ReminderContext.jsx:96` (`id: 'reminder_' + Date.now(),`)
-- Time serialization signal: `src/context/ScheduleContext.jsx:368` (`lastUpdated: Date.now()`)
-- Time serialization signal: `src/context/ScheduleContext.jsx:379` (`lastUpdated: Date.now()`)
-- Time serialization signal: `src/context/ScheduleContext.jsx:73` (`updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : Date.now()`)
-- Time serialization signal: `src/context/ThemeContext.jsx:290` (`updatedAt: Date.now()`)
-- Time serialization signal: `src/context/ThemeContext.jsx:301` (`lastUpdated: Date.now()`)
-- Time serialization signal: `src/pages/Analytics.jsx:104` (`const checkStr = checkDate.toISOString().split('T')[0];`)
-- Time serialization signal: `src/pages/Analytics.jsx:59` (`const dateStr = d.toISOString().split('T')[0];`)
-- Time serialization signal: `src/pages/Analytics.jsx:95` (`const todayStr = now.toISOString().split('T')[0];`)
-- Time serialization signal: `src/pages/Analytics.jsx:98` (`const yesterdayStr = yesterday.toISOString().split('T')[0];`)
-- Time serialization signal: `src/pages/DPDP.jsx:19` (`const dateStr = new Date().toISOString().split('T')[0];`)
-- Time serialization signal: `src/pages/DeepFocus.jsx:126` (`const todayStr = new Date().toISOString().split('T')[0];`)
-- Time serialization signal: `src/pages/DeepFocus.jsx:133` (`startTime: new Date(Date.now() - durationMs).toISOString(),`)
-- Time serialization signal: `src/pages/DeepFocus.jsx:134` (`endTime: new Date().toISOString(),`)
-- Time serialization signal: `src/pages/DeepFocus.jsx:142` (`createdAt: new Date().toISOString()`)
-- Time serialization signal: `src/pages/DeepFocus.jsx:156` (`finalDuration = Date.now() - sessionStartRef.current;`)
-- Time serialization signal: `src/pages/DeepFocus.jsx:178` (`pausedAtRef.current = Date.now();`)
-- Time serialization signal: `src/pages/DeepFocus.jsx:192` (`sessionStartRef.current = Date.now();`)
-- Time serialization signal: `src/pages/DeepFocus.jsx:196` (`const pauseDuration = Date.now() - pausedAtRef.current;`)
-- Time serialization signal: `src/pages/DeepFocus.jsx:203` (`const nowMs = Date.now();`)
-- Time serialization signal: `src/pages/Focus.jsx:80` (`lastUpdated: Date.now()`)
-- Time serialization signal: `src/pages/Goals.jsx:92` (`id: `sub_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,`)
-- Time serialization signal: `src/pages/Goals.jsx:95` (`createdAt: Date.now()`)
-- Time serialization signal: `src/pages/Notes.jsx:32` (`const todayStr = new Date().toISOString().split('T')[0];`)
-- Time serialization signal: `src/pages/Reminders.jsx:13` (`return d.toISOString().split('T')[0];`)
-- Time serialization signal: `src/pages/Reminders.jsx:69` (`setDate(tomorrow.toISOString().split('T')[0]);`)
-- Time serialization signal: `src/pages/Reminders.jsx:88` (`const dateValue = targetDate.toISOString().split('T')[0];`)
-- Time serialization signal: `tests/pages/Analytics.test.jsx:15` (`const todayStr = new Date().toISOString().split('T')[0];`)
+- Time serialization signal: `src/context/NoteContext.jsx:309` (`updatedAt: Date.now()`)
+- Time serialization signal: `src/context/NoteContext.jsx:321` (`return { ...n, favorite: nextFav, isFavorite: nextFav, updatedAt: Date.now() };`)
+- Time serialization signal: `src/context/NoteContext.jsx:65` (`notesMigratedAt: Date.now(),`)
+- Time serialization signal: `src/context/NoteContext.jsx:66` (`lastUpdated: Date.now(),`)
+- Time serialization signal: `src/context/ReminderContext.jsx:125` (`createdAt: Date.now(),`)
+- Time serialization signal: `src/context/ReminderContext.jsx:52` (`lastUpdated: Date.now(),`)
+- Time serialization signal: `src/context/ScheduleContext.jsx:225` (`logsMigratedAt: Date.now(),`)
+- Time serialization signal: `src/context/ScheduleContext.jsx:226` (`lastUpdated: Date.now()`)
+- Time serialization signal: `src/context/ThemeContext.jsx:269` (`updatedAt: Date.now()`)
+- Time serialization signal: `src/context/ThemeContext.jsx:307` (`lastUpdated: Date.now()`)
+- Time serialization signal: `src/pages/DeepFocus.jsx:109` (`finalDuration = Date.now() - sessionStartRef.current;`)
+- Time serialization signal: `src/pages/DeepFocus.jsx:131` (`pausedAtRef.current = Date.now();`)
+- Time serialization signal: `src/pages/DeepFocus.jsx:145` (`sessionStartRef.current = Date.now();`)
+- Time serialization signal: `src/pages/DeepFocus.jsx:149` (`const pauseDuration = Date.now() - pausedAtRef.current;`)
+- Time serialization signal: `src/pages/DeepFocus.jsx:156` (`const nowMs = Date.now();`)
+- Time serialization signal: `src/pages/DeepFocus.jsx:190` (`const duration = (pausedAtRef.current || Date.now()) - sessionStartRef.current;`)
+- Time serialization signal: `src/pages/DeepFocus.jsx:70` (`const endedAt = Date.now();`)
+- Time serialization signal: `src/pages/Goals.jsx:119` (`createdAt: Date.now()`)
+- Time serialization signal: `src/utils/calendarFile.js:55` (``DTSTAMP:${now.toISOString().replace(/[-:]|\.\d+/g, '')}`,`)
+- Time serialization signal: `src/utils/id.js:10` (`return `${prefix}${Date.now()}-${unique}`;`)
+- Time serialization signal: `src/utils/notes.js:122` (`createdAt: n.createdAt || Date.now(),`)
+- Time serialization signal: `src/utils/notes.js:123` (`updatedAt: n.updatedAt || Date.now()`)
+- Time serialization signal: `src/utils/notes.js:20` (`createdAt: n.createdAt || Date.now(),`)
+- Time serialization signal: `src/utils/notes.js:21` (`updatedAt: n.updatedAt || Date.now()`)
+- Time serialization signal: `src/utils/pendingConsent.js:10` (`window.sessionStorage.setItem(KEY, JSON.stringify({ agreedToTerms, termsVersion, at: Date.now() }));`)
+- Time serialization signal: `src/utils/pendingConsent.js:29` (`const age = Date.now() - kept?.at;`)
+- Time serialization signal: `src/utils/reminderAlerts.js:108` (`const now = Date.now();`)
+- Time serialization signal: `src/utils/reminderAlerts.js:85` (`if (findDue(reminders, readSeen(uid), Date.now()).length === 0) return Promise.resolve([]);`)
+- Time serialization signal: `src/utils/reminderAlerts.js:89` (`const now = Date.now();`)
+- Time serialization signal: `src/utils/restore.js:164` (`else if (Number.isFinite(value?.seconds)) data[name] = new Date(value.seconds * 1000).toISOString();`)
+- Time serialization signal: `src/utils/restore.js:70` (`return Date.parse(typeof value === 'string' ? value : '') || Date.now();`)
+- Time serialization signal: `src/utils/schedule.js:42` (`updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : Date.now()`)
+- Time serialization signal: `tests/context/FocusContext.test.jsx:159` (`const record = () => act(() => focus.recordSession({ durationMs: 60000, endedAtMs: Date.now(), targe`)
+- Time serialization signal: `tests/context/FocusContext.test.jsx:181` (`await expect(focus.recordSession({ durationMs: 60000, endedAtMs: Date.now(), targetMinutes: 25 }))`)
+- Time serialization signal: `tests/context/accountSwitch.test.jsx:182` (`vi.setSystemTime(Date.now() + 60000);`)
+- Time serialization signal: `tests/db/access.test.js:80` (`expect(Math.abs(Date.parse(at) - Date.now())).toBeLessThan(60000);`)
+- Time serialization signal: `tests/functions/delete-account.test.js:10` (`const now = () => Math.floor(Date.now() / 1000);`)
+- Time serialization signal: `tests/pages/GoogleSignup.test.jsx:97` (`window.sessionStorage.setItem(PENDING, JSON.stringify({ ...JSON.parse(kept), at: Date.now() - 16 * 6`)
+- Time serialization signal: `tests/pages/History.test.jsx:89` (`activities: [{ ...activities[1], archivedAt: Date.now() }, activities[0]],`)
 
 <!-- BEGIN CUSTOM: contracts -->
 <!-- END CUSTOM: contracts -->

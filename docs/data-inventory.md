@@ -2,7 +2,9 @@
 
 This document lists the personal and application data **BitHab** stores, field by field. It is the reference for the Privacy Policy, the Digital Personal Data Protection (DPDP) Act disclosures and the data export. Update it when a write in `src/` changes.
 
-"Export" is the key in the file made by `exportUserData()` (`src/api/user.js`). "Deletion" is what the `delete-account` function removes: it recursively deletes `users/{userId}` with every sub-collection, then the Firebase Authentication record.
+"Export" is the key in the file made by `exportUserData()` (`src/api/user.js`). "Deletion" is what the `delete-account` function removes: it deletes the Supabase Auth record, and the database deletes every row of that user in the same transaction.
+
+The data is in Supabase (Postgres), as the same documents that BitHab had in Firestore. `users/{userId}` is a row of `user_documents`, a document of a sub-collection is a row of `user_subdocuments`, and `system_config/{id}` is a row of `system_config`; the fields are in the `data` column. Each row also has `version` and `updated_at`, which the database sets. `supabase/migrations` holds the tables and the access rules.
 
 ---
 
@@ -10,9 +12,11 @@ This document lists the personal and application data **BitHab** stores, field b
 
 | Field | Type | Stored in | Written by | Export | Deletion |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `uid` | string | Firebase Auth | Firebase Auth | `user_id` | Yes |
-| `email`, `displayName`, `photoURL` | string | Firebase Auth | Firebase Auth (`displayName` and `photoURL` come from Google; `displayName` can be changed in `src/pages/Settings.jsx`) | `profile.email`, `profile.display_name`, `profile.photo_url` | Yes |
-| `providerId` | string | Firebase Auth | Firebase Auth | `profile.provider_ids` | Yes |
+| `uid` | string (UUID) | Supabase Auth | Supabase Auth | `user_id` | Yes |
+| `email`, `displayName`, `photoURL` | string | Supabase Auth | Supabase Auth (`displayName` and `photoURL` come from Google; `displayName` can be changed in `src/pages/Settings.jsx`) | `profile.email`, `profile.display_name`, `profile.photo_url` | Yes |
+| `providerId` | string | Supabase Auth | Supabase Auth | `profile.provider_ids` | Yes |
+| Password hash | string | Supabase Auth | Supabase Auth; for an account from Firebase, the hash it had there | Not exported | Yes |
+| `firebase_uid`, `firebase_created_at`, `imported_without_password` | string, string, boolean, in `app_metadata`. Only on accounts that came from Firebase | Supabase Auth | `scripts/migrate/import.js` | Not exported (`firebase_created_at` is the join date) | Yes |
 | `agreed_to_terms` | boolean | `users/{userId}` | `src/context/AuthContext.jsx` | `profile.agreed_to_terms` | Yes |
 | `agreed_to_terms_at` | timestamp | `users/{userId}` | `src/context/AuthContext.jsx` | `profile.agreed_to_terms_at` | Yes |
 | `terms_version` | string | `users/{userId}` | `src/context/AuthContext.jsx` | `profile.terms_version` | Yes |
@@ -66,20 +70,20 @@ Older documents in these sub-collections may hold further fields. The export inc
 | :--- | :--- | :--- | :--- |
 | `localStorage` `bithab-theme-preferences` | `currentTheme`, `isDarkMode`, `updatedAt` | `src/context/ThemeContext.jsx` | On account deletion, on this device only (`src/pages/Settings.jsx`) |
 | `localStorage` `bithab-reminder-alerts` | `uid`, `seen` (map of reminder id, date and time to 0, or to the time until which it is snoozed) | `src/utils/reminderAlerts.js` | On sign-out and account deletion; entries after 2 days |
-| Firebase Auth session (browser storage) | sign-in tokens | Firebase SDK | On sign-out |
+| `localStorage` `sb-…-auth-token` | sign-in tokens and the profile of the session. The admin area has its own, in `sessionStorage` | Supabase SDK | On sign-out |
 
 ## 5. Processing
 
 - **Third-party data processors:**
-  1. **Google Firebase / Google Cloud:** Firebase Authentication and Cloud Firestore.
-  2. **Netlify:** hosts the static app and runs the `delete-account` function.
+  1. **Supabase:** sign-in (Supabase Auth) and the database (Postgres). **Google** only confirms the identity of users who sign in with Google.
+  2. **Vercel:** hosts the static app and runs the `delete-account` function.
   3. **Sentry:** Receives error reports from the browser and log lines from the function, only when `SENTRY_DSN` is set.
      - Browser: error type and scrubbed message, stack trace, component names, page address without query or hash, user agent. `src/utils/sentryReporter.js` lists every field that is sent.
-     - Function: event name and error code. The hashed uid stays in the Netlify log.
+     - Function: event name and error code. The hashed uid stays in the Vercel log.
      - Not attached: uid, email, notes or other typed text, cookies, clicks, console output, session replay.
      - IP address: Sentry sees it on the connection. The SDK tells Sentry not to store it. Sentry may still derive an approximate location.
      - Retention: up to 90 days for errors (30 on the Sentry Developer plan, 90 during a trial or on a paid plan), 30 days for logs.
-- **Function logs:** `delete-account` logs events with a shortened hash of the `uid` and an error type. They are kept by Netlify, and by Sentry without the hash when `SENTRY_DSN` is set. They are not part of the export or of account deletion.
+- **Function logs:** `delete-account` logs events with a shortened hash of the `uid` and an error type. They are kept by Vercel, and by Sentry without the hash when `SENTRY_DSN` is set. They are not part of the export or of account deletion.
 - **No third-party analytics or tracking:** no analytics service, marketing cookies, tracking pixels or advertising SDKs.
 - **Reminders** run in the app only, while it is open. When the user turns it on, the page itself also shows them as browser notifications. No push notifications, emails or SMS messages are sent.
 
@@ -99,4 +103,6 @@ The export is JSON named `bithab-data-export-YYYY-MM-DD.json`. If any sub-collec
 
 ## 7. Account deletion
 
-The `delete-account` function requires a sign-in from the last five minutes. It deletes the user document and all sub-collections first and the Authentication record only after that succeeds. If the data cannot be erased, the account is kept so the user can try again.
+The `delete-account` function requires a sign-in from the last five minutes. It deletes the sign-in record; the tables refer to it with `on delete cascade`, so the documents go in the same transaction. If that fails, nothing is deleted and the user can try again.
+
+The copy of the data in Firebase, and the dump that `scripts/migrate/export.js` made, are not part of this. They have to be deleted by hand after the move: see `docs/move-to-supabase.md`.

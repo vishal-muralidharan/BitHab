@@ -1,4 +1,4 @@
-<!-- build-forge:generated v1 body=604d74eefd873905471474bbd962e5855999e607339c7db6cbd6f45821b8b668 -->
+<!-- build-forge:generated v1 body=d436a8bfd3e7215e1d719f0bdbb89bb8544d62cdee38d667b88dc41634a55927 -->
 <!-- Generated from .agents/project-profile.yaml by project-bootstrap. Edit the profile, then re-render. -->
 
 # Repo map for bithab
@@ -13,8 +13,8 @@ Maintained by `repo-search` and `sync-skills-and-docs`. Last full scan: TODO
 | `src/components/layout` | Shared UI layout components | TODO |
 | `src/components/common` | Shared common UI components | TODO |
 | `src/context` | Global state contexts | TODO |
-| `src/api` | API client functions | TODO |
-| `src/config` | Client Firebase initialization | TODO |
+| `src/api` | Data and sign-in adapters and API client functions | TODO |
+| `src/config` | Client Supabase initialization | TODO |
 | `src/assets` | Static media and icons | TODO |
 | `src/assets/css` | Component and global stylesheets | TODO |
 

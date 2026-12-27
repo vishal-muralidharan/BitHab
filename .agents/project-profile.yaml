@@ -47,13 +47,19 @@ git:
   - name: api
     paths:
     - src/api/**
-    purpose: API client integrations
+    - api/**
+    purpose: Data and sign-in adapters, and the server functions
+  - name: db
+    paths:
+    - supabase/**
+    - scripts/**
+    purpose: Database migrations, access policies and data scripts
   - name: config
     paths:
     - src/config/**
-    - config/**
     - vite.config.js
-    purpose: Firebase and build configuration
+    - vercel.json
+    purpose: Supabase, hosting and build configuration
   - name: styles
     paths:
     - src/assets/css/**
@@ -104,7 +110,7 @@ project:
   platforms:
   - web
   summary: Habit tracker and analytics web application built with React, Vite, and
-    Firebase.
+    Supabase.
 responsive:
   enabled: true
   min_width: 320
@@ -118,25 +124,25 @@ responsive:
   - from: 1024
     layout: 3-column dashboard baseline stretch, viewport height lock
 data:
-  storage: Google Cloud Firestore in native mode
-  schema_source: firestore.rules
+  storage: Supabase Postgres, one JSON document per row
+  schema_source: supabase/migrations
   invariants:
-  - User data is strictly keyed under /users/{userId}.
+  - User data is strictly keyed under /users/{userId}, and row level security lets only its owner reach it.
   - Payloads must never contain undefined values (sanitize before write).
   - All onSnapshot subscriptions must return a cleanup function in useEffect.
   - Focus session logs are recorded in /users/{userId}/focusSessions.
   protected:
-  - Firestore collection structure
+  - Tables, policies and functions in supabase/migrations
   - User root document fields
   - Focus session schema
 schema_version: 2
 stack:
-  auth: Firebase Auth
-  backend: Firebase
+  auth: Supabase Auth
+  backend: Supabase
   bundler: Vite
-  database: Firestore
+  database: Postgres
   framework: React
-  hosting: Netlify
+  hosting: Vercel
   language: javascript
   linter: Oxlint
   package_manager: npm
@@ -155,9 +161,9 @@ structure:
   - path: src/context
     purpose: Global state contexts
   - path: src/api
-    purpose: API client functions
+    purpose: Data and sign-in adapters and API client functions
   - path: src/config
-    purpose: Client Firebase initialization
+    purpose: Client Supabase initialization
   - path: src/assets
     purpose: Static media and icons
   - path: src/assets/css
@@ -165,9 +171,7 @@ structure:
   root_allowed:
   - index.html
   - vite.config.js
-  - netlify.toml
-  - firestore.rules
-  - firebase.json
+  - vercel.json
   - .oxlintrc.json
   tests: tests-dir
 rules:
@@ -365,7 +369,7 @@ rules:
   enforced_by: manual
 - id: firestore-no-undefined
   area: data
-  text: Never write undefined to Firestore; sanitize payloads before writing.
+  text: Never write undefined to the database; sanitize payloads before writing.
   enforced_by: manual
 - id: firestore-cleanup-listeners
   area: data

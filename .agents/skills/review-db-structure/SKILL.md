@@ -2,7 +2,7 @@
 name: review-db-structure
 description: Use this skill whenever you read, write or change data models, schemas, storage keys or payloads in bithab. Lists the invariants and the items that need approval to change.
 ---
-<!-- build-forge:generated v1 body=c47e2a22f22f9f32f96f5a1f105583c8245d005f6ad8da1d1251e448a4942bed -->
+<!-- build-forge:generated v1 body=872899abe02b4f753e7c3b4a2aa2eb1137450855ae8311f5029086dd15e61fe2 -->
 
 <!-- Generated from .agents/project-profile.yaml by project-bootstrap. Edit the profile, then re-render. -->
 
@@ -13,33 +13,33 @@ description: Use this skill whenever you read, write or change data models, sche
 Query codebase data models and storage facts on demand:
 `python3 .agents/skills/project-blueprints/scripts/blueprint.py show --area data --paths <files>`
 
-Storage: Google Cloud Firestore in native mode.
-Schema source: `firestore.rules`. Read it before you change any data shape.
+Storage: Supabase Postgres, one JSON document per row.
+Schema source: `supabase/migrations`. Read it before you change any data shape.
 
 ## Invariants
 
-- User data is strictly keyed under /users/{userId}.
+- User data is strictly keyed under /users/{userId}, and row level security lets only its owner reach it.
 - Payloads must never contain undefined values (sanitize before write).
 - All onSnapshot subscriptions must return a cleanup function in useEffect.
 - Focus session logs are recorded in /users/{userId}/focusSessions.
 
 ## Ask before changing
 
-- Firestore collection structure
+- Tables, policies and functions in supabase/migrations
 - User root document fields
 - Focus session schema
 
 ## Rules
 
-- Never write undefined to Firestore; sanitize payloads before writing. `[firestore-no-undefined]`
+- Never write undefined to the database; sanitize payloads before writing. `[firestore-no-undefined]`
 - All onSnapshot subscriptions must return cleanup functions on unmount. `[firestore-cleanup-listeners]`
 <!-- BEGIN CUSTOM: notes -->
 ## Canonical Database Architecture
 
-BitHab uses Google Cloud Firestore in native mode. Application data is organized under the authenticated user's document and a dedicated focus session history subcollection:
+BitHab keeps its documents as JSON in Supabase (Postgres). `src/api/documents.js` gives the app the paths below; `users/{userId}` is a row of `user_documents`, and a document of a sub-collection is a row of `user_subdocuments`. Every write goes through the database function `commit_writes`:
 
 ```text
-Firestore Root
+Documents
 └── /users/{userId}                         # Main user document (keyed by Auth UID)
     ├── activities: Array<Activity>         # Activities and subactivities catalog
     ├── goals: Array<Goal>                  # Goals, subgoals, and completion states
@@ -52,7 +52,7 @@ Firestore Root
     ├── theme: string                       # Active theme ('default', 'ocean', etc.)
     ├── isDarkMode: boolean                 # Dark mode toggle preference
     ├── agreed_to_terms: boolean            # User consent flag for terms & privacy policies
-    ├── agreed_to_terms_at: Timestamp       # Server timestamp of consent acceptance
+    ├── agreed_to_terms_at: ISOString       # Server time of consent acceptance
     ├── terms_version: string               # Version string of accepted terms (e.g. '2026-10-24')
     │
     ├── /notes/{dateStr}                    # Daily notes subcollection (legacy & dual-write compatibility)
@@ -70,7 +70,7 @@ Firestore Root
 ```
 
 ## Operational Guidelines
-- **Payload Sanitization:** Firestore throws errors on `undefined` fields. Always delete `undefined` keys or convert them to `null` or default values before dispatching writes.
+- **Payload Sanitization:** `src/api/documents.js` refuses `undefined` fields. Always delete `undefined` keys or convert them to `null` or default values before dispatching writes.
 - **Listener Cleanup:** Every `onSnapshot` subscription in a React hook or `useEffect` must return its unsubscribe function:
   ```javascript
   useEffect(() => {
