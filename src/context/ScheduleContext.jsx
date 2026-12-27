@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { doc, getDoc, setDoc, onSnapshot, collection, getDocs, runTransaction } from 'firebase/firestore';
+import { doc, getDoc, setDoc, onSnapshot, collection, getDocs } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { useAuth } from './AuthContext';
 import { useOnSignOut } from '../hooks/useOnSignOut';
@@ -8,6 +8,8 @@ import { useToday } from '../hooks/useToday';
 import { assertWithinLimit } from '../utils/docSize';
 import { formatLocalDateStr } from '../utils/date';
 import { sanitizeDateMap, sanitizePatternsMap, generatePatternDates, extendOngoingPattern, planPatternChange, withoutPlans } from '../utils/schedule';
+import { addIdToDate, removeIdFromDate, withDateStatus, withPattern, withoutPattern, withoutTargets } from '../utils/scheduleChanges';
+import { extendPatterns, moveLogs } from '../api/schedule';
 import { logError } from '../utils/reportError';
 
 const ScheduleContext = createContext();
@@ -18,55 +20,6 @@ export function useSchedule() {
 
 export { formatLocalDateStr };
 export { MAX_PATTERN_DAYS, earliestOngoingStart, generatePatternDates, computeActivityProgress } from '../utils/schedule';
-
-/**
- * Adds the next days of every ongoing pattern that runs short.
- *
- * Nobody asked for this write, so it must not undo one. A normal save replaces the whole schedules and logs maps with
- * this device's copy; this one is a transaction that decides on the server's copy and merges in new days only. It
- * fails offline instead of waiting to be sent later, and a second run finds nothing to do.
- */
-async function extendPatterns(uid, today) {
-  const userDocRef = doc(db, 'users', uid);
-  await runTransaction(db, async (transaction) => {
-    const snap = await transaction.get(userDocRef);
-    if (!snap.exists()) return;
-    const data = snap.data();
-    const stored = sanitizeDateMap(data.schedules);
-    const newDays = {};
-    const newEnds = {};
-    Object.entries(sanitizePatternsMap(data.schedulePatterns)).forEach(([targetId, pattern]) => {
-      const extension = extendOngoingPattern(pattern, today);
-      if (!extension) return;
-      newEnds[targetId] = { endDate: extension.endDate };
-      extension.dates.forEach(dateStr => {
-        const day = newDays[dateStr] || stored[dateStr] || [];
-        if (!day.includes(targetId)) newDays[dateStr] = [...day, targetId];
-      });
-    });
-    if (Object.keys(newEnds).length === 0) return;
-    const payload = { schedules: newDays, schedulePatterns: newEnds, lastUpdated: Date.now() };
-    assertWithinLimit({ schedules: { ...stored, ...newDays }, logs: data.logs || {}, more: payload.schedulePatterns });
-    transaction.set(userDocRef, payload, { merge: true });
-  });
-}
-
-/**
- * Makes the user document the only home of the logs: takes over the copies of an earlier version when it holds no logs,
- * and marks it so that they are not read again. The copies stay where they are.
- */
-async function moveLogs(uid, copies) {
-  const userDocRef = doc(db, 'users', uid);
-  await runTransaction(db, async (transaction) => {
-    const snap = await transaction.get(userDocRef);
-    // Another device may have moved or changed them since
-    if (!snap.exists() || snap.data().logsMigratedAt) return;
-    const isEmpty = Object.keys(sanitizeDateMap(snap.data().logs)).length === 0;
-    const payload = { ...(isEmpty && { logs: copies }), logsMigratedAt: Date.now() };
-    assertWithinLimit(payload);
-    transaction.set(userDocRef, payload, { merge: true });
-  });
-}
 
 export function ScheduleProvider({ children }) {
   const { currentUser } = useAuth();
@@ -292,25 +245,6 @@ export function ScheduleProvider({ children }) {
     return writePromise;
   }
 
-  function addIdToDate(map, dateStr, id) {
-    const dayIds = map[dateStr] || [];
-    if (dayIds.includes(id)) return map;
-    return { ...map, [dateStr]: [...dayIds, id] };
-  }
-
-  function removeIdFromDate(map, dateStr, id) {
-    const dayIds = map[dateStr] || [];
-    if (!dayIds.includes(id)) return map;
-    const remaining = dayIds.filter(existing => existing !== id);
-    const next = { ...map };
-    if (remaining.length > 0) {
-      next[dateStr] = remaining;
-    } else {
-      delete next[dateStr];
-    }
-    return next;
-  }
-
   // Add an activity to a specific date
   function scheduleActivity(activityId, dateStr) {
     if (!activityId || !dateStr) return Promise.resolve();
@@ -345,34 +279,7 @@ export function ScheduleProvider({ children }) {
   function setDateStatus(activityId, dateStr, status) {
     if (!activityId || !dateStr) return Promise.resolve();
 
-    return commitScheduleUpdate(prev => {
-      if (status === 'planned') {
-        return {
-          schedules: addIdToDate(prev.schedules, dateStr, activityId),
-          logs: removeIdFromDate(prev.logs, dateStr, activityId),
-          skipped: removeIdFromDate(prev.skipped, dateStr, activityId)
-        };
-      }
-      if (status === 'completed') {
-        return {
-          schedules: addIdToDate(prev.schedules, dateStr, activityId),
-          logs: addIdToDate(prev.logs, dateStr, activityId),
-          skipped: removeIdFromDate(prev.skipped, dateStr, activityId)
-        };
-      }
-      if (status === 'skipped') {
-        return {
-          schedules: addIdToDate(prev.schedules, dateStr, activityId),
-          logs: removeIdFromDate(prev.logs, dateStr, activityId),
-          skipped: addIdToDate(prev.skipped, dateStr, activityId)
-        };
-      }
-      // 'none' - remove schedule & skipped marker for this date (keep logs unless cleared explicitly? Clear scheduled + skipped)
-      return {
-        schedules: removeIdFromDate(prev.schedules, dateStr, activityId),
-        skipped: removeIdFromDate(prev.skipped, dateStr, activityId)
-      };
-    });
+    return commitScheduleUpdate(prev => withDateStatus(prev, activityId, dateStr, status));
   }
 
   // Apply or edit a recurring schedule pattern for an activity/sub-activity
@@ -385,32 +292,7 @@ export function ScheduleProvider({ children }) {
       scheduled: dateStr => (schedulesRef.current[dateStr] || []).includes(activityId)
     });
 
-    return commitScheduleUpdate(prev => {
-      let nextSchedules = { ...prev.schedules };
-      let nextSkipped = { ...prev.skipped };
-
-      // Remove uncompleted occurrences from prior pattern inside the previous pattern's dates
-      plan.remove.forEach(dateStr => {
-        const isLogged = (prev.logs[dateStr] || []).includes(activityId);
-        if (!isLogged) {
-          nextSchedules = removeIdFromDate(nextSchedules, dateStr, activityId);
-          nextSkipped = removeIdFromDate(nextSkipped, dateStr, activityId);
-        }
-      });
-
-      plan.add.forEach(dateStr => {
-        nextSchedules = addIdToDate(nextSchedules, dateStr, activityId);
-      });
-
-      return {
-        schedules: nextSchedules,
-        skipped: nextSkipped,
-        patterns: {
-          ...prev.patterns,
-          [activityId]: plan.pattern
-        }
-      };
-    });
+    return commitScheduleUpdate(prev => withPattern(prev, activityId, plan));
   }
 
   // Clear saved pattern and remove future/unlogged scheduled occurrences
@@ -421,28 +303,7 @@ export function ScheduleProvider({ children }) {
     // Past days of an ongoing schedule stay, as history
     const prevDates = prevPattern && !prevPattern.ongoing ? new Set(generatePatternDates(prevPattern)) : null;
 
-    return commitScheduleUpdate(prev => {
-      let nextSchedules = { ...prev.schedules };
-      let nextSkipped = { ...prev.skipped };
-
-      Object.keys(nextSchedules).forEach(dateStr => {
-        const isUpcomingOrPattern = dateStr >= todayStr || (prevDates ? prevDates.has(dateStr) : false);
-        const isLogged = (prev.logs[dateStr] || []).includes(activityId);
-        if (isUpcomingOrPattern && !isLogged) {
-          nextSchedules = removeIdFromDate(nextSchedules, dateStr, activityId);
-          nextSkipped = removeIdFromDate(nextSkipped, dateStr, activityId);
-        }
-      });
-
-      const nextPatterns = { ...prev.patterns };
-      delete nextPatterns[activityId];
-
-      return {
-        schedules: nextSchedules,
-        skipped: nextSkipped,
-        patterns: nextPatterns
-      };
-    });
+    return commitScheduleUpdate(prev => withoutPattern(prev, activityId, { todayStr, prevDates }));
   }
 
   // Toggle activity completion for a date
@@ -467,36 +328,9 @@ export function ScheduleProvider({ children }) {
     const targets = new Set((ids || []).filter(Boolean));
     if (targets.size === 0) return Promise.resolve();
 
-    const stripDateMap = (map) => {
-      let changed = false;
-      const next = {};
-      Object.entries(map).forEach(([dateStr, dayIds]) => {
-        const remaining = dayIds.filter(id => !targets.has(id));
-        if (remaining.length !== dayIds.length) changed = true;
-        if (remaining.length > 0) next[dateStr] = remaining;
-      });
-      return changed ? next : map;
-    };
-
-    const hasPattern = Object.keys(patternsRef.current).some(id => targets.has(id));
-    const nextSchedules = stripDateMap(schedulesRef.current);
-    const nextLogs = stripDateMap(logsRef.current);
-    const nextSkipped = stripDateMap(skippedRef.current);
-    if (
-      !hasPattern &&
-      nextSchedules === schedulesRef.current &&
-      nextLogs === logsRef.current &&
-      nextSkipped === skippedRef.current
-    ) {
-      return Promise.resolve();
-    }
-
-    return commitScheduleUpdate(prev => ({
-      schedules: nextSchedules,
-      logs: nextLogs,
-      skipped: nextSkipped,
-      patterns: Object.fromEntries(Object.entries(prev.patterns).filter(([id]) => !targets.has(id)))
-    }));
+    const current = { schedules: schedulesRef.current, logs: logsRef.current, skipped: skippedRef.current, patterns: patternsRef.current };
+    if (!withoutTargets(current, targets)) return Promise.resolve();
+    return commitScheduleUpdate(prev => withoutTargets(prev, targets));
   }
 
   // For an archived activity: its pattern and coming days go, its logs and past days stay
